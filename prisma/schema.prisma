@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  hashedPassword String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  unitSystem     String    @default("imperial")
+  defaultRestSec Int       @default(90)
+  showRpe        Boolean   @default(true)
+  showRir        Boolean   @default(false)
+  bodyweight     Float?
+  defaultRepsMin Int       @default(8)
+  defaultRepsMax Int       @default(12)
+  defaultSets    Int       @default(3)
+
+  exercises       Exercise[]
+  templates       Template[]
+  workouts        Workout[]
+  personalRecords PersonalRecord[]
+}
+
+model Exercise {
+  id              String   @id @default(cuid())
+  name            String
+  category        String
+  primaryMuscles  String
+  secondaryMuscles String  @default("[]")
+  equipment       String
+  instructions    String   @default("")
+  isCustom        Boolean  @default(false)
+  isBodyweight    Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  templateExercises TemplateExercise[]
+  workoutExercises  WorkoutExercise[]
+  personalRecords   PersonalRecord[]
+
+  @@index([userId])
+  @@index([name])
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lastUsedAt  DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  exercises TemplateExercise[]
+  workouts  Workout[]
+
+  @@index([userId])
+}
+
+model TemplateExercise {
+  id             String @id @default(cuid())
+  order          Int
+  targetSets     Int    @default(3)
+  targetRepsMin  Int    @default(8)
+  targetRepsMax  Int    @default(12)
+  targetWeight   Float?
+  restSeconds    Int    @default(90)
+  supersetGroup  Int?
+  notes          String @default("")
+
+  templateId String
+  template   Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+}
+
+model Workout {
+  id          String    @id @default(cuid())
+  name        String    @default("Workout")
+  status      String    @default("in_progress")
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  durationSec Int?
+  notes       String    @default("")
+  bodyweight  Float?
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId String?
+  template   Template? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  exercises WorkoutExercise[]
+
+  @@index([userId])
+  @@index([startedAt])
+}
+
+model WorkoutExercise {
+  id            String @id @default(cuid())
+  order         Int
+  supersetGroup Int?
+  notes         String @default("")
+
+  workoutId  String
+  workout    Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  sets WorkoutSet[]
+
+  @@index([workoutId])
+}
+
+model WorkoutSet {
+  id          String   @id @default(cuid())
+  setNumber   Int
+  setType     String   @default("working")
+  weight      Float?
+  reps        Int?
+  rpe         Float?
+  rir         Int?
+  completed   Boolean  @default(false)
+  completedAt DateTime?
+  durationSec Int?
+  distance    Float?
+  isBodyweight Boolean @default(false)
+
+  workoutExerciseId String
+  workoutExercise   WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([workoutExerciseId])
+}
+
+model PersonalRecord {
+  id         String   @id @default(cuid())
+  recordType String
+  value      Float
+  achievedAt DateTime @default(now())
+
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, exerciseId])
+}

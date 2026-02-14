@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(where:*)",
+      "Bash(echo:*)",
+      "Bash(cmd.exe /c \"where node\")",
+      "Bash(cmd.exe /c \"where npm\")",
+      "Bash(cmd.exe /c \"where npx\")",
+      "Bash(export PATH=\"/c/Program Files/nodejs:$PATH\")",
+      "Bash(node --version:*)",
+      "Bash(npm:*)",
+      "Bash(npx --yes create-next-app@latest:*)",
+      "Bash(export PATH=\"/c/Program Files/nodejs:/usr/bin:$PATH\")",
+      "Bash(npx prisma init:*)",
+      "Bash(npx prisma migrate:*)",
+      "Bash(npx prisma generate:*)",
+      "Bash(npx tsx:*)",
+      "Bash(node:*)",
+      "Bash(npx next build:*)",
+      "Bash(curl:*)",
+      "Bash(npx shadcn@latest init:*)",
+      "Bash(npx shadcn@latest add sidebar separator tooltip sheet dropdown-menu avatar switch label -y)",
+      "Bash(npx shadcn@latest add:*)"
+    ]
+  }
+}

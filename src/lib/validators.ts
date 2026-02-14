@@ -1,0 +1,87 @@
+import { z } from "zod";
+
+export const registerSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  email: z.string().email("Invalid email"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const loginSchema = z.object({
+  email: z.string().email("Invalid email"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const exerciseSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  category: z.enum(["compound", "isolation", "cardio", "bodyweight"]),
+  primaryMuscles: z.array(z.string()).min(1, "Select at least one muscle group"),
+  secondaryMuscles: z.array(z.string()).default([]),
+  equipment: z.enum([
+    "barbell",
+    "dumbbell",
+    "machine",
+    "cable",
+    "bodyweight",
+    "band",
+    "kettlebell",
+    "other",
+  ]),
+  instructions: z.string().default(""),
+  isBodyweight: z.boolean().default(false),
+});
+
+export const templateSchema = z.object({
+  name: z.string().min(1, "Template name is required"),
+  description: z.string().default(""),
+  exercises: z.array(
+    z.object({
+      exerciseId: z.string(),
+      order: z.number(),
+      targetSets: z.number().min(1).default(3),
+      targetRepsMin: z.number().min(1).default(8),
+      targetRepsMax: z.number().min(1).default(12),
+      targetWeight: z.number().nullable().default(null),
+      restSeconds: z.number().default(90),
+      supersetGroup: z.number().nullable().default(null),
+      notes: z.string().default(""),
+    })
+  ),
+});
+
+export const workoutSetSchema = z.object({
+  setNumber: z.number(),
+  setType: z.enum(["warmup", "working", "drop", "amrap", "failure"]).default("working"),
+  weight: z.number().nullable().default(null),
+  reps: z.number().nullable().default(null),
+  rpe: z.number().min(1).max(10).nullable().default(null),
+  rir: z.number().min(0).max(5).nullable().default(null),
+  completed: z.boolean().default(false),
+  isBodyweight: z.boolean().default(false),
+  durationSec: z.number().nullable().default(null),
+  distance: z.number().nullable().default(null),
+});
+
+export const userSettingsSchema = z.object({
+  name: z.string().min(1, "Name is required").optional(),
+  unitSystem: z.enum(["imperial", "metric"]).optional(),
+  defaultRestSec: z.number().min(0).max(600).optional(),
+  showRpe: z.boolean().optional(),
+  showRir: z.boolean().optional(),
+  bodyweight: z.number().positive().nullable().optional(),
+  defaultRepsMin: z.number().min(1).max(100).optional(),
+  defaultRepsMax: z.number().min(1).max(100).optional(),
+  defaultSets: z.number().min(1).max(20).optional(),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z.string().min(6, "New password must be at least 6 characters"),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type ExerciseInput = z.infer<typeof exerciseSchema>;
+export type TemplateInput = z.infer<typeof templateSchema>;
+export type WorkoutSetInput = z.infer<typeof workoutSetSchema>;
+export type UserSettingsInput = z.infer<typeof userSettingsSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
