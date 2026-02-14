@@ -1,10 +1,16 @@
 import "dotenv/config";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 
-const adapter = new PrismaBetterSqlite3({
-  url: process.env.DATABASE_URL || "file:./dev.db",
+const url = new URL(process.env.DATABASE_URL!);
+url.searchParams.delete("sslmode");
+url.searchParams.delete("pgbouncer");
+const pool = new Pool({
+  connectionString: url.toString(),
+  ssl: { rejectUnauthorized: false },
 });
+const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 const exercises = [

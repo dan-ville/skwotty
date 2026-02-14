@@ -21,7 +21,16 @@
       "Bash(curl:*)",
       "Bash(npx shadcn@latest init:*)",
       "Bash(npx shadcn@latest add sidebar separator tooltip sheet dropdown-menu avatar switch label -y)",
-      "Bash(npx shadcn@latest add:*)"
+      "Bash(npx shadcn@latest add:*)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/nodejs:/c/Users/DandyBear/AppData/Roaming/npm\")",
+      "WebFetch(domain:supabase.com)",
+      "Bash(where.exe:*)",
+      "Bash(where.exe npm)",
+      "mcp__supabase__search_docs"
     ]
-  }
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "supabase"
+  ]
 }
