@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState, useCallback, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -508,6 +508,7 @@ export default function LiveWorkoutPage({
       return res.json();
     },
     enabled: showExercisePicker,
+    placeholderData: keepPreviousData,
   });
 
   const addExerciseMutation = useMutation({

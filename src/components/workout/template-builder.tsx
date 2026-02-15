@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   useForm,
@@ -556,6 +556,7 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
       if (!res.ok) throw new Error("Failed");
       return res.json();
     },
+    placeholderData: keepPreviousData,
   });
 
   const saveMutation = useMutation({

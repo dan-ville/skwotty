@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import {
@@ -524,6 +524,7 @@ export default function WorkoutDetailPage({
       return res.json();
     },
     enabled: showExercisePicker,
+    placeholderData: keepPreviousData,
   });
 
   const updateWorkoutName = useMutation({
