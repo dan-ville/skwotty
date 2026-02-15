@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useForm, useFieldArray, type UseFormRegister } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   DndContext,
   closestCenter,
@@ -15,7 +17,6 @@ import {
   SortableContext,
   useSortable,
   verticalListSortingStrategy,
-  arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
@@ -32,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { v4 as uuid } from "uuid";
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal";
+import { templateFormSchema, type TemplateFormData } from "@/lib/validators";
 
 type Exercise = {
   id: string;
@@ -41,35 +43,20 @@ type Exercise = {
   equipment: string;
 };
 
-type TemplateExerciseItem = {
-  uid: string;
-  exerciseId: string;
-  exerciseName: string;
-  equipment: string;
-  order: number;
-  targetSets: number;
-  targetRepsMin: number;
-  targetRepsMax: number;
-  targetWeight: number | null;
-  restSeconds: number;
-  supersetGroup: number | null;
-  notes: string;
-};
-
 function SortableExerciseCard({
+  index,
+  register,
   item,
-  onUpdate,
   onRemove,
   onDuplicate,
   onToggleSuperset,
-  nextSupersetGroup,
 }: {
-  item: TemplateExerciseItem;
-  onUpdate: (uid: string, updates: Partial<TemplateExerciseItem>) => void;
-  onRemove: (uid: string) => void;
-  onDuplicate: (uid: string) => void;
-  onToggleSuperset: (uid: string) => void;
-  nextSupersetGroup: number;
+  index: number;
+  register: UseFormRegister<TemplateFormData>;
+  item: TemplateFormData["exercises"][number];
+  onRemove: () => void;
+  onDuplicate: () => void;
+  onToggleSuperset: () => void;
 }) {
   const {
     attributes,
@@ -101,11 +88,12 @@ function SortableExerciseCard({
         "rounded-xl border border-border bg-card p-4 transition-shadow",
         isDragging && "shadow-xl opacity-80 z-50",
         item.supersetGroup !== null &&
-          `border-l-4 ${supersetColors[(item.supersetGroup - 1) % supersetColors.length]}`
+          `border-l-4 ${supersetColors[((item.supersetGroup ?? 1) - 1) % supersetColors.length]}`
       )}
     >
       <div className="flex items-center gap-2 mb-3">
         <button
+          type="button"
           {...attributes}
           {...listeners}
           className="flex h-10 w-10 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary active:cursor-grabbing"
@@ -120,7 +108,8 @@ function SortableExerciseCard({
         </div>
         <div className="flex gap-1">
           <button
-            onClick={() => onToggleSuperset(item.uid)}
+            type="button"
+            onClick={onToggleSuperset}
             className={cn(
               "flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
               item.supersetGroup !== null
@@ -132,14 +121,16 @@ function SortableExerciseCard({
             <Link2 className="h-4 w-4" />
           </button>
           <button
-            onClick={() => onDuplicate(item.uid)}
+            type="button"
+            onClick={onDuplicate}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary"
             title="Duplicate"
           >
             <Copy className="h-4 w-4" />
           </button>
           <button
-            onClick={() => onRemove(item.uid)}
+            type="button"
+            onClick={onRemove}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
             title="Remove"
           >
@@ -155,12 +146,7 @@ function SortableExerciseCard({
           </label>
           <input
             type="number"
-            value={item.targetSets}
-            onChange={(e) =>
-              onUpdate(item.uid, {
-                targetSets: parseInt(e.target.value) || 1,
-              })
-            }
+            {...register(`exercises.${index}.targetSets`, { valueAsNumber: true })}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-center font-mono text-lg outline-none focus:border-primary"
             min={1}
           />
@@ -171,12 +157,7 @@ function SortableExerciseCard({
           </label>
           <input
             type="number"
-            value={item.targetRepsMin}
-            onChange={(e) =>
-              onUpdate(item.uid, {
-                targetRepsMin: parseInt(e.target.value) || 1,
-              })
-            }
+            {...register(`exercises.${index}.targetRepsMin`, { valueAsNumber: true })}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-center font-mono text-lg outline-none focus:border-primary"
             min={1}
           />
@@ -187,12 +168,7 @@ function SortableExerciseCard({
           </label>
           <input
             type="number"
-            value={item.targetRepsMax}
-            onChange={(e) =>
-              onUpdate(item.uid, {
-                targetRepsMax: parseInt(e.target.value) || 1,
-              })
-            }
+            {...register(`exercises.${index}.targetRepsMax`, { valueAsNumber: true })}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-center font-mono text-lg outline-none focus:border-primary"
             min={1}
           />
@@ -203,12 +179,7 @@ function SortableExerciseCard({
           </label>
           <input
             type="number"
-            value={item.restSeconds}
-            onChange={(e) =>
-              onUpdate(item.uid, {
-                restSeconds: parseInt(e.target.value) || 0,
-              })
-            }
+            {...register(`exercises.${index}.restSeconds`, { valueAsNumber: true })}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-center font-mono text-lg outline-none focus:border-primary"
             min={0}
             step={15}
@@ -219,8 +190,7 @@ function SortableExerciseCard({
       <div className="mt-3">
         <input
           type="text"
-          value={item.notes}
-          onChange={(e) => onUpdate(item.uid, { notes: e.target.value })}
+          {...register(`exercises.${index}.notes`)}
           placeholder="Notes (optional)"
           className="h-10 w-full rounded-lg border border-border bg-secondary px-3 text-sm outline-none focus:border-primary"
         />
@@ -231,13 +201,32 @@ function SortableExerciseCard({
 
 export function TemplateBuilder({ templateId }: { templateId?: string }) {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [exercises, setExercises] = useState<TemplateExerciseItem[]>([]);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [nextSupersetGroup, setNextSupersetGroup] = useState(1);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<TemplateFormData>({
+    resolver: zodResolver(templateFormSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      exercises: [],
+    },
+  });
+
+  const { fields, append, remove, move, insert } = useFieldArray({
+    control,
+    name: "exercises",
+  });
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -257,10 +246,10 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
 
   useEffect(() => {
     if (existingTemplate) {
-      setName(existingTemplate.name);
-      setDescription(existingTemplate.description || "");
-      setExercises(
-        existingTemplate.exercises.map(
+      reset({
+        name: existingTemplate.name,
+        description: existingTemplate.description || "",
+        exercises: existingTemplate.exercises.map(
           (e: {
             id: string;
             exerciseId: string;
@@ -287,10 +276,10 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
             supersetGroup: e.supersetGroup,
             notes: e.notes,
           })
-        )
-      );
+        ),
+      });
     }
-  }, [existingTemplate]);
+  }, [existingTemplate, reset]);
 
   // Available exercises
   const { data: availableExercises = [] } = useQuery<Exercise[]>({
@@ -305,11 +294,11 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (data: TemplateFormData) => {
       const body = {
-        name,
-        description,
-        exercises: exercises.map((e, i) => ({
+        name: data.name,
+        description: data.description,
+        exercises: data.exercises.map((e, i) => ({
           exerciseId: e.exerciseId,
           order: i,
           targetSets: e.targetSets,
@@ -339,23 +328,20 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
   });
 
   function addExercise(exercise: Exercise) {
-    setExercises((prev) => [
-      ...prev,
-      {
-        uid: uuid(),
-        exerciseId: exercise.id,
-        exerciseName: exercise.name,
-        equipment: exercise.equipment,
-        order: prev.length,
-        targetSets: 3,
-        targetRepsMin: 8,
-        targetRepsMax: 12,
-        targetWeight: null,
-        restSeconds: 90,
-        supersetGroup: null,
-        notes: "",
-      },
-    ]);
+    append({
+      uid: uuid(),
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      equipment: exercise.equipment,
+      order: fields.length,
+      targetSets: 3,
+      targetRepsMin: 8,
+      targetRepsMax: 12,
+      targetWeight: null,
+      restSeconds: 90,
+      supersetGroup: null,
+      notes: "",
+    });
     setShowExercisePicker(false);
     setSearchQuery("");
   }
@@ -363,59 +349,35 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (over && active.id !== over.id) {
-      setExercises((items) => {
-        const oldIndex = items.findIndex((i) => i.uid === active.id);
-        const newIndex = items.findIndex((i) => i.uid === over.id);
-        return arrayMove(items, oldIndex, newIndex);
-      });
+      const oldIndex = fields.findIndex((f) => f.uid === active.id);
+      const newIndex = fields.findIndex((f) => f.uid === over.id);
+      move(oldIndex, newIndex);
     }
   }
 
-  function updateExercise(
-    uid: string,
-    updates: Partial<TemplateExerciseItem>
-  ) {
-    setExercises((prev) =>
-      prev.map((e) => (e.uid === uid ? { ...e, ...updates } : e))
-    );
+  function duplicateExercise(index: number) {
+    const current = watch(`exercises.${index}`);
+    insert(index + 1, { ...current, uid: uuid() });
   }
 
-  function removeExercise(uid: string) {
-    setExercises((prev) => prev.filter((e) => e.uid !== uid));
-  }
-
-  function duplicateExercise(uid: string) {
-    setExercises((prev) => {
-      const idx = prev.findIndex((e) => e.uid === uid);
-      if (idx === -1) return prev;
-      const copy = { ...prev[idx], uid: uuid() };
-      const next = [...prev];
-      next.splice(idx + 1, 0, copy);
-      return next;
-    });
-  }
-
-  function toggleSuperset(uid: string) {
-    setExercises((prev) => {
-      const item = prev.find((e) => e.uid === uid);
-      if (!item) return prev;
-      if (item.supersetGroup !== null) {
-        return prev.map((e) =>
-          e.uid === uid ? { ...e, supersetGroup: null } : e
-        );
-      }
+  function toggleSuperset(index: number) {
+    const current = watch(`exercises.${index}`);
+    if (current.supersetGroup !== null) {
+      setValue(`exercises.${index}.supersetGroup`, null, { shouldDirty: true });
+    } else {
       const group = nextSupersetGroup;
       setNextSupersetGroup((g) => g + 1);
-      return prev.map((e) =>
-        e.uid === uid ? { ...e, supersetGroup: group } : e
-      );
-    });
+      setValue(`exercises.${index}.supersetGroup`, group, { shouldDirty: true });
+    }
   }
+
+  const watchedExercises = watch("exercises");
 
   return (
     <div className="mx-auto max-w-3xl p-4 md:p-6">
       <div className="mb-6 flex items-center gap-3">
         <button
+          type="button"
           onClick={() => router.back()}
           className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-secondary"
         >
@@ -426,18 +388,20 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
         </h1>
       </div>
 
-      <div className="space-y-4">
+      <form onSubmit={handleSubmit((data) => saveMutation.mutate(data))} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-sm font-medium">
             Template Name
           </label>
           <input
             type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            {...register("name")}
             className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
             placeholder="e.g. Push Day, Upper Body A"
           />
+          {errors.name && (
+            <p className="text-xs text-destructive mt-1">{errors.name.message}</p>
+          )}
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">
@@ -445,8 +409,7 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
           </label>
           <input
             type="text"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            {...register("description")}
             className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
             placeholder="Brief description"
           />
@@ -461,26 +424,34 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
             onDragEnd={handleDragEnd}
           >
             <SortableContext
-              items={exercises.map((e) => e.uid)}
+              items={fields.map((f) => f.uid)}
               strategy={verticalListSortingStrategy}
             >
               <div className="space-y-3">
-                {exercises.map((item) => (
+                {fields.map((field, index) => (
                   <SortableExerciseCard
-                    key={item.uid}
-                    item={item}
-                    onUpdate={updateExercise}
-                    onRemove={removeExercise}
-                    onDuplicate={duplicateExercise}
-                    onToggleSuperset={toggleSuperset}
-                    nextSupersetGroup={nextSupersetGroup}
+                    key={field.id}
+                    index={index}
+                    register={register}
+                    item={watchedExercises[index] ?? field}
+                    onRemove={() => remove(index)}
+                    onDuplicate={() => duplicateExercise(index)}
+                    onToggleSuperset={() => toggleSuperset(index)}
                   />
                 ))}
               </div>
             </SortableContext>
           </DndContext>
 
+          {errors.exercises?.root && (
+            <p className="text-xs text-destructive mt-1">{errors.exercises.root.message}</p>
+          )}
+          {errors.exercises?.message && (
+            <p className="text-xs text-destructive mt-1">{errors.exercises.message}</p>
+          )}
+
           <button
+            type="button"
             onClick={() => setShowExercisePicker(true)}
             className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
           >
@@ -491,16 +462,14 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
 
         {/* Save */}
         <button
-          onClick={() => saveMutation.mutate()}
-          disabled={
-            saveMutation.isPending || !name || exercises.length === 0
-          }
+          type="submit"
+          disabled={saveMutation.isPending}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           <Save className="h-5 w-5" />
           {saveMutation.isPending ? "Saving..." : "Save Template"}
         </button>
-      </div>
+      </form>
 
       {/* Exercise Picker Modal */}
       {showExercisePicker && (
@@ -517,6 +486,7 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
                 autoFocus
               />
               <button
+                type="button"
                 onClick={() => {
                   setShowExercisePicker(false);
                   setSearchQuery("");
@@ -537,6 +507,7 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
                     Try a different search term or create a custom exercise
                   </p>
                   <button
+                    type="button"
                     onClick={() => setShowCreateExercise(true)}
                     className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                   >
@@ -548,6 +519,7 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
                 availableExercises.map((ex) => (
                   <button
                     key={ex.id}
+                    type="button"
                     onClick={() => addExercise(ex)}
                     className="flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-secondary"
                   >

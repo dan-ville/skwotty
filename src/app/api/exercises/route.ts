@@ -29,15 +29,15 @@ export async function GET(req: NextRequest) {
     }
 
     if (search) {
-      where.name = { contains: search };
+      where.name = { contains: search, mode: "insensitive" };
     }
 
     if (muscle) {
       where.OR = [
-        { userId: null, primaryMuscles: { contains: muscle } },
-        { userId, primaryMuscles: { contains: muscle } },
-        { userId: null, secondaryMuscles: { contains: muscle } },
-        { userId, secondaryMuscles: { contains: muscle } },
+        { userId: null, primaryMuscles: { contains: muscle, mode: "insensitive" } },
+        { userId, primaryMuscles: { contains: muscle, mode: "insensitive" } },
+        { userId: null, secondaryMuscles: { contains: muscle, mode: "insensitive" } },
+        { userId, secondaryMuscles: { contains: muscle, mode: "insensitive" } },
       ];
     }
 

@@ -78,6 +78,59 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(6, "New password must be at least 6 characters"),
 });
 
+// Section-specific schemas for React Hook Form
+export const profileSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+});
+
+export const unitsDefaultsSchema = z.object({
+  unitSystem: z.enum(["imperial", "metric"]),
+  defaultRestSec: z.number().min(0, "Must be 0 or more").max(600, "Max 600 seconds"),
+  defaultSets: z.number().min(1, "At least 1 set").max(20, "Max 20 sets"),
+  defaultRepsMin: z.number().min(1, "At least 1 rep").max(100, "Max 100 reps"),
+  defaultRepsMax: z.number().min(1, "At least 1 rep").max(100, "Max 100 reps"),
+});
+
+export const trackingSchema = z.object({
+  showRpe: z.boolean(),
+  showRir: z.boolean(),
+  bodyweight: z.number().positive("Must be positive").nullable(),
+});
+
+export const securityFormSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required"),
+    newPassword: z.string().min(6, "New password must be at least 6 characters"),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export const templateFormSchema = z.object({
+  name: z.string().min(1, "Template name is required"),
+  description: z.string(),
+  exercises: z
+    .array(
+      z.object({
+        uid: z.string(),
+        exerciseId: z.string(),
+        exerciseName: z.string(),
+        equipment: z.string(),
+        order: z.number(),
+        targetSets: z.number().min(1),
+        targetRepsMin: z.number().min(1),
+        targetRepsMax: z.number().min(1),
+        targetWeight: z.number().nullable(),
+        restSeconds: z.number().min(0),
+        supersetGroup: z.number().nullable(),
+        notes: z.string(),
+      })
+    )
+    .min(1, "Add at least one exercise"),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ExerciseInput = z.infer<typeof exerciseSchema>;
@@ -85,3 +138,8 @@ export type TemplateInput = z.infer<typeof templateSchema>;
 export type WorkoutSetInput = z.infer<typeof workoutSetSchema>;
 export type UserSettingsInput = z.infer<typeof userSettingsSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ProfileFormData = z.infer<typeof profileSchema>;
+export type UnitsDefaultsFormData = z.infer<typeof unitsDefaultsSchema>;
+export type TrackingFormData = z.infer<typeof trackingSchema>;
+export type SecurityFormData = z.infer<typeof securityFormSchema>;
+export type TemplateFormData = z.infer<typeof templateFormSchema>;

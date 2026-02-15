@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useToast } from "@/components/ui/toast";
 import {
   User,
@@ -12,6 +14,16 @@ import {
   Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  profileSchema,
+  unitsDefaultsSchema,
+  trackingSchema,
+  securityFormSchema,
+  type ProfileFormData,
+  type UnitsDefaultsFormData,
+  type TrackingFormData,
+  type SecurityFormData,
+} from "@/lib/validators";
 
 interface UserSettings {
   id: string;
@@ -56,17 +68,17 @@ function SettingsCard({
 }
 
 function SaveButton({
-  onClick,
   loading,
   disabled,
+  type = "submit",
 }: {
-  onClick: () => void;
   loading: boolean;
   disabled?: boolean;
+  type?: "submit" | "button";
 }) {
   return (
     <button
-      onClick={onClick}
+      type={type}
       disabled={loading || disabled}
       className={cn(
         "inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors",
@@ -83,17 +95,31 @@ function SaveButton({
   );
 }
 
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="text-xs text-destructive mt-1">{message}</p>;
+}
+
 function ProfileSection({ settings }: { settings: UserSettings }) {
-  const [name, setName] = React.useState(settings.name || "");
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isDirty, errors },
+  } = useForm<ProfileFormData>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { name: settings.name || "" },
+  });
+
   React.useEffect(() => {
-    setName(settings.name || "");
-  }, [settings.name]);
+    reset({ name: settings.name || "" });
+  }, [settings.name, reset]);
 
   const mutation = useMutation({
-    mutationFn: async (data: { name: string }) => {
+    mutationFn: async (data: ProfileFormData) => {
       const res = await fetch("/api/user/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -115,15 +141,15 @@ function ProfileSection({ settings }: { settings: UserSettings }) {
       description="Your personal information"
       icon={User}
     >
-      <div className="space-y-4">
+      <form onSubmit={handleSubmit((data) => mutation.mutate(data))} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-sm font-medium">Name</label>
           <input
             type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            {...register("name")}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          <FieldError message={errors.name?.message} />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">Email</label>
@@ -148,35 +174,51 @@ function ProfileSection({ settings }: { settings: UserSettings }) {
         </div>
         <div className="flex justify-end pt-2">
           <SaveButton
-            onClick={() => mutation.mutate({ name })}
             loading={mutation.isPending}
-            disabled={name === (settings.name || "")}
+            disabled={!isDirty}
           />
         </div>
-      </div>
+      </form>
     </SettingsCard>
   );
 }
 
 function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
-  const [unitSystem, setUnitSystem] = React.useState(settings.unitSystem);
-  const [defaultRestSec, setDefaultRestSec] = React.useState(settings.defaultRestSec);
-  const [defaultSets, setDefaultSets] = React.useState(settings.defaultSets);
-  const [defaultRepsMin, setDefaultRepsMin] = React.useState(settings.defaultRepsMin);
-  const [defaultRepsMax, setDefaultRepsMax] = React.useState(settings.defaultRepsMax);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { isDirty, errors },
+  } = useForm<UnitsDefaultsFormData>({
+    resolver: zodResolver(unitsDefaultsSchema),
+    defaultValues: {
+      unitSystem: settings.unitSystem as "imperial" | "metric",
+      defaultRestSec: settings.defaultRestSec,
+      defaultSets: settings.defaultSets,
+      defaultRepsMin: settings.defaultRepsMin,
+      defaultRepsMax: settings.defaultRepsMax,
+    },
+  });
+
   React.useEffect(() => {
-    setUnitSystem(settings.unitSystem);
-    setDefaultRestSec(settings.defaultRestSec);
-    setDefaultSets(settings.defaultSets);
-    setDefaultRepsMin(settings.defaultRepsMin);
-    setDefaultRepsMax(settings.defaultRepsMax);
-  }, [settings]);
+    reset({
+      unitSystem: settings.unitSystem as "imperial" | "metric",
+      defaultRestSec: settings.defaultRestSec,
+      defaultSets: settings.defaultSets,
+      defaultRepsMin: settings.defaultRepsMin,
+      defaultRepsMax: settings.defaultRepsMax,
+    });
+  }, [settings, reset]);
+
+  const unitSystem = watch("unitSystem");
 
   const mutation = useMutation({
-    mutationFn: async (data: Record<string, unknown>) => {
+    mutationFn: async (data: UnitsDefaultsFormData) => {
       const res = await fetch("/api/user/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -192,20 +234,13 @@ function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
     onError: () => toast("Failed to update settings", "error"),
   });
 
-  const hasChanges =
-    unitSystem !== settings.unitSystem ||
-    defaultRestSec !== settings.defaultRestSec ||
-    defaultSets !== settings.defaultSets ||
-    defaultRepsMin !== settings.defaultRepsMin ||
-    defaultRepsMax !== settings.defaultRepsMax;
-
   return (
     <SettingsCard
       title="Units & Defaults"
       description="Customize your workout defaults"
       icon={Ruler}
     >
-      <div className="space-y-4">
+      <form onSubmit={handleSubmit((data) => mutation.mutate(data))} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-sm font-medium">
             Unit System
@@ -214,7 +249,8 @@ function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
             {(["imperial", "metric"] as const).map((unit) => (
               <button
                 key={unit}
-                onClick={() => setUnitSystem(unit)}
+                type="button"
+                onClick={() => setValue("unitSystem", unit, { shouldDirty: true })}
                 className={cn(
                   "min-h-[44px] flex-1 rounded-lg border px-4 py-2 text-sm font-medium transition-colors",
                   unitSystem === unit
@@ -233,12 +269,12 @@ function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
           </label>
           <input
             type="number"
-            value={defaultRestSec}
-            onChange={(e) => setDefaultRestSec(Number(e.target.value))}
+            {...register("defaultRestSec", { valueAsNumber: true })}
             min={0}
             max={600}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          <FieldError message={errors.defaultRestSec?.message} />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">
@@ -246,12 +282,12 @@ function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
           </label>
           <input
             type="number"
-            value={defaultSets}
-            onChange={(e) => setDefaultSets(Number(e.target.value))}
+            {...register("defaultSets", { valueAsNumber: true })}
             min={1}
             max={20}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          <FieldError message={errors.defaultSets?.message} />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">
@@ -260,8 +296,7 @@ function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
           <div className="flex items-center gap-2">
             <input
               type="number"
-              value={defaultRepsMin}
-              onChange={(e) => setDefaultRepsMin(Number(e.target.value))}
+              {...register("defaultRepsMin", { valueAsNumber: true })}
               min={1}
               max={100}
               className="h-11 w-24 rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -269,52 +304,59 @@ function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
             <span className="text-muted-foreground">to</span>
             <input
               type="number"
-              value={defaultRepsMax}
-              onChange={(e) => setDefaultRepsMax(Number(e.target.value))}
+              {...register("defaultRepsMax", { valueAsNumber: true })}
               min={1}
               max={100}
               className="h-11 w-24 rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <span className="text-sm text-muted-foreground">reps</span>
           </div>
+          <FieldError message={errors.defaultRepsMin?.message || errors.defaultRepsMax?.message} />
         </div>
         <div className="flex justify-end pt-2">
           <SaveButton
-            onClick={() =>
-              mutation.mutate({
-                unitSystem,
-                defaultRestSec,
-                defaultSets,
-                defaultRepsMin,
-                defaultRepsMax,
-              })
-            }
             loading={mutation.isPending}
-            disabled={!hasChanges}
+            disabled={!isDirty}
           />
         </div>
-      </div>
+      </form>
     </SettingsCard>
   );
 }
 
 function TrackingSection({ settings }: { settings: UserSettings }) {
-  const [showRpe, setShowRpe] = React.useState(settings.showRpe);
-  const [showRir, setShowRir] = React.useState(settings.showRir);
-  const [bodyweight, setBodyweight] = React.useState(
-    settings.bodyweight?.toString() || ""
-  );
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { isDirty, errors },
+  } = useForm<TrackingFormData>({
+    resolver: zodResolver(trackingSchema),
+    defaultValues: {
+      showRpe: settings.showRpe,
+      showRir: settings.showRir,
+      bodyweight: settings.bodyweight,
+    },
+  });
+
   React.useEffect(() => {
-    setShowRpe(settings.showRpe);
-    setShowRir(settings.showRir);
-    setBodyweight(settings.bodyweight?.toString() || "");
-  }, [settings]);
+    reset({
+      showRpe: settings.showRpe,
+      showRir: settings.showRir,
+      bodyweight: settings.bodyweight,
+    });
+  }, [settings, reset]);
+
+  const showRpe = watch("showRpe");
+  const showRir = watch("showRir");
 
   const mutation = useMutation({
-    mutationFn: async (data: Record<string, unknown>) => {
+    mutationFn: async (data: TrackingFormData) => {
       const res = await fetch("/api/user/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -330,18 +372,13 @@ function TrackingSection({ settings }: { settings: UserSettings }) {
     onError: () => toast("Failed to update preferences", "error"),
   });
 
-  const hasChanges =
-    showRpe !== settings.showRpe ||
-    showRir !== settings.showRir ||
-    (bodyweight || null) !== (settings.bodyweight?.toString() || null);
-
   return (
     <SettingsCard
       title="Tracking Preferences"
       description="Configure what data you track"
       icon={Activity}
     >
-      <div className="space-y-4">
+      <form onSubmit={handleSubmit((data) => mutation.mutate(data))} className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-medium">Show RPE</p>
@@ -350,7 +387,8 @@ function TrackingSection({ settings }: { settings: UserSettings }) {
             </p>
           </div>
           <button
-            onClick={() => setShowRpe(!showRpe)}
+            type="button"
+            onClick={() => setValue("showRpe", !showRpe, { shouldDirty: true })}
             className={cn(
               "relative inline-flex h-6 w-11 items-center rounded-full transition-colors",
               showRpe ? "bg-primary" : "bg-secondary"
@@ -372,7 +410,8 @@ function TrackingSection({ settings }: { settings: UserSettings }) {
             </p>
           </div>
           <button
-            onClick={() => setShowRir(!showRir)}
+            type="button"
+            onClick={() => setValue("showRir", !showRir, { shouldDirty: true })}
             className={cn(
               "relative inline-flex h-6 w-11 items-center rounded-full transition-colors",
               showRir ? "bg-primary" : "bg-secondary"
@@ -392,35 +431,41 @@ function TrackingSection({ settings }: { settings: UserSettings }) {
           </label>
           <input
             type="number"
-            value={bodyweight}
-            onChange={(e) => setBodyweight(e.target.value)}
+            {...register("bodyweight", {
+              setValueAs: (v: string) => (v === "" ? null : Number(v)),
+            })}
             placeholder="Enter your bodyweight"
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          <FieldError message={errors.bodyweight?.message} />
         </div>
         <div className="flex justify-end pt-2">
           <SaveButton
-            onClick={() =>
-              mutation.mutate({
-                showRpe,
-                showRir,
-                bodyweight: bodyweight ? Number(bodyweight) : null,
-              })
-            }
             loading={mutation.isPending}
-            disabled={!hasChanges}
+            disabled={!isDirty}
           />
         </div>
-      </div>
+      </form>
     </SettingsCard>
   );
 }
 
 function SecuritySection() {
-  const [currentPassword, setCurrentPassword] = React.useState("");
-  const [newPassword, setNewPassword] = React.useState("");
-  const [confirmPassword, setConfirmPassword] = React.useState("");
   const { toast } = useToast();
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isDirty },
+  } = useForm<SecurityFormData>({
+    resolver: zodResolver(securityFormSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
 
   const mutation = useMutation({
     mutationFn: async (data: {
@@ -439,30 +484,18 @@ function SecuritySection() {
       return res.json();
     },
     onSuccess: () => {
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+      reset();
       toast("Password changed successfully", "success");
     },
     onError: (error: Error) => toast(error.message, "error"),
   });
 
-  const handleSubmit = () => {
-    if (newPassword !== confirmPassword) {
-      toast("New passwords do not match", "error");
-      return;
-    }
-    if (newPassword.length < 6) {
-      toast("New password must be at least 6 characters", "error");
-      return;
-    }
-    mutation.mutate({ currentPassword, newPassword });
+  const onSubmit = (data: SecurityFormData) => {
+    mutation.mutate({
+      currentPassword: data.currentPassword,
+      newPassword: data.newPassword,
+    });
   };
-
-  const canSubmit =
-    currentPassword.length > 0 &&
-    newPassword.length >= 6 &&
-    confirmPassword.length > 0;
 
   return (
     <SettingsCard
@@ -470,17 +503,17 @@ function SecuritySection() {
       description="Manage your password"
       icon={Lock}
     >
-      <div className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-sm font-medium">
             Current Password
           </label>
           <input
             type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            {...register("currentPassword")}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          <FieldError message={errors.currentPassword?.message} />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">
@@ -488,10 +521,10 @@ function SecuritySection() {
           </label>
           <input
             type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            {...register("newPassword")}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          <FieldError message={errors.newPassword?.message} />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-medium">
@@ -499,19 +532,18 @@ function SecuritySection() {
           </label>
           <input
             type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            {...register("confirmPassword")}
             className="h-11 w-full rounded-lg border border-border bg-secondary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
           />
+          <FieldError message={errors.confirmPassword?.message} />
         </div>
         <div className="flex justify-end pt-2">
           <SaveButton
-            onClick={handleSubmit}
             loading={mutation.isPending}
-            disabled={!canSubmit}
+            disabled={!isDirty}
           />
         </div>
-      </div>
+      </form>
     </SettingsCard>
   );
 }

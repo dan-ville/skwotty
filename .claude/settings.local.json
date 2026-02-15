@@ -27,7 +27,9 @@
       "Bash(where.exe:*)",
       "Bash(where.exe npm)",
       "mcp__supabase__search_docs",
-      "Bash(export PATH=\"/c/Program Files/nodejs:/mingw64/usr/bin:/usr/bin:$PATH\")"
+      "Bash(export PATH=\"/c/Program Files/nodejs:/mingw64/usr/bin:/usr/bin:$PATH\")",
+      "Bash(/c/Program Files/nodejs/npm install react-hook-form @hookform/resolvers)",
+      "Bash(/c/Program Files/nodejs/npx next build)"
     ]
   },
   "enableAllProjectMcpServers": true,
