@@ -85,7 +85,23 @@ model TemplateExercise {
   exerciseId String
   exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
 
+  sets TemplateSet[]
+
   @@index([templateId])
+}
+
+model TemplateSet {
+  id           String @id @default(cuid())
+  setNumber    Int
+  setType      String @default("working")
+  targetWeight Float?
+  targetReps   Int?
+  targetRpe    Float?
+
+  templateExerciseId String
+  templateExercise   TemplateExercise @relation(fields: [templateExerciseId], references: [id], onDelete: Cascade)
+
+  @@index([templateExerciseId])
 }
 
 model Workout {

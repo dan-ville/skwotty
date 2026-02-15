@@ -78,6 +78,15 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(6, "New password must be at least 6 characters"),
 });
 
+export const templateSetSchema = z.object({
+  uid: z.string(),
+  setNumber: z.number().min(1),
+  setType: z.enum(["warmup", "working", "drop", "amrap", "failure"]),
+  targetWeight: z.number().nullable(),
+  targetReps: z.number().min(1).nullable(),
+  targetRpe: z.number().min(1).max(10).nullable(),
+});
+
 // Section-specific schemas for React Hook Form
 export const profileSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -118,14 +127,12 @@ export const templateFormSchema = z.object({
         exerciseId: z.string(),
         exerciseName: z.string(),
         equipment: z.string(),
+        isBodyweight: z.boolean(),
         order: z.number(),
-        targetSets: z.number().min(1),
-        targetRepsMin: z.number().min(1),
-        targetRepsMax: z.number().min(1),
-        targetWeight: z.number().nullable(),
         restSeconds: z.number().min(0),
         supersetGroup: z.number().nullable(),
         notes: z.string(),
+        sets: z.array(templateSetSchema).min(1),
       })
     )
     .min(1, "Add at least one exercise"),
@@ -143,3 +150,4 @@ export type UnitsDefaultsFormData = z.infer<typeof unitsDefaultsSchema>;
 export type TrackingFormData = z.infer<typeof trackingSchema>;
 export type SecurityFormData = z.infer<typeof securityFormSchema>;
 export type TemplateFormData = z.infer<typeof templateFormSchema>;
+export type TemplateSetFormData = z.infer<typeof templateSetSchema>;

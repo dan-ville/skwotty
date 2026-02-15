@@ -14,6 +14,15 @@ import {
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 
+type TemplateSet = {
+  id: string;
+  setNumber: number;
+  setType: string;
+  targetWeight: number | null;
+  targetReps: number | null;
+  targetRpe: number | null;
+};
+
 type Template = {
   id: string;
   name: string;
@@ -27,8 +36,37 @@ type Template = {
     targetRepsMax: number;
     supersetGroup: number | null;
     exercise: { name: string; equipment: string };
+    sets?: TemplateSet[];
   }[];
 };
+
+function formatExerciseSets(ex: Template["exercises"][number]) {
+  const sets = ex.sets;
+  if (!sets || sets.length === 0) {
+    // Legacy: use aggregate fields
+    return `${ex.targetSets}\u00d7${ex.targetRepsMin}${ex.targetRepsMax !== ex.targetRepsMin ? `-${ex.targetRepsMax}` : ""}`;
+  }
+
+  const total = sets.length;
+  const warmups = sets.filter((s) => s.setType === "warmup").length;
+  const working = sets.filter((s) => s.setType === "working").length;
+  const drops = sets.filter((s) => s.setType === "drop").length;
+  const amraps = sets.filter((s) => s.setType === "amrap").length;
+  const failures = sets.filter((s) => s.setType === "failure").length;
+
+  // Simple case: all working sets
+  if (working === total) {
+    return `${total} sets`;
+  }
+
+  const parts: string[] = [];
+  if (warmups > 0) parts.push(`${warmups}W`);
+  if (working > 0) parts.push(`${working}x`);
+  if (drops > 0) parts.push(`${drops}D`);
+  if (amraps > 0) parts.push(`${amraps}A`);
+  if (failures > 0) parts.push(`${failures}F`);
+  return parts.join(" + ");
+}
 
 export default function TemplatesPage() {
   const router = useRouter();
@@ -138,9 +176,7 @@ export default function TemplatesPage() {
                     >
                       {ex.exercise.name}{" "}
                       <span className="text-muted-foreground">
-                        {ex.targetSets}×{ex.targetRepsMin}
-                        {ex.targetRepsMax !== ex.targetRepsMin &&
-                          `-${ex.targetRepsMax}`}
+                        {formatExerciseSets(ex)}
                       </span>
                     </span>
                   ))}

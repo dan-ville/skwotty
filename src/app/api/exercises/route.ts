@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
         instructions: instructions || "",
         isCustom: true,
         isBodyweight: isBodyweight || false,
-        userId,
+        user: { connect: { id: userId } },
       },
     });
 

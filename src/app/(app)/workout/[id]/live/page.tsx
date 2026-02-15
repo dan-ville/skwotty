@@ -182,12 +182,6 @@ function SetRow({
               : set.setNumber}
       </span>
 
-      {previousSet && (
-        <span className="hidden w-20 text-center text-xs text-muted-foreground sm:block">
-          {previousSet.weight}×{previousSet.reps}
-        </span>
-      )}
-
       {!isBodyweight && (
         <input
           type="number"
@@ -204,7 +198,7 @@ function SetRow({
         />
       )}
 
-      <span className="text-muted-foreground">×</span>
+      <span className="w-4 text-center text-muted-foreground">×</span>
 
       <input
         type="number"
@@ -425,11 +419,10 @@ function ExerciseCard({
           {/* Header */}
           <div className="flex items-center gap-2 px-2 py-2 text-xs font-medium text-muted-foreground">
             <span className="w-8 text-center">Set</span>
-            <span className="hidden w-20 text-center sm:block">Previous</span>
             {!exercise.exercise.isBodyweight && (
               <span className="w-20 text-center">Weight</span>
             )}
-            <span className="mx-2" />
+            <span className="w-4" />
             <span className="w-16 text-center">Reps</span>
             <span className="w-14 text-center">RPE</span>
             <span className="w-11" />
@@ -747,7 +740,7 @@ export default function LiveWorkoutPage({
             </div>
             <div
               className="overflow-y-auto p-2"
-              style={{ maxHeight: "60dvh" }}
+              style={{ minHeight: "40dvh", maxHeight: "60dvh" }}
             >
               {availableExercises.length === 0 ? (
                 <div className="flex flex-col items-center py-12 text-center">

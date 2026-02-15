@@ -69,7 +69,10 @@ export async function POST(req: NextRequest) {
         where: { id: templateId, userId },
         include: {
           exercises: {
-            include: { exercise: true },
+            include: {
+              exercise: true,
+              sets: { orderBy: { setNumber: "asc" } },
+            },
             orderBy: { order: "asc" },
           },
         },
@@ -89,25 +92,33 @@ export async function POST(req: NextRequest) {
           startedAt: new Date(),
           notes: notes || "",
           bodyweight: bodyweight ?? undefined,
-          userId,
-          templateId,
+          user: { connect: { id: userId } },
+          template: { connect: { id: templateId } },
           exercises: {
             create: template.exercises.map((te) => ({
-              exerciseId: te.exerciseId,
+              exercise: { connect: { id: te.exerciseId } },
               order: te.order,
               supersetGroup: te.supersetGroup,
               notes: te.notes,
               sets: {
-                create: Array.from(
-                  { length: te.targetSets || 3 },
-                  (_, i) => ({
-                    setNumber: i + 1,
-                    setType: "working",
-                    weight: te.targetWeight ?? undefined,
-                    completed: false,
-                    isBodyweight: te.exercise.isBodyweight,
-                  })
-                ),
+                create: te.sets && te.sets.length > 0
+                  ? te.sets.map((ts) => ({
+                      setNumber: ts.setNumber,
+                      setType: ts.setType,
+                      weight: ts.targetWeight ?? undefined,
+                      completed: false,
+                      isBodyweight: te.exercise.isBodyweight,
+                    }))
+                  : Array.from(
+                      { length: te.targetSets || 3 },
+                      (_, i) => ({
+                        setNumber: i + 1,
+                        setType: "working",
+                        weight: te.targetWeight ?? undefined,
+                        completed: false,
+                        isBodyweight: te.exercise.isBodyweight,
+                      })
+                    ),
               },
             })),
           },
@@ -134,7 +145,7 @@ export async function POST(req: NextRequest) {
         startedAt: new Date(),
         notes: notes || "",
         bodyweight: bodyweight ?? undefined,
-        userId,
+        user: { connect: { id: userId } },
       },
       include: {
         exercises: {

@@ -116,8 +116,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                   recordType: "max_weight",
                   value: set.weight,
                   achievedAt: new Date(),
-                  userId,
-                  exerciseId: we.exerciseId,
+                  user: { connect: { id: userId } },
+                  exercise: { connect: { id: we.exerciseId } },
                 },
               });
             }
@@ -143,8 +143,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                   recordType: "estimated_1rm",
                   value: estimated1RM,
                   achievedAt: new Date(),
-                  userId,
-                  exerciseId: we.exerciseId,
+                  user: { connect: { id: userId } },
+                  exercise: { connect: { id: we.exerciseId } },
                 },
               });
             }
@@ -166,8 +166,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                   recordType: "max_volume",
                   value: volume,
                   achievedAt: new Date(),
-                  userId,
-                  exerciseId: we.exerciseId,
+                  user: { connect: { id: userId } },
+                  exercise: { connect: { id: we.exerciseId } },
                 },
               });
             }

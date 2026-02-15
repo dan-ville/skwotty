@@ -58,8 +58,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const workoutExercise = await prisma.workoutExercise.create({
       data: {
-        workoutId,
-        exerciseId,
+        workout: { connect: { id: workoutId } },
+        exercise: { connect: { id: exerciseId } },
         order: maxOrder + 1,
         supersetGroup: supersetGroup ?? undefined,
         notes: notes || "",
