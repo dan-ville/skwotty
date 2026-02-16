@@ -20,60 +20,18 @@ import {
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
-
-type Exercise = {
-  id: string;
-  name: string;
-  category: string;
-  equipment: string;
-};
-
-type ProgramWorkout = {
-  id: string;
-  name: string;
-  dayOfWeek: number;
-  weekNumber: number;
-  order: number;
-  template: {
-    id: string;
-    name: string;
-    exercises: {
-      exercise: { name: string; equipment: string };
-    }[];
-  };
-  linkedWorkouts: {
-    id: string;
-    status: string;
-    startedAt: string;
-    completedAt: string | null;
-  }[];
-};
-
-type Program = {
-  id: string;
-  name: string;
-  description: string;
-  startDate: string;
-  weeks: number;
-  status: string;
-  coachId: string;
-  coach: { id: string; name: string | null; email: string };
-  client: { id: string; name: string | null; email: string } | null;
-  workouts: ProgramWorkout[];
-};
-
-type Template = {
-  id: string;
-  name: string;
-  exercises: {
-    exercise: { name: string };
-  }[];
-};
-
-type Client = {
-  id: string;
-  client: { id: string; name: string | null; email: string };
-};
+import {
+  useProgram,
+  useTemplates,
+  useCoaching,
+  api,
+  queryKeys,
+  type Exercise,
+  type ProgramWorkout,
+  type ProgramDetail,
+  type Template,
+  type CoachClient,
+} from "@/lib/api";
 
 type WorkoutDraft = {
   uid: string;
@@ -124,122 +82,60 @@ export default function ProgramDetailPage({
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState("");
   const [showExerciseSearch, setShowExerciseSearch] = useState(false);
 
-  const { data: program, isLoading } = useQuery<Program>({
-    queryKey: ["programs", id],
-    queryFn: async () => {
-      const res = await fetch(`/api/programs/${id}`);
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-  });
+  const programQuery = useProgram(id);
+  const program = programQuery.data;
+  const isLoading = programQuery.isLoading;
+  const activateMutation = programQuery.activate;
 
-  const { data: templates = [] } = useQuery<Template[]>({
-    queryKey: ["templates"],
-    queryFn: async () => {
-      const res = await fetch("/api/templates");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-    enabled: editing,
-  });
-
-  const { data: clients = [] } = useQuery<Client[]>({
-    queryKey: ["coaching", "clients"],
-    queryFn: async () => {
-      const res = await fetch("/api/coaching/clients");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-    enabled: editing,
-  });
+  const { data: templates } = useTemplates();
+  const { clients } = useCoaching();
 
   const { data: searchResults = [] } = useQuery<Exercise[]>({
-    queryKey: ["exercises", "search", exerciseSearchQuery],
-    queryFn: async () => {
-      const res = await fetch(
-        `/api/exercises?search=${encodeURIComponent(exerciseSearchQuery)}`
-      );
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
+    queryKey: queryKeys.exercises.programSearch(exerciseSearchQuery),
+    queryFn: () => api.exercises.list({ search: exerciseSearchQuery }),
     enabled: exerciseSearchQuery.length >= 2,
   });
 
-  const activateMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/programs/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "active" }),
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["programs", id] }),
-  });
-
   const updateMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/programs/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editName,
-          description: editDescription,
-          startDate: editStartDate,
-          weeks: editWeeks,
-          clientId: editClientId,
-          workouts: editWorkouts.map((w) => ({
-            name: w.name,
-            dayOfWeek: w.dayOfWeek,
-            weekNumber: w.weekNumber,
-            order: w.order,
-            templateId: w.templateId,
-          })),
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to update");
-      }
-      return res.json();
-    },
+    mutationFn: () =>
+      api.programs.update(id, {
+        name: editName,
+        description: editDescription,
+        startDate: editStartDate,
+        weeks: editWeeks,
+        clientId: editClientId,
+        workouts: editWorkouts.map((w) => ({
+          name: w.name,
+          dayOfWeek: w.dayOfWeek,
+          weekNumber: w.weekNumber,
+          order: w.order,
+          templateId: w.templateId,
+        })),
+      }),
     onSuccess: () => {
       setEditing(false);
-      queryClient.invalidateQueries({ queryKey: ["programs", id] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.programs.detail(id) });
     },
   });
 
   const createTemplateMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/templates", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newTemplateName,
-          exercises: newTemplateExercises.map((ex, i) => ({
-            exerciseId: ex.exerciseId,
-            order: i,
-            targetSets: 3,
-          })),
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to create template");
-      }
-      return res.json();
-    },
+    mutationFn: () =>
+      api.templates.create({
+        name: newTemplateName,
+        exercises: newTemplateExercises.map((ex, i) => ({
+          exerciseId: ex.exerciseId,
+          order: i,
+          targetSets: 3,
+        })),
+      }),
     onSuccess: (template) => {
       if (showTemplatePicker) {
         addWorkout(showTemplatePicker.weekNumber, showTemplatePicker.dayOfWeek, {
           id: template.id,
           name: template.name,
-          exercises: template.exercises,
         });
       }
-      queryClient.invalidateQueries({ queryKey: ["templates"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
       resetNewTemplateState();
     },
   });
@@ -274,7 +170,7 @@ export default function ProgramDetailPage({
     setEditing(true);
   }
 
-  function addWorkout(weekNumber: number, dayOfWeek: number, template: Template) {
+  function addWorkout(weekNumber: number, dayOfWeek: number, template: { id: string; name: string }) {
     const existing = editWorkouts.filter(
       (w) => w.weekNumber === weekNumber && w.dayOfWeek === dayOfWeek
     );

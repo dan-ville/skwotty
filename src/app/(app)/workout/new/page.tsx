@@ -1,53 +1,15 @@
 "use client";
 
-import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Plus, ClipboardList, Zap } from "lucide-react";
-
-type Template = {
-  id: string;
-  name: string;
-  description: string;
-  exercises: { exercise: { name: string } }[];
-};
+import { useWorkouts, useTemplates } from "@/lib/api";
 
 export default function NewWorkoutPage() {
   const router = useRouter();
 
-  const { data: templates = [] } = useQuery<Template[]>({
-    queryKey: ["templates"],
-    queryFn: async () => {
-      const res = await fetch("/api/templates");
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-  });
-
-  const startEmpty = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/workouts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Quick Workout" }),
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onSuccess: (workout) => router.push(`/workout/${workout.id}/live`),
-  });
-
-  const startFromTemplate = useMutation({
-    mutationFn: async (templateId: string) => {
-      const res = await fetch("/api/workouts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId }),
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onSuccess: (workout) => router.push(`/workout/${workout.id}/live`),
-  });
+  const { data: templates } = useTemplates();
+  const { create: startEmpty } = useWorkouts();
+  const { startWorkout: startFromTemplate } = useTemplates();
 
   return (
     <div className="mx-auto max-w-2xl p-4 md:p-6">
@@ -55,7 +17,7 @@ export default function NewWorkoutPage() {
 
       {/* Quick Start */}
       <button
-        onClick={() => startEmpty.mutate()}
+        onClick={() => startEmpty.mutate({ name: "Quick Workout" })}
         disabled={startEmpty.isPending}
         className="mb-6 flex w-full items-center gap-4 rounded-xl bg-primary p-5 text-left transition-colors hover:bg-primary/90 disabled:opacity-50"
       >

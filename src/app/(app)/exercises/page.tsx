@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   Search,
   Plus,
@@ -11,18 +10,7 @@ import {
 } from "lucide-react";
 import { cn, getMuscleGroups } from "@/lib/utils";
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal";
-
-type Exercise = {
-  id: string;
-  name: string;
-  category: string;
-  primaryMuscles: string;
-  secondaryMuscles: string;
-  equipment: string;
-  instructions: string;
-  isCustom: boolean;
-  isBodyweight: boolean;
-};
+import { useExercises } from "@/lib/api";
 
 export default function ExercisesPage() {
   const [search, setSearch] = useState("");
@@ -31,17 +19,10 @@ export default function ExercisesPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
-  const { data: exercises = [], isLoading } = useQuery<Exercise[]>({
-    queryKey: ["exercises", search, categoryFilter, muscleFilter],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (search) params.set("search", search);
-      if (categoryFilter) params.set("category", categoryFilter);
-      if (muscleFilter) params.set("muscle", muscleFilter);
-      const res = await fetch(`/api/exercises?${params}`);
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
+  const { data: exercises, isLoading } = useExercises({
+    search,
+    category: categoryFilter,
+    muscle: muscleFilter,
   });
 
   const muscleGroups = getMuscleGroups();

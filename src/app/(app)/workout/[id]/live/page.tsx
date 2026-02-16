@@ -1,77 +1,29 @@
 "use client";
 
-import { use, useState, useCallback, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { use, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-  arrayMove,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import {
   Timer,
   Check,
   Plus,
   Trash2,
-  GripVertical,
-  Copy,
   Search,
   X,
   ChevronDown,
   ChevronUp,
   Trophy,
   Pause,
-  Link2,
 } from "lucide-react";
 import { cn, formatDuration, getRpeColor } from "@/lib/utils";
 import { useTimer, useRestTimer } from "@/lib/hooks";
-import { v4 as uuid } from "uuid";
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal";
 import { useToast } from "@/components/ui/toast";
-
-type SetData = {
-  id: string;
-  setNumber: number;
-  setType: string;
-  weight: number | null;
-  reps: number | null;
-  rpe: number | null;
-  rir: number | null;
-  completed: boolean;
-  isBodyweight: boolean;
-};
-
-type WorkoutExerciseData = {
-  id: string;
-  order: number;
-  supersetGroup: number | null;
-  notes: string;
-  exercise: {
-    id: string;
-    name: string;
-    equipment: string;
-    isBodyweight: boolean;
-  };
-  sets: SetData[];
-};
-
-type WorkoutData = {
-  id: string;
-  name: string;
-  status: string;
-  startedAt: string;
-  exercises: WorkoutExerciseData[];
-};
+import {
+  useWorkout,
+  useExercises,
+  type SetData,
+  type WorkoutExerciseData,
+} from "@/lib/api";
 
 function SetRow({
   set,
@@ -90,64 +42,26 @@ function SetRow({
   onDelete: () => void;
   isBodyweight: boolean;
 }) {
-  const queryClient = useQueryClient();
   const { toast } = useToast();
   const [weight, setWeight] = useState(set.weight ?? previousSet?.weight ?? 0);
   const [reps, setReps] = useState(set.reps ?? previousSet?.reps ?? 0);
   const [rpe, setRpe] = useState<number | null>(set.rpe);
   const [showRpe, setShowRpe] = useState(false);
 
-  const updateSet = useMutation({
-    mutationFn: async (data: Partial<SetData>) => {
-      const res = await fetch(
-        `/api/workouts/${workoutId}/exercises/${exerciseId}/sets/${set.id}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        }
-      );
-      if (!res.ok) throw new Error("Failed to update set");
-      return res.json();
-    },
-    onMutate: async (data) => {
-      await queryClient.cancelQueries({ queryKey: ["workout", workoutId] });
-      const previous = queryClient.getQueryData<WorkoutData>(["workout", workoutId]);
-      queryClient.setQueryData<WorkoutData>(["workout", workoutId], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          exercises: old.exercises.map((ex) =>
-            ex.id === exerciseId
-              ? {
-                  ...ex,
-                  sets: ex.sets.map((s) =>
-                    s.id === set.id ? { ...s, ...data } : s
-                  ),
-                }
-              : ex
-          ),
-        };
-      });
-      return { previous };
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(["workout", workoutId], context.previous);
-      }
-      toast("Failed to update set", "error");
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["workout", workoutId] });
-    },
+  const { updateSet } = useWorkout(workoutId, {
+    onError: (action, err) => toast(`Failed to ${action}`, "error"),
   });
 
   function completeSet() {
     updateSet.mutate({
-      weight: isBodyweight ? 0 : weight,
-      reps,
-      rpe,
-      completed: !set.completed,
+      exerciseId,
+      setId: set.id,
+      data: {
+        weight: isBodyweight ? 0 : weight,
+        reps,
+        rpe,
+        completed: !set.completed,
+      },
     });
     if (!set.completed) onComplete();
   }
@@ -188,7 +102,8 @@ function SetRow({
           value={weight || ""}
           onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
           onBlur={() => {
-            if (weight !== set.weight) updateSet.mutate({ weight });
+            if (weight !== set.weight)
+              updateSet.mutate({ exerciseId, setId: set.id, data: { weight } });
           }}
           className={cn(
             "h-11 w-20 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
@@ -205,7 +120,8 @@ function SetRow({
         value={reps || ""}
         onChange={(e) => setReps(parseInt(e.target.value) || 0)}
         onBlur={() => {
-          if (reps !== set.reps) updateSet.mutate({ reps });
+          if (reps !== set.reps)
+            updateSet.mutate({ exerciseId, setId: set.id, data: { reps } });
         }}
         className={cn(
           "h-11 w-16 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
@@ -255,7 +171,11 @@ function SetRow({
                 onClick={() => {
                   setRpe(v);
                   setShowRpe(false);
-                  updateSet.mutate({ rpe: v });
+                  updateSet.mutate({
+                    exerciseId,
+                    setId: set.id,
+                    data: { rpe: v },
+                  });
                 }}
                 className={cn(
                   "rounded-lg px-2 py-1.5 text-sm font-medium",
@@ -288,106 +208,10 @@ function ExerciseCard({
   onStartRest: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const addSetMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(
-        `/api/workouts/${workoutId}/exercises/${exercise.id}/sets`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            setNumber: exercise.sets.length + 1,
-            setType: "working",
-            isBodyweight: exercise.exercise.isBodyweight,
-          }),
-        }
-      );
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: ["workout", workoutId] });
-      const previous = queryClient.getQueryData<WorkoutData>(["workout", workoutId]);
-      const tempId = `temp-${uuid()}`;
-      queryClient.setQueryData<WorkoutData>(["workout", workoutId], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          exercises: old.exercises.map((ex) =>
-            ex.id === exercise.id
-              ? {
-                  ...ex,
-                  sets: [
-                    ...ex.sets,
-                    {
-                      id: tempId,
-                      setNumber: ex.sets.length + 1,
-                      setType: "working",
-                      weight: null,
-                      reps: null,
-                      rpe: null,
-                      rir: null,
-                      completed: false,
-                      isBodyweight: ex.exercise.isBodyweight,
-                    },
-                  ],
-                }
-              : ex
-          ),
-        };
-      });
-      return { previous };
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(["workout", workoutId], context.previous);
-      }
-      toast("Failed to add set", "error");
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["workout", workoutId] });
-    },
-  });
-
-  const deleteSetMutation = useMutation({
-    mutationFn: async (setId: string) => {
-      const res = await fetch(
-        `/api/workouts/${workoutId}/exercises/${exercise.id}/sets/${setId}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) throw new Error("Failed");
-    },
-    onMutate: async (setId) => {
-      await queryClient.cancelQueries({ queryKey: ["workout", workoutId] });
-      const previous = queryClient.getQueryData<WorkoutData>(["workout", workoutId]);
-      queryClient.setQueryData<WorkoutData>(["workout", workoutId], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          exercises: old.exercises.map((ex) =>
-            ex.id === exercise.id
-              ? {
-                  ...ex,
-                  sets: ex.sets.filter((s) => s.id !== setId),
-                }
-              : ex
-          ),
-        };
-      });
-      return { previous };
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(["workout", workoutId], context.previous);
-      }
-      toast("Failed to delete set", "error");
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["workout", workoutId] });
-    },
+  const { addSet, deleteSet } = useWorkout(workoutId, {
+    onError: (action, err) => toast(`Failed to ${action}`, "error"),
   });
 
   const completedCount = exercise.sets.filter((s) => s.completed).length;
@@ -439,7 +263,12 @@ function ExerciseCard({
                 workoutId={workoutId}
                 isBodyweight={exercise.exercise.isBodyweight}
                 onComplete={onStartRest}
-                onDelete={() => deleteSetMutation.mutate(set.id)}
+                onDelete={() =>
+                  deleteSet.mutate({
+                    exerciseId: exercise.id,
+                    setId: set.id,
+                  })
+                }
               />
             ))}
           </div>
@@ -447,7 +276,13 @@ function ExerciseCard({
           {/* Actions */}
           <div className="mt-2 flex gap-2 px-2">
             <button
-              onClick={() => addSetMutation.mutate()}
+              onClick={() =>
+                addSet.mutate({
+                  exerciseId: exercise.id,
+                  isBodyweight: exercise.exercise.isBodyweight,
+                  setCount: exercise.sets.length,
+                })
+              }
               className="flex h-10 flex-1 items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary hover:text-primary"
             >
               <Plus className="h-4 w-4" />
@@ -473,166 +308,33 @@ export default function LiveWorkoutPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { toast } = useToast();
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showComplete, setShowComplete] = useState(false);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
 
-  const { data: workout, isLoading } = useQuery<WorkoutData>({
-    queryKey: ["workout", id],
-    queryFn: async () => {
-      const res = await fetch(`/api/workouts/${id}`);
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    refetchInterval: 30000, // Auto-refresh every 30s
+  const workout = useWorkout(id, {
+    onComplete: () => router.push(`/workout/${id}`),
+    onError: (action) => toast(`Failed to ${action}`, "error"),
   });
 
-  const isActive = workout?.status === "in_progress";
-  const startTime = workout ? new Date(workout.startedAt).getTime() : 0;
+  const { data: availableExercises } = useExercises({
+    search: searchQuery,
+    enabled: showExercisePicker,
+  });
+
+  const isActive = workout.data?.status === "in_progress";
+  const startTime = workout.data
+    ? new Date(workout.data.startedAt).getTime()
+    : 0;
   const elapsed = isActive
     ? Math.floor((Date.now() - startTime) / 1000)
     : 0;
   const { seconds: timerSeconds } = useTimer(isActive, elapsed);
   const { restSeconds, isResting, startRest, skipRest } = useRestTimer(90);
 
-  const { data: availableExercises = [] } = useQuery({
-    queryKey: ["exercises", searchQuery],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (searchQuery) params.set("search", searchQuery);
-      const res = await fetch(`/api/exercises?${params}`);
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    enabled: showExercisePicker,
-    placeholderData: keepPreviousData,
-  });
-
-  const addExerciseMutation = useMutation({
-    mutationFn: async ({
-      exerciseId,
-    }: {
-      exerciseId: string;
-      exerciseInfo: { id: string; name: string; equipment: string; isBodyweight?: boolean };
-    }) => {
-      const res = await fetch(`/api/workouts/${id}/exercises`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          exerciseId,
-          order: (workout?.exercises.length ?? 0),
-        }),
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onMutate: async ({ exerciseInfo }) => {
-      await queryClient.cancelQueries({ queryKey: ["workout", id] });
-      const previous = queryClient.getQueryData<WorkoutData>(["workout", id]);
-      const tempId = `temp-${uuid()}`;
-      queryClient.setQueryData<WorkoutData>(["workout", id], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          exercises: [
-            ...old.exercises,
-            {
-              id: tempId,
-              order: old.exercises.length,
-              supersetGroup: null,
-              notes: "",
-              exercise: {
-                id: exerciseInfo.id,
-                name: exerciseInfo.name,
-                equipment: exerciseInfo.equipment,
-                isBodyweight: exerciseInfo.isBodyweight ?? false,
-              },
-              sets: [
-                {
-                  id: `temp-set-${uuid()}`,
-                  setNumber: 1,
-                  setType: "working",
-                  weight: null,
-                  reps: null,
-                  rpe: null,
-                  rir: null,
-                  completed: false,
-                  isBodyweight: exerciseInfo.isBodyweight ?? false,
-                },
-              ],
-            },
-          ],
-        };
-      });
-      setShowExercisePicker(false);
-      setSearchQuery("");
-      return { previous };
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(["workout", id], context.previous);
-      }
-      toast("Failed to add exercise", "error");
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["workout", id] });
-    },
-  });
-
-  const removeExerciseMutation = useMutation({
-    mutationFn: async (exerciseEntryId: string) => {
-      const res = await fetch(
-        `/api/workouts/${id}/exercises/${exerciseEntryId}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) throw new Error("Failed");
-    },
-    onMutate: async (exerciseEntryId) => {
-      await queryClient.cancelQueries({ queryKey: ["workout", id] });
-      const previous = queryClient.getQueryData<WorkoutData>(["workout", id]);
-      queryClient.setQueryData<WorkoutData>(["workout", id], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          exercises: old.exercises.filter((ex) => ex.id !== exerciseEntryId),
-        };
-      });
-      return { previous };
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(["workout", id], context.previous);
-      }
-      toast("Failed to remove exercise", "error");
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["workout", id] });
-    },
-  });
-
-  const completeWorkout = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/workouts/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "completed" }),
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onSuccess: (data) => {
-      queryClient.setQueryData(["workout", id], data);
-      router.push(`/workout/${id}`);
-    },
-    onError: () => {
-      toast("Failed to complete workout", "error");
-    },
-  });
-
-  if (isLoading) {
+  if (workout.isLoading) {
     return (
       <div className="flex h-[50vh] items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -640,7 +342,9 @@ export default function LiveWorkoutPage({
     );
   }
 
-  if (!workout) return null;
+  if (!workout.data) return null;
+
+  const data = workout.data;
 
   return (
     <div className="mx-auto max-w-3xl p-4 pb-32 md:p-6">
@@ -648,7 +352,7 @@ export default function LiveWorkoutPage({
       <div className="mb-4 rounded-xl bg-card border border-border p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg font-bold">{workout.name}</h1>
+            <h1 className="text-lg font-bold">{data.name}</h1>
             <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
               <Timer className="h-4 w-4" />
               <span className="font-mono text-lg font-bold text-foreground">
@@ -689,7 +393,7 @@ export default function LiveWorkoutPage({
 
       {/* Exercises */}
       <div className="space-y-4">
-        {workout.exercises
+        {data.exercises
           .sort((a, b) => a.order - b.order)
           .map((exercise) => (
             <ExerciseCard
@@ -699,7 +403,7 @@ export default function LiveWorkoutPage({
               onAddSet={() => {}}
               onRemove={() => {
                 if (confirm(`Remove ${exercise.exercise.name}?`))
-                  removeExerciseMutation.mutate(exercise.id);
+                  workout.removeExercise.mutate(exercise.id);
               }}
               onStartRest={() => startRest(90)}
             />
@@ -761,12 +465,12 @@ export default function LiveWorkoutPage({
                   </button>
                 </div>
               ) : (
-                availableExercises.map(
-                  (ex: { id: string; name: string; equipment: string; primaryMuscles: string; isBodyweight?: boolean }) => (
-                    <button
-                      key={ex.id}
-                      onClick={() =>
-                        addExerciseMutation.mutate({
+                availableExercises.map((ex) => (
+                  <button
+                    key={ex.id}
+                    onClick={() => {
+                      workout.addExercise.mutate(
+                        {
                           exerciseId: ex.id,
                           exerciseInfo: {
                             id: ex.id,
@@ -774,21 +478,27 @@ export default function LiveWorkoutPage({
                             equipment: ex.equipment,
                             isBodyweight: ex.isBodyweight,
                           },
-                        })
-                      }
-                      className="flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-secondary"
-                    >
-                      <div className="flex-1">
-                        <p className="font-medium">{ex.name}</p>
-                        <p className="text-xs text-muted-foreground capitalize">
-                          {ex.equipment} ·{" "}
-                          {JSON.parse(ex.primaryMuscles).join(", ")}
-                        </p>
-                      </div>
-                      <Plus className="h-5 w-5 text-primary" />
-                    </button>
-                  )
-                )
+                        },
+                        {
+                          onSuccess: () => {
+                            setShowExercisePicker(false);
+                            setSearchQuery("");
+                          },
+                        },
+                      );
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-secondary"
+                  >
+                    <div className="flex-1">
+                      <p className="font-medium">{ex.name}</p>
+                      <p className="text-xs text-muted-foreground capitalize">
+                        {ex.equipment} ·{" "}
+                        {JSON.parse(ex.primaryMuscles).join(", ")}
+                      </p>
+                    </div>
+                    <Plus className="h-5 w-5 text-primary" />
+                  </button>
+                ))
               )}
             </div>
           </div>
@@ -810,7 +520,7 @@ export default function LiveWorkoutPage({
             <p className="mt-1 text-center text-sm text-muted-foreground">
               Duration: {formatDuration(timerSeconds)}
               {" · "}
-              {workout.exercises.reduce(
+              {data.exercises.reduce(
                 (t, e) => t + e.sets.filter((s) => s.completed).length,
                 0
               )}{" "}
@@ -824,11 +534,11 @@ export default function LiveWorkoutPage({
                 Cancel
               </button>
               <button
-                onClick={() => completeWorkout.mutate()}
-                disabled={completeWorkout.isPending}
+                onClick={() => workout.complete.mutate()}
+                disabled={workout.complete.isPending}
                 className="flex h-12 flex-1 items-center justify-center rounded-xl bg-success font-semibold text-white disabled:opacity-50"
               >
-                {completeWorkout.isPending ? "Saving..." : "Complete"}
+                {workout.complete.isPending ? "Saving..." : "Complete"}
               </button>
             </div>
           </div>
@@ -840,7 +550,7 @@ export default function LiveWorkoutPage({
         onClose={() => setShowCreateExercise(false)}
         initialName={searchQuery}
         onCreated={(exercise) => {
-          addExerciseMutation.mutate({
+          workout.addExercise.mutate({
             exerciseId: exercise.id,
             exerciseInfo: {
               id: exercise.id,

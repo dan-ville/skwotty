@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useToast } from "@/components/ui/toast";
@@ -25,22 +25,7 @@ import {
   type TrackingFormData,
   type SecurityFormData,
 } from "@/lib/validators";
-
-interface UserSettings {
-  id: string;
-  name: string | null;
-  email: string;
-  createdAt: string;
-  unitSystem: string;
-  defaultRestSec: number;
-  showRpe: boolean;
-  showRir: boolean;
-  bodyweight: number | null;
-  defaultRepsMin: number;
-  defaultRepsMax: number;
-  defaultSets: number;
-  isCoach: boolean;
-}
+import { useUser, queryKeys, api, type UserSettings } from "@/lib/api";
 
 function SettingsCard({
   title,
@@ -121,17 +106,9 @@ function ProfileSection({ settings }: { settings: UserSettings }) {
   }, [settings.name, reset]);
 
   const mutation = useMutation({
-    mutationFn: async (data: ProfileFormData) => {
-      const res = await fetch("/api/user/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to update profile");
-      return res.json();
-    },
+    mutationFn: (data: ProfileFormData) => api.user.updateSettings(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["user-settings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.user.settings });
       toast("Profile updated", "success");
     },
     onError: () => toast("Failed to update profile", "error"),
@@ -220,17 +197,9 @@ function UnitsDefaultsSection({ settings }: { settings: UserSettings }) {
   const unitSystem = watch("unitSystem");
 
   const mutation = useMutation({
-    mutationFn: async (data: UnitsDefaultsFormData) => {
-      const res = await fetch("/api/user/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to update settings");
-      return res.json();
-    },
+    mutationFn: (data: UnitsDefaultsFormData) => api.user.updateSettings(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["user-settings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.user.settings });
       toast("Settings updated", "success");
     },
     onError: () => toast("Failed to update settings", "error"),
@@ -358,17 +327,9 @@ function TrackingSection({ settings }: { settings: UserSettings }) {
   const showRir = watch("showRir");
 
   const mutation = useMutation({
-    mutationFn: async (data: TrackingFormData) => {
-      const res = await fetch("/api/user/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to update settings");
-      return res.json();
-    },
+    mutationFn: (data: TrackingFormData) => api.user.updateSettings(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["user-settings"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.user.settings });
       toast("Tracking preferences updated", "success");
     },
     onError: () => toast("Failed to update preferences", "error"),
@@ -457,18 +418,10 @@ function CoachingSection({ settings }: { settings: UserSettings }) {
   const { toast } = useToast();
 
   const mutation = useMutation({
-    mutationFn: async (isCoach: boolean) => {
-      const res = await fetch("/api/user/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isCoach }),
-      });
-      if (!res.ok) throw new Error("Failed to update");
-      return res.json();
-    },
+    mutationFn: (isCoach: boolean) => api.user.updateSettings({ isCoach }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["user-settings"] });
-      queryClient.invalidateQueries({ queryKey: ["user", "roles"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.user.settings });
+      queryClient.invalidateQueries({ queryKey: queryKeys.user.roles });
       toast(
         settings.isCoach ? "Coaching mode disabled" : "Coaching mode enabled",
         "success"
@@ -529,21 +482,8 @@ function SecuritySection() {
   });
 
   const mutation = useMutation({
-    mutationFn: async (data: {
-      currentPassword: string;
-      newPassword: string;
-    }) => {
-      const res = await fetch("/api/user/password", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to change password");
-      }
-      return res.json();
-    },
+    mutationFn: (data: { currentPassword: string; newPassword: string }) =>
+      api.user.changePassword(data),
     onSuccess: () => {
       reset();
       toast("Password changed successfully", "success");
@@ -610,14 +550,7 @@ function SecuritySection() {
 }
 
 export default function SettingsPage() {
-  const { data: settings, isLoading } = useQuery<UserSettings>({
-    queryKey: ["user-settings"],
-    queryFn: async () => {
-      const res = await fetch("/api/user/settings");
-      if (!res.ok) throw new Error("Failed to fetch settings");
-      return res.json();
-    },
-  });
+  const { data: settings, isLoading } = useUser();
 
   if (isLoading) {
     return (

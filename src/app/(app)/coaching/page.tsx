@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   Users,
@@ -17,156 +16,24 @@ import {
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
-
-type Client = {
-  id: string;
-  status: string;
-  acceptedAt: string | null;
-  client: { id: string; name: string | null; email: string };
-};
-
-type SentInvite = {
-  id: string;
-  status: string;
-  invitedAt: string;
-  type?: "email_invite";
-  client: { id: string; name: string | null; email: string };
-};
-
-type ReceivedInvite = {
-  id: string;
-  status: string;
-  invitedAt: string;
-  coach: { id: string; name: string | null; email: string };
-};
-
-type Program = {
-  id: string;
-  name: string;
-  description: string;
-  startDate: string;
-  weeks: number;
-  status: string;
-  client: { id: string; name: string | null; email: string } | null;
-  workouts: { id: string }[];
-};
+import { useCoaching, usePrograms } from "@/lib/api";
 
 export default function CoachingPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteError, setInviteError] = useState("");
   const [inviteSuccess, setInviteSuccess] = useState("");
 
-  const { data: clients = [] } = useQuery<Client[]>({
-    queryKey: ["coaching", "clients"],
-    queryFn: async () => {
-      const res = await fetch("/api/coaching/clients");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-  });
+  const {
+    clients,
+    invites,
+    invite: inviteMutation,
+    accept: acceptMutation,
+    decline: declineMutation,
+    resend: resendMutation,
+  } = useCoaching();
 
-  const { data: invites } = useQuery<{
-    sent: SentInvite[];
-    received: ReceivedInvite[];
-  }>({
-    queryKey: ["coaching", "invites"],
-    queryFn: async () => {
-      const res = await fetch("/api/coaching/invites");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-  });
-
-  const { data: programs = [] } = useQuery<Program[]>({
-    queryKey: ["programs"],
-    queryFn: async () => {
-      const res = await fetch("/api/programs");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-  });
-
-  const inviteMutation = useMutation({
-    mutationFn: async (email: string) => {
-      const res = await fetch("/api/coaching/invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to invite");
-      }
-      return res.json();
-    },
-    onSuccess: (data) => {
-      setInviteEmail("");
-      setInviteError("");
-      setInviteSuccess(data.resent ? "Invite resent!" : "Invite sent!");
-      setTimeout(() => setInviteSuccess(""), 3000);
-      queryClient.invalidateQueries({ queryKey: ["coaching"] });
-    },
-    onError: (err: Error) => {
-      setInviteError(err.message);
-      setInviteSuccess("");
-    },
-  });
-
-  const acceptMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/coaching/invites/${id}/accept`, {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["coaching"] });
-      queryClient.invalidateQueries({ queryKey: ["user", "roles"] });
-    },
-  });
-
-  const declineMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/coaching/invites/${id}/decline`, {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["coaching"] });
-    },
-  });
-
-  const resendMutation = useMutation({
-    mutationFn: async (email: string) => {
-      const res = await fetch("/api/coaching/invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to resend");
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["coaching"] });
-    },
-  });
-
-  const deleteProgramMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/programs/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed");
-    },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["programs"] }),
-  });
+  const { data: programs, remove: deleteProgramMutation } = usePrograms();
 
   // Separate coach-created programs
   const coachPrograms = programs.filter(
@@ -238,7 +105,18 @@ export default function CoachingPage() {
           onSubmit={(e) => {
             e.preventDefault();
             if (inviteEmail.trim()) {
-              inviteMutation.mutate(inviteEmail.trim());
+              inviteMutation.mutate(inviteEmail.trim(), {
+                onSuccess: (data) => {
+                  setInviteEmail("");
+                  setInviteError("");
+                  setInviteSuccess(data?.resent ? "Invite resent!" : "Invite sent!");
+                  setTimeout(() => setInviteSuccess(""), 3000);
+                },
+                onError: (err: Error) => {
+                  setInviteError(err.message);
+                  setInviteSuccess("");
+                },
+              });
             }
           }}
           className="flex gap-2"

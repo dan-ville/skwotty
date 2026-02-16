@@ -1,6 +1,5 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
   Trophy,
@@ -23,31 +22,7 @@ import {
   Line,
 } from "recharts";
 import { format, parseISO } from "date-fns";
-
-type AnalyticsData = {
-  volumeOverTime: {
-    date: string;
-    workoutName: string;
-    totalVolume: number;
-    durationSec: number | null;
-  }[];
-  personalRecords: {
-    exerciseId: string;
-    exerciseName: string;
-    records: {
-      id: string;
-      recordType: string;
-      value: number;
-      achievedAt: string;
-    }[];
-  }[];
-  frequency: {
-    workoutsPerWeek: number;
-    totalWorkouts: number;
-    weeklyBreakdown: { weekStart: string; count: number }[];
-  };
-  muscleDistribution: Record<string, number>;
-};
+import { useAnalytics } from "@/lib/api";
 
 const COLORS = [
   "#3b82f6",
@@ -61,14 +36,7 @@ const COLORS = [
 ];
 
 export default function AnalyticsPage() {
-  const { data: analytics, isLoading } = useQuery<AnalyticsData>({
-    queryKey: ["analytics"],
-    queryFn: async () => {
-      const res = await fetch("/api/analytics");
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-  });
+  const { data: analytics, isLoading } = useAnalytics();
 
   if (isLoading) {
     return (

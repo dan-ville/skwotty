@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -13,34 +11,9 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
+import { useTemplates, type Template, type TemplateExercise } from "@/lib/api";
 
-type TemplateSet = {
-  id: string;
-  setNumber: number;
-  setType: string;
-  targetWeight: number | null;
-  targetReps: number | null;
-  targetRpe: number | null;
-};
-
-type Template = {
-  id: string;
-  name: string;
-  description: string;
-  lastUsedAt: string | null;
-  exercises: {
-    id: string;
-    order: number;
-    targetSets: number;
-    targetRepsMin: number;
-    targetRepsMax: number;
-    supersetGroup: number | null;
-    exercise: { name: string; equipment: string };
-    sets?: TemplateSet[];
-  }[];
-};
-
-function formatExerciseSets(ex: Template["exercises"][number]) {
+function formatExerciseSets(ex: TemplateExercise) {
   const sets = ex.sets;
   if (!sets || sets.length === 0) {
     // Legacy: use aggregate fields
@@ -70,39 +43,7 @@ function formatExerciseSets(ex: Template["exercises"][number]) {
 
 export default function TemplatesPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-
-  const { data: templates = [], isLoading } = useQuery<Template[]>({
-    queryKey: ["templates"],
-    queryFn: async () => {
-      const res = await fetch("/api/templates");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/templates/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete");
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["templates"] }),
-  });
-
-  const startFromTemplate = useMutation({
-    mutationFn: async (templateId: string) => {
-      const res = await fetch("/api/workouts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId }),
-      });
-      if (!res.ok) throw new Error("Failed to start");
-      return res.json();
-    },
-    onSuccess: (workout) => {
-      router.push(`/workout/${workout.id}/live`);
-    },
-  });
+  const { data: templates, isLoading, remove: deleteMutation, startWorkout: startFromTemplate } = useTemplates();
 
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6">

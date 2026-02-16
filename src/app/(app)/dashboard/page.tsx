@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query"
 import { useRouter } from "next/navigation";
 import {
   format,
@@ -34,104 +33,27 @@ import {
 } from "lucide-react"
 import { cn, formatDuration } from "@/lib/utils";
 import Link from "next/link";
-
-type Workout = {
-  id: string
-  name: string
-  status: string
-  startedAt: string
-  completedAt: string | null
-  durationSec: number | null
-  programWorkoutId: string | null
-  exercises: {
-    id: string
-    exercise: { name: string }
-    sets: { completed: boolean; weight: number | null; reps: number | null }[]
-  }[]
-}
-
-type ProgramWorkout = {
-  id: string
-  name: string
-  dayOfWeek: number
-  weekNumber: number
-  template: {
-    id: string
-    name: string
-    exercises: { exercise: { name: string } }[]
-  }
-  linkedWorkouts: { id: string; status: string; startedAt: string }[]
-}
-
-type Program = {
-  id: string
-  name: string
-  startDate: string
-  weeks: number
-  status: string
-  workouts: ProgramWorkout[]
-}
+import {
+  useWorkouts,
+  useAnalytics,
+  usePrograms,
+  type WorkoutListItem,
+  type ProgramWorkout,
+} from "@/lib/api";
 
 export default function DashboardPage() {
   const router = useRouter();
   const [view, setView] = useState<"list" | "calendar">("list");
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
-  const { data: workouts = [], isLoading } = useQuery<Workout[]>({
-    queryKey: ["workouts"],
-    queryFn: async () => {
-      const res = await fetch("/api/workouts");
-      if (!res.ok) throw new Error("Failed to fetch");
-      return res.json();
-    },
-  });
-
-  const { data: stats } = useQuery({
-    queryKey: ["analytics"],
-    queryFn: async () => {
-      const res = await fetch("/api/analytics");
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
-    },
-  });
-
-  const { data: programs = [] } = useQuery<Program[]>({
-    queryKey: ["programs"],
-    queryFn: async () => {
-      const res = await fetch("/api/programs")
-      if (!res.ok) throw new Error("Failed to fetch")
-      return res.json()
-    },
-  })
-
-  const startWorkoutMutation = useMutation({
-    mutationFn: async ({
-      programId,
-      programWorkoutId,
-    }: {
-      programId: string
-      programWorkoutId: string
-    }) => {
-      const res = await fetch(`/api/programs/${programId}/start-workout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ programWorkoutId }),
-      })
-      if (!res.ok) {
-        const data = await res.json()
-        throw new Error(data.error || "Failed to start")
-      }
-      return res.json()
-    },
-    onSuccess: (workout) => {
-      router.push(`/workout/${workout.id}/live`)
-    },
-  })
+  const { data: workouts, isLoading } = useWorkouts();
+  const { data: stats } = useAnalytics();
+  const { data: programsList, startWorkout: startWorkoutMutation } = usePrograms();
 
   const completedWorkouts = workouts.filter((w) => w.status === "completed")
 
   // Find active program where user is client
-  const activeProgram = programs.find((p) => p.status === "active")
+  const activeProgram = programsList.find((p) => p.status === "active")
 
   // Current week helpers
   const today = new Date()
@@ -206,7 +128,7 @@ export default function DashboardPage() {
     );
   }
 
-  function getTotalVolume(workout: Workout) {
+  function getTotalVolume(workout: WorkoutListItem) {
     return workout.exercises.reduce((total, ex) => {
       return (
         total +
@@ -276,12 +198,11 @@ export default function DashboardPage() {
             <span className="text-xs font-medium">Avg Duration</span>
           </div>
           <p className="mt-1 text-2xl font-bold">
-            {stats?.volumeOverTime?.length > 0
+            {stats && stats.volumeOverTime.length > 0
               ? formatDuration(
                   Math.round(
                     stats.volumeOverTime.reduce(
-                      (t: number, w: { durationSec: number | null }) =>
-                        t + (w.durationSec ?? 0),
+                      (t, w) => t + (w.durationSec ?? 0),
                       0,
                     ) / stats.volumeOverTime.length,
                   ),

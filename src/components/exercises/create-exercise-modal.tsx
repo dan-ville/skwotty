@@ -1,21 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { cn, getMuscleGroups, getEquipmentTypes } from "@/lib/utils";
-
-type CreatedExercise = {
-  id: string;
-  name: string;
-  category: string;
-  primaryMuscles: string;
-  secondaryMuscles: string;
-  equipment: string;
-  instructions: string;
-  isCustom: boolean;
-  isBodyweight: boolean;
-};
+import { useExercises, type Exercise } from "@/lib/api";
 
 const defaultForm = {
   name: "",
@@ -30,7 +18,7 @@ const defaultForm = {
 interface CreateExerciseModalProps {
   open: boolean;
   onClose: () => void;
-  onCreated?: (exercise: CreatedExercise) => void;
+  onCreated?: (exercise: Exercise) => void;
   initialName?: string;
 }
 
@@ -40,29 +28,11 @@ export function CreateExerciseModal({
   onCreated,
   initialName = "",
 }: CreateExerciseModalProps) {
-  const queryClient = useQueryClient();
   const [form, setForm] = useState({ ...defaultForm, name: initialName });
+  const { create: createMutation } = useExercises();
 
   const muscleGroups = getMuscleGroups();
   const equipmentTypes = getEquipmentTypes();
-
-  const createMutation = useMutation({
-    mutationFn: async (data: typeof defaultForm) => {
-      const res = await fetch("/api/exercises", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error("Failed to create");
-      return res.json() as Promise<CreatedExercise>;
-    },
-    onSuccess: (exercise) => {
-      queryClient.invalidateQueries({ queryKey: ["exercises"] });
-      setForm({ ...defaultForm });
-      onCreated?.(exercise);
-      onClose();
-    },
-  });
 
   if (!open) return null;
 
@@ -82,7 +52,13 @@ export function CreateExerciseModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            createMutation.mutate(form);
+            createMutation.mutate(form, {
+              onSuccess: (exercise) => {
+                setForm({ ...defaultForm });
+                onCreated?.(exercise);
+                onClose();
+              },
+            });
           }}
           className="space-y-4"
         >
