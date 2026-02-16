@@ -22,11 +22,18 @@ model User {
   defaultRepsMin Int       @default(8)
   defaultRepsMax Int       @default(12)
   defaultSets    Int       @default(3)
+  isCoach        Boolean   @default(false)
 
   exercises       Exercise[]
   templates       Template[]
   workouts        Workout[]
   personalRecords PersonalRecord[]
+
+  coachRelations  CoachClient[]    @relation("CoachRelations")
+  clientRelations CoachClient[]    @relation("ClientRelations")
+  coachPrograms   Program[]        @relation("CoachPrograms")
+  clientPrograms  Program[]        @relation("ClientPrograms")
+  sentInvites     CoachingInvite[] @relation("SentInvites")
 }
 
 model Exercise {
@@ -65,6 +72,7 @@ model Template {
 
   exercises TemplateExercise[]
   workouts  Workout[]
+  programWorkouts ProgramWorkout[]
 
   @@index([userId])
 }
@@ -118,6 +126,8 @@ model Workout {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   templateId String?
   template   Template? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  programWorkoutId String?
+  programWorkout   ProgramWorkout? @relation(fields: [programWorkoutId], references: [id], onDelete: SetNull)
 
   exercises WorkoutExercise[]
 
@@ -173,4 +183,83 @@ model PersonalRecord {
   exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
 
   @@index([userId, exerciseId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  token     String    @unique @default(cuid())
+  email     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+  @@index([token])
+}
+
+model CoachingInvite {
+  id        String    @id @default(cuid())
+  email     String
+  token     String    @unique @default(cuid())
+  coachId   String
+  coach     User      @relation("SentInvites", fields: [coachId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  claimedAt DateTime?
+
+  @@index([email])
+  @@index([coachId])
+}
+
+model CoachClient {
+  id         String    @id @default(cuid())
+  status     String    @default("pending")
+  invitedAt  DateTime  @default(now())
+  acceptedAt DateTime?
+
+  coachId  String
+  coach    User   @relation("CoachRelations", fields: [coachId], references: [id], onDelete: Cascade)
+  clientId String
+  client   User   @relation("ClientRelations", fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([coachId, clientId])
+  @@index([coachId])
+  @@index([clientId])
+}
+
+model Program {
+  id          String    @id @default(cuid())
+  name        String
+  description String    @default("")
+  startDate   DateTime
+  weeks       Int       @default(4)
+  status      String    @default("draft")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  coachId  String
+  coach    User   @relation("CoachPrograms", fields: [coachId], references: [id], onDelete: Cascade)
+  clientId String?
+  client   User?  @relation("ClientPrograms", fields: [clientId], references: [id], onDelete: SetNull)
+
+  workouts ProgramWorkout[]
+
+  @@index([coachId])
+  @@index([clientId])
+}
+
+model ProgramWorkout {
+  id         String @id @default(cuid())
+  name       String @default("Workout")
+  dayOfWeek  Int
+  weekNumber Int
+  order      Int    @default(0)
+
+  programId  String
+  program    Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+  templateId String
+  template   Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  linkedWorkouts Workout[]
+
+  @@index([programId])
 }

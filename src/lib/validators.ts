@@ -71,6 +71,7 @@ export const userSettingsSchema = z.object({
   defaultRepsMin: z.number().min(1).max(100).optional(),
   defaultRepsMax: z.number().min(1).max(100).optional(),
   defaultSets: z.number().min(1).max(20).optional(),
+  isCoach: z.boolean().optional(),
 });
 
 export const changePasswordSchema = z.object({
@@ -151,3 +152,53 @@ export type TrackingFormData = z.infer<typeof trackingSchema>;
 export type SecurityFormData = z.infer<typeof securityFormSchema>;
 export type TemplateFormData = z.infer<typeof templateFormSchema>;
 export type TemplateSetFormData = z.infer<typeof templateSetSchema>;
+
+// Password reset schemas
+export const forgotPasswordSchema = z.object({
+  email: z.string().email("Invalid email address"),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(1, "Token is required"),
+    password: z.string().min(6, "Password must be at least 6 characters"),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+// Coaching schemas
+export const inviteClientSchema = z.object({
+  email: z.string().email("Invalid email address"),
+});
+
+export const programWorkoutSchema = z.object({
+  name: z.string().min(1, "Workout name is required"),
+  dayOfWeek: z.number().min(0).max(6),
+  weekNumber: z.number().min(1),
+  order: z.number().default(0),
+  templateId: z.string().min(1, "Template is required"),
+});
+
+export const createProgramSchema = z.object({
+  name: z.string().min(1, "Program name is required"),
+  description: z.string().default(""),
+  startDate: z.string().min(1, "Start date is required"),
+  weeks: z.number().min(1).max(52).default(4),
+  clientId: z.string().nullable().default(null),
+  workouts: z.array(programWorkoutSchema).default([]),
+});
+
+export const updateProgramSchema = createProgramSchema.partial().extend({
+  status: z.enum(["draft", "active", "completed"]).optional(),
+});
+
+export type InviteClientInput = z.infer<typeof inviteClientSchema>;
+export type ProgramWorkoutInput = z.infer<typeof programWorkoutSchema>;
+export type CreateProgramInput = z.infer<typeof createProgramSchema>;
+export type UpdateProgramInput = z.infer<typeof updateProgramSchema>;

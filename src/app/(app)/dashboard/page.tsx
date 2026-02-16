@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query"
 import { useRouter } from "next/navigation";
 import {
   format,
@@ -15,7 +15,9 @@ import {
   startOfWeek,
   endOfWeek,
   parseISO,
-} from "date-fns";
+  addDays,
+  differenceInWeeks,
+} from "date-fns"
 import {
   Calendar,
   List,
@@ -26,23 +28,49 @@ import {
   Trophy,
   Flame,
   Plus,
-} from "lucide-react";
+  CalendarDays,
+  Play,
+  Check,
+} from "lucide-react"
 import { cn, formatDuration } from "@/lib/utils";
 import Link from "next/link";
 
 type Workout = {
-  id: string;
-  name: string;
-  status: string;
-  startedAt: string;
-  completedAt: string | null;
-  durationSec: number | null;
+  id: string
+  name: string
+  status: string
+  startedAt: string
+  completedAt: string | null
+  durationSec: number | null
+  programWorkoutId: string | null
   exercises: {
-    id: string;
-    exercise: { name: string };
-    sets: { completed: boolean; weight: number | null; reps: number | null }[];
-  }[];
-};
+    id: string
+    exercise: { name: string }
+    sets: { completed: boolean; weight: number | null; reps: number | null }[]
+  }[]
+}
+
+type ProgramWorkout = {
+  id: string
+  name: string
+  dayOfWeek: number
+  weekNumber: number
+  template: {
+    id: string
+    name: string
+    exercises: { exercise: { name: string } }[]
+  }
+  linkedWorkouts: { id: string; status: string; startedAt: string }[]
+}
+
+type Program = {
+  id: string
+  name: string
+  startDate: string
+  weeks: number
+  status: string
+  workouts: ProgramWorkout[]
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -67,7 +95,103 @@ export default function DashboardPage() {
     },
   });
 
-  const completedWorkouts = workouts.filter((w) => w.status === "completed");
+  const { data: programs = [] } = useQuery<Program[]>({
+    queryKey: ["programs"],
+    queryFn: async () => {
+      const res = await fetch("/api/programs")
+      if (!res.ok) throw new Error("Failed to fetch")
+      return res.json()
+    },
+  })
+
+  const startWorkoutMutation = useMutation({
+    mutationFn: async ({
+      programId,
+      programWorkoutId,
+    }: {
+      programId: string
+      programWorkoutId: string
+    }) => {
+      const res = await fetch(`/api/programs/${programId}/start-workout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ programWorkoutId }),
+      })
+      if (!res.ok) {
+        const data = await res.json()
+        throw new Error(data.error || "Failed to start")
+      }
+      return res.json()
+    },
+    onSuccess: (workout) => {
+      router.push(`/workout/${workout.id}/live`)
+    },
+  })
+
+  const completedWorkouts = workouts.filter((w) => w.status === "completed")
+
+  // Find active program where user is client
+  const activeProgram = programs.find((p) => p.status === "active")
+
+  // Current week helpers
+  const today = new Date()
+  const weekStart = startOfWeek(today)
+  const weekEnd = addDays(weekStart, 6)
+
+  // This week's workouts (all users)
+  const thisWeekWorkouts = workouts.filter((w) => {
+    const d = parseISO(w.startedAt)
+    return (
+      d >= weekStart &&
+      d <= endOfWeek(today) &&
+      (w.status === "completed" || w.status === "in_progress")
+    )
+  })
+
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(weekStart, i)
+    return { date, dayOfWeek: i }
+  })
+
+  function getThisWeekWorkoutsForDay(date: Date) {
+    return thisWeekWorkouts.filter((w) =>
+      isSameDay(parseISO(w.startedAt), date),
+    )
+  }
+
+  // Program week helpers
+  let currentWeekNumber: number | null = null
+
+  if (activeProgram) {
+    const programStart = parseISO(activeProgram.startDate)
+    const programWeekStart = startOfWeek(programStart)
+    currentWeekNumber = differenceInWeeks(weekStart, programWeekStart) + 1
+  }
+
+  function getProgramWorkoutForDay(dayOfWeek: number) {
+    if (!activeProgram || currentWeekNumber === null) return []
+    return activeProgram.workouts.filter(
+      (w) => w.dayOfWeek === dayOfWeek && w.weekNumber === currentWeekNumber,
+    )
+  }
+
+  function getLinkedWorkoutStatus(pw: ProgramWorkout) {
+    const linked = pw.linkedWorkouts?.find((lw) => {
+      const lwDate = parseISO(lw.startedAt)
+      return lwDate >= weekStart && lwDate <= weekEnd
+    })
+    if (!linked) return "not_started"
+    if (linked.status === "completed") return "completed"
+    return "in_progress"
+  }
+
+  function getLinkedWorkoutId(pw: ProgramWorkout) {
+    const linked = pw.linkedWorkouts?.find((lw) => {
+      const lwDate = parseISO(lw.startedAt)
+      return lwDate >= weekStart && lwDate <= weekEnd
+    })
+    return linked?.id
+  }
 
   // Calendar helpers
   const monthStart = startOfMonth(currentMonth);
@@ -139,7 +263,10 @@ export default function DashboardPage() {
             <span className="text-xs font-medium">PRs</span>
           </div>
           <p className="mt-1 text-2xl font-bold">
-            {stats?.personalRecords?.reduce((t: number, g: { records: unknown[] }) => t + g.records.length, 0) ?? 0}
+            {stats?.personalRecords?.reduce(
+              (t: number, g: { records: unknown[] }) => t + g.records.length,
+              0,
+            ) ?? 0}
           </p>
           <p className="text-xs text-muted-foreground">personal records</p>
         </div>
@@ -152,15 +279,145 @@ export default function DashboardPage() {
             {stats?.volumeOverTime?.length > 0
               ? formatDuration(
                   Math.round(
-                    stats.volumeOverTime.reduce((t: number, w: { durationSec: number | null }) => t + (w.durationSec ?? 0), 0) /
-                      stats.volumeOverTime.length
-                  )
+                    stats.volumeOverTime.reduce(
+                      (t: number, w: { durationSec: number | null }) =>
+                        t + (w.durationSec ?? 0),
+                      0,
+                    ) / stats.volumeOverTime.length,
+                  ),
                 )
               : "—"}
           </p>
           <p className="text-xs text-muted-foreground">per workout</p>
         </div>
       </div>
+
+      {/* This Week's Program */}
+      {activeProgram &&
+        currentWeekNumber !== null &&
+        currentWeekNumber >= 1 &&
+        currentWeekNumber <= activeProgram.weeks && (
+          <div className="mb-6">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-primary" />
+                <h2 className="text-sm font-semibold">
+                  {activeProgram.name} — Week {currentWeekNumber}
+                </h2>
+              </div>
+              <Link
+                href="/program"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                View Full Program
+              </Link>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0">
+              {weekDays.map(({ date, dayOfWeek }) => {
+                const dayWorkouts = getProgramWorkoutForDay(dayOfWeek)
+                const isToday = isSameDay(date, today)
+                const dayAbbr = [
+                  "Sun",
+                  "Mon",
+                  "Tue",
+                  "Wed",
+                  "Thu",
+                  "Fri",
+                  "Sat",
+                ][dayOfWeek]
+
+                return (
+                  <div
+                    key={dayOfWeek}
+                    className={cn(
+                      "flex min-w-[110px] flex-1 flex-col rounded-xl border p-3",
+                      isToday
+                        ? "border-primary/50 bg-primary/5"
+                        : "border-border bg-card",
+                    )}
+                  >
+                    <div className="mb-2 text-center">
+                      <p
+                        className={cn(
+                          "text-xs font-medium",
+                          isToday ? "text-primary" : "text-muted-foreground",
+                        )}
+                      >
+                        {dayAbbr}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-lg font-bold",
+                          isToday && "text-primary",
+                        )}
+                      >
+                        {format(date, "d")}
+                      </p>
+                    </div>
+
+                    {dayWorkouts.length === 0 ? (
+                      <p className="mt-auto text-center text-xs text-muted-foreground/50">
+                        Rest
+                      </p>
+                    ) : (
+                      dayWorkouts.map((pw) => {
+                        const status = getLinkedWorkoutStatus(pw)
+                        const linkedId = getLinkedWorkoutId(pw)
+
+                        return (
+                          <div key={pw.id} className="mt-auto space-y-1.5">
+                            <p className="truncate text-xs font-medium">
+                              {pw.name}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              {pw.template.exercises.length} exercises
+                            </p>
+
+                            {status === "completed" ? (
+                              <button
+                                onClick={() =>
+                                  router.push(`/workout/${linkedId}`)
+                                }
+                                className="flex w-full items-center justify-center gap-1 rounded-lg bg-green-500/10 py-1.5 text-xs font-medium text-green-500 hover:bg-green-500/20"
+                              >
+                                <Check className="h-3 w-3" />
+                                Done
+                              </button>
+                            ) : status === "in_progress" ? (
+                              <button
+                                onClick={() =>
+                                  router.push(`/workout/${linkedId}/live`)
+                                }
+                                className="flex w-full items-center justify-center gap-1 rounded-lg bg-primary/10 py-1.5 text-xs font-medium text-primary hover:bg-primary/20"
+                              >
+                                <Play className="h-3 w-3" />
+                                Continue
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() =>
+                                  startWorkoutMutation.mutate({
+                                    programId: activeProgram.id,
+                                    programWorkoutId: pw.id,
+                                  })
+                                }
+                                disabled={startWorkoutMutation.isPending}
+                                className="flex w-full items-center justify-center gap-1 rounded-lg bg-secondary py-1.5 text-xs font-medium text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
+                              >
+                                <Play className="h-3 w-3" />
+                                Start
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
       {/* View Toggle */}
       <div className="mb-4 flex gap-1 rounded-xl bg-secondary p-1">
@@ -170,7 +427,7 @@ export default function DashboardPage() {
             "flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium transition-colors",
             view === "list"
               ? "bg-card text-foreground shadow"
-              : "text-muted-foreground hover:text-foreground"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           <List className="h-4 w-4" />
@@ -182,7 +439,7 @@ export default function DashboardPage() {
             "flex flex-1 items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium transition-colors",
             view === "calendar"
               ? "bg-card text-foreground shadow"
-              : "text-muted-foreground hover:text-foreground"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           <Calendar className="h-4 w-4" />
@@ -223,7 +480,10 @@ export default function DashboardPage() {
                   <div>
                     <h3 className="font-semibold">{workout.name}</h3>
                     <p className="mt-0.5 text-sm text-muted-foreground">
-                      {format(parseISO(workout.startedAt), "EEEE, MMM d 'at' h:mm a")}
+                      {format(
+                        parseISO(workout.startedAt),
+                        "EEEE, MMM d 'at' h:mm a",
+                      )}
                     </p>
                   </div>
                   {workout.durationSec && (
@@ -253,7 +513,7 @@ export default function DashboardPage() {
                   <span>
                     {workout.exercises.reduce(
                       (t, e) => t + e.sets.filter((s) => s.completed).length,
-                      0
+                      0,
                     )}{" "}
                     sets
                   </span>
@@ -300,19 +560,16 @@ export default function DashboardPage() {
               </div>
             ))}
             {calDays.map((day) => {
-              const dayWorkouts = getWorkoutsForDay(day);
-              const isToday = isSameDay(day, new Date());
-              const isCurrentMonth = isSameMonth(day, currentMonth);
+              const dayWorkouts = getWorkoutsForDay(day)
+              const isToday = isSameDay(day, new Date())
+              const isCurrentMonth = isSameMonth(day, currentMonth)
 
               return (
                 <button
                   key={day.toISOString()}
                   onClick={() => {
-                    if (dayWorkouts.length === 1) {
-                      router.push(`/workout/${dayWorkouts[0].id}`);
-                    } else if (dayWorkouts.length > 1) {
-                      // Could show a popover; for now go to first
-                      router.push(`/workout/${dayWorkouts[0].id}`);
+                    if (dayWorkouts.length >= 1) {
+                      router.push(`/workout/${dayWorkouts[0].id}`)
                     }
                   }}
                   disabled={dayWorkouts.length === 0}
@@ -322,13 +579,13 @@ export default function DashboardPage() {
                     isToday && "ring-1 ring-primary",
                     dayWorkouts.length > 0 &&
                       "cursor-pointer hover:bg-secondary",
-                    dayWorkouts.length === 0 && "cursor-default"
+                    dayWorkouts.length === 0 && "cursor-default",
                   )}
                 >
                   <span
                     className={cn(
                       "text-sm",
-                      isToday && "font-bold text-primary"
+                      isToday && "font-bold text-primary",
                     )}
                   >
                     {format(day, "d")}
@@ -344,7 +601,7 @@ export default function DashboardPage() {
                     </div>
                   )}
                 </button>
-              );
+              )
             })}
           </div>
         </div>
@@ -355,8 +612,8 @@ export default function DashboardPage() {
         <div className="fixed bottom-20 left-4 right-4 z-40 md:bottom-4 md:left-auto md:right-6 md:w-80">
           <button
             onClick={() => {
-              const active = workouts.find((w) => w.status === "in_progress");
-              if (active) router.push(`/workout/${active.id}/live`);
+              const active = workouts.find((w) => w.status === "in_progress")
+              if (active) router.push(`/workout/${active.id}/live`)
             }}
             className="flex w-full items-center gap-3 rounded-xl bg-primary p-4 shadow-lg shadow-primary/20"
           >
@@ -372,5 +629,5 @@ export default function DashboardPage() {
         </div>
       )}
     </div>
-  );
+  )
 }

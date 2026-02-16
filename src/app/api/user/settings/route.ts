@@ -25,6 +25,7 @@ export async function GET() {
         defaultRepsMin: true,
         defaultRepsMax: true,
         defaultSets: true,
+        isCoach: true,
       },
     });
 
@@ -75,6 +76,7 @@ export async function PATCH(req: Request) {
         defaultRepsMin: true,
         defaultRepsMax: true,
         defaultSets: true,
+        isCoach: true,
       },
     });
 

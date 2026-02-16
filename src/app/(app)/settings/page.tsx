@@ -12,6 +12,7 @@ import {
   Lock,
   Save,
   Loader2,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -38,6 +39,7 @@ interface UserSettings {
   defaultRepsMin: number;
   defaultRepsMax: number;
   defaultSets: number;
+  isCoach: boolean;
 }
 
 function SettingsCard({
@@ -450,6 +452,65 @@ function TrackingSection({ settings }: { settings: UserSettings }) {
   );
 }
 
+function CoachingSection({ settings }: { settings: UserSettings }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const mutation = useMutation({
+    mutationFn: async (isCoach: boolean) => {
+      const res = await fetch("/api/user/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isCoach }),
+      });
+      if (!res.ok) throw new Error("Failed to update");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["user-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["user", "roles"] });
+      toast(
+        settings.isCoach ? "Coaching mode disabled" : "Coaching mode enabled",
+        "success"
+      );
+    },
+    onError: () => toast("Failed to update setting", "error"),
+  });
+
+  return (
+    <SettingsCard
+      title="Coaching"
+      description="Coach other users with custom programs"
+      icon={Users}
+    >
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-medium">Enable Coaching</p>
+          <p className="text-xs text-muted-foreground">
+            Turn on to invite clients, build programs, and manage athletes
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={mutation.isPending}
+          onClick={() => mutation.mutate(!settings.isCoach)}
+          className={cn(
+            "relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50",
+            settings.isCoach ? "bg-primary" : "bg-secondary"
+          )}
+        >
+          <span
+            className={cn(
+              "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
+              settings.isCoach ? "translate-x-6" : "translate-x-1"
+            )}
+          />
+        </button>
+      </div>
+    </SettingsCard>
+  );
+}
+
 function SecuritySection() {
   const { toast } = useToast();
 
@@ -586,6 +647,7 @@ export default function SettingsPage() {
       <ProfileSection settings={settings} />
       <UnitsDefaultsSection settings={settings} />
       <TrackingSection settings={settings} />
+      <CoachingSection settings={settings} />
       <SecuritySection />
     </div>
   );

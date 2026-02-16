@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Dumbbell,
@@ -13,6 +14,8 @@ import {
   Settings,
   LogOut,
   ChevronsUpDown,
+  Users,
+  CalendarDays,
 } from "lucide-react";
 import {
   Sidebar,
@@ -36,13 +39,47 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
-const navItems = [
+type NavItem = {
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  isAction?: boolean;
+  roleKey?: "coaching" | "program";
+};
+
+const baseNavItems: NavItem[] = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/exercises", icon: Library, label: "Exercises" },
   { href: "/templates", icon: ClipboardList, label: "Templates" },
   { href: "/workout/new", icon: Plus, label: "Workout", isAction: true },
+  { href: "/coaching", icon: Users, label: "Coaching", roleKey: "coaching" },
+  { href: "/program", icon: CalendarDays, label: "Program", roleKey: "program" },
   { href: "/analytics", icon: BarChart3, label: "Analytics" },
 ];
+
+function useUserRoles() {
+  return useQuery<{ isCoach: boolean; isClient: boolean; pendingInvites: number }>({
+    queryKey: ["user", "roles"],
+    queryFn: async () => {
+      const res = await fetch("/api/user/roles");
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
+}
+
+function useNavItems() {
+  const { data: roles } = useUserRoles();
+  return baseNavItems.filter((item) => {
+    if (!item.roleKey) return true;
+    if (item.roleKey === "coaching")
+      return roles?.isCoach || (roles?.pendingInvites ?? 0) > 0;
+    if (item.roleKey === "program")
+      return roles?.isClient;
+    return true;
+  });
+}
 
 function getInitials(name: string | null | undefined): string {
   if (!name) return "U";
@@ -63,6 +100,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname();
+  const navItems = useNavItems();
 
   return (
     <Sidebar collapsible="icon">
@@ -189,6 +227,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
 export function BottomNav() {
   const pathname = usePathname();
+  const navItems = useNavItems();
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-md md:hidden">
