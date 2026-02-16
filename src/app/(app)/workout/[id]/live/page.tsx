@@ -7,17 +7,18 @@ import {
   Check,
   Plus,
   Trash2,
-  Search,
-  X,
   ChevronDown,
   ChevronUp,
   Trophy,
   Pause,
 } from "lucide-react";
-import { cn, formatDuration, getRpeColor } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 import { useTimer, useRestTimer } from "@/lib/hooks";
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal";
 import { useToast } from "@/components/ui/toast";
+import { RpePicker } from "@/components/workout/rpe-picker";
+import { SetTypeBadge } from "@/components/workout/set-type-badge";
+import { ExercisePickerModal } from "@/components/workout/exercise-picker-modal";
 import {
   useWorkout,
   useExercises,
@@ -46,7 +47,6 @@ function SetRow({
   const [weight, setWeight] = useState(set.weight ?? previousSet?.weight ?? 0);
   const [reps, setReps] = useState(set.reps ?? previousSet?.reps ?? 0);
   const [rpe, setRpe] = useState<number | null>(set.rpe);
-  const [showRpe, setShowRpe] = useState(false);
 
   const { updateSet } = useWorkout(workoutId, {
     onError: (action, err) => toast(`Failed to ${action}`, "error"),
@@ -66,14 +66,6 @@ function SetRow({
     if (!set.completed) onComplete();
   }
 
-  const typeColors: Record<string, string> = {
-    warmup: "text-yellow-500",
-    working: "text-blue-500",
-    drop: "text-purple-500",
-    amrap: "text-orange-500",
-    failure: "text-red-500",
-  };
-
   return (
     <div
       className={cn(
@@ -81,20 +73,7 @@ function SetRow({
         set.completed && "bg-success/5",
       )}
     >
-      <span
-        className={cn(
-          "w-8 text-center text-xs font-bold",
-          typeColors[set.setType] || "text-muted-foreground",
-        )}
-      >
-        {set.setType === "warmup"
-          ? "W"
-          : set.setType === "drop"
-            ? "D"
-            : set.setType === "amrap"
-              ? "A"
-              : set.setNumber}
-      </span>
+      <SetTypeBadge setType={set.setType} setNumber={set.setNumber} />
 
       {!isBodyweight && (
         <input
@@ -130,66 +109,13 @@ function SetRow({
         placeholder="reps"
       />
 
-      <div className="relative">
-        <button
-          onClick={() => setShowRpe(!showRpe)}
-          className={cn(
-            "h-11 w-14 rounded-lg border text-center text-sm font-medium transition-colors",
-            rpe
-              ? `${getRpeColor(rpe)} border-current/20`
-              : "border-border text-muted-foreground",
-            "hover:bg-secondary",
-          )}
-        >
-          {rpe ? `@${rpe}` : "RPE"}
-        </button>
-
-        {/* RPE Picker */}
-        {showRpe && (
-          <div className="absolute right-0 top-full z-20 mt-1 w-max rounded-xl border border-border bg-card p-2 shadow-xl">
-            <div className="grid grid-cols-3 gap-1">
-              {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
-                <button
-                  key={v}
-                  onClick={() => {
-                    setRpe(v)
-                    setShowRpe(false)
-                    updateSet.mutate({
-                      exerciseId,
-                      setId: set.id,
-                      data: { rpe: v },
-                    })
-                  }}
-                  className={cn(
-                    "rounded-lg px-3 py-2 text-sm font-medium",
-                    rpe === v
-                      ? "bg-primary text-white"
-                      : `hover:bg-secondary ${getRpeColor(v)}`,
-                  )}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            {rpe && (
-              <button
-                onClick={() => {
-                  setRpe(null)
-                  setShowRpe(false)
-                  updateSet.mutate({
-                    exerciseId,
-                    setId: set.id,
-                    data: { rpe: null },
-                  })
-                }}
-                className="mt-1 w-full rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <RpePicker
+        value={rpe}
+        onChange={(v) => {
+          setRpe(v);
+          updateSet.mutate({ exerciseId, setId: set.id, data: { rpe: v } });
+        }}
+      />
 
       <button
         onClick={completeSet}
@@ -321,6 +247,85 @@ function ExerciseCard({
   );
 }
 
+function FinishWorkoutModal({
+  open,
+  timerSeconds,
+  completedSets,
+  isPending,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  timerSeconds: number;
+  completedSets: number;
+  isPending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="w-full max-w-sm rounded-2xl bg-card p-6">
+        <div className="mb-4 flex justify-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success/10">
+            <Trophy className="h-8 w-8 text-success" />
+          </div>
+        </div>
+        <h2 className="text-center text-lg font-bold">Finish Workout?</h2>
+        <p className="mt-1 text-center text-sm text-muted-foreground">
+          Duration: {formatDuration(timerSeconds)}
+          {" · "}
+          {completedSets} sets completed
+        </p>
+        <div className="mt-6 flex gap-3">
+          <button
+            onClick={onCancel}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl border border-border font-medium"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={isPending}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl bg-success font-semibold text-white disabled:opacity-50"
+          >
+            {isPending ? "Saving..." : "Complete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RestTimerBanner({
+  restSeconds,
+  onSkip,
+}: {
+  restSeconds: number;
+  onSkip: () => void;
+}) {
+  return (
+    <div className="mb-4 flex items-center justify-between rounded-xl bg-blue-500/10 border border-blue-500/20 p-4">
+      <div className="flex items-center gap-3">
+        <Pause className="h-5 w-5 text-blue-500" />
+        <div>
+          <p className="text-sm font-medium text-blue-500">Rest Timer</p>
+          <p className="font-mono text-2xl font-bold">
+            {formatDuration(restSeconds)}
+          </p>
+        </div>
+      </div>
+      <button
+        onClick={onSkip}
+        className="rounded-lg bg-blue-500/20 px-4 py-2 text-sm font-medium text-blue-500"
+      >
+        Skip
+      </button>
+    </div>
+  );
+}
+
 export default function LiveWorkoutPage({
   params,
 }: {
@@ -366,6 +371,11 @@ export default function LiveWorkoutPage({
 
   const data = workout.data;
 
+  const completedSets = data.exercises.reduce(
+    (t, e) => t + e.sets.filter((s) => s.completed).length,
+    0,
+  );
+
   return (
     <div className="mx-auto max-w-3xl p-4 pb-32 md:p-6">
       {/* Workout Timer Header */}
@@ -392,23 +402,7 @@ export default function LiveWorkoutPage({
 
       {/* Rest Timer */}
       {isResting && (
-        <div className="mb-4 flex items-center justify-between rounded-xl bg-blue-500/10 border border-blue-500/20 p-4">
-          <div className="flex items-center gap-3">
-            <Pause className="h-5 w-5 text-blue-500" />
-            <div>
-              <p className="text-sm font-medium text-blue-500">Rest Timer</p>
-              <p className="font-mono text-2xl font-bold">
-                {formatDuration(restSeconds)}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={skipRest}
-            className="rounded-lg bg-blue-500/20 px-4 py-2 text-sm font-medium text-blue-500"
-          >
-            Skip
-          </button>
-        </div>
+        <RestTimerBanner restSeconds={restSeconds} onSkip={skipRest} />
       )}
 
       {/* Exercises */}
@@ -439,131 +433,45 @@ export default function LiveWorkoutPage({
         Add Exercise
       </button>
 
-      {/* Exercise Picker Modal */}
-      {showExercisePicker && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center">
-          <div className="max-h-[80dvh] w-full overflow-hidden rounded-t-2xl bg-card md:max-w-lg md:rounded-2xl">
-            <div className="flex items-center gap-2 border-b border-border p-4">
-              <Search className="h-5 w-5 text-muted-foreground" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search exercises..."
-                className="flex-1 bg-transparent outline-none"
-                autoFocus
-              />
-              <button
-                onClick={() => {
-                  setShowExercisePicker(false);
-                  setSearchQuery("");
-                }}
-                className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-secondary"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div
-              className="overflow-y-auto p-2"
-              style={{ minHeight: "40dvh", maxHeight: "60dvh" }}
-            >
-              {availableExercises.length === 0 ? (
-                <div className="flex flex-col items-center py-12 text-center">
-                  <Search className="mb-3 h-10 w-10 text-muted-foreground/30" />
-                  <p className="font-medium text-muted-foreground">
-                    No exercises found
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground/70">
-                    Try a different search term or create a custom exercise
-                  </p>
-                  <button
-                    onClick={() => setShowCreateExercise(true)}
-                    className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Create Exercise
-                  </button>
-                </div>
-              ) : (
-                availableExercises.map((ex) => (
-                  <button
-                    key={ex.id}
-                    onClick={() => {
-                      workout.addExercise.mutate(
-                        {
-                          exerciseId: ex.id,
-                          exerciseInfo: {
-                            id: ex.id,
-                            name: ex.name,
-                            equipment: ex.equipment,
-                            isBodyweight: ex.isBodyweight,
-                          },
-                        },
-                        {
-                          onSuccess: () => {
-                            setShowExercisePicker(false);
-                            setSearchQuery("");
-                          },
-                        },
-                      );
-                    }}
-                    className="flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-secondary"
-                  >
-                    <div className="flex-1">
-                      <p className="font-medium">{ex.name}</p>
-                      <p className="text-xs text-muted-foreground capitalize">
-                        {ex.equipment} ·{" "}
-                        {JSON.parse(ex.primaryMuscles).join(", ")}
-                      </p>
-                    </div>
-                    <Plus className="h-5 w-5 text-primary" />
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <ExercisePickerModal
+        open={showExercisePicker}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        exercises={availableExercises}
+        onSelect={(ex) => {
+          workout.addExercise.mutate(
+            {
+              exerciseId: ex.id,
+              exerciseInfo: {
+                id: ex.id,
+                name: ex.name,
+                equipment: ex.equipment,
+                isBodyweight: ex.isBodyweight,
+              },
+            },
+            {
+              onSuccess: () => {
+                setShowExercisePicker(false);
+                setSearchQuery("");
+              },
+            },
+          );
+        }}
+        onClose={() => {
+          setShowExercisePicker(false);
+          setSearchQuery("");
+        }}
+        onCreateNew={() => setShowCreateExercise(true)}
+      />
 
-      {/* Complete Workout Confirmation */}
-      {showComplete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-6">
-            <div className="mb-4 flex justify-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success/10">
-                <Trophy className="h-8 w-8 text-success" />
-              </div>
-            </div>
-            <h2 className="text-center text-lg font-bold">
-              Finish Workout?
-            </h2>
-            <p className="mt-1 text-center text-sm text-muted-foreground">
-              Duration: {formatDuration(timerSeconds)}
-              {" · "}
-              {data.exercises.reduce(
-                (t, e) => t + e.sets.filter((s) => s.completed).length,
-                0
-              )}{" "}
-              sets completed
-            </p>
-            <div className="mt-6 flex gap-3">
-              <button
-                onClick={() => setShowComplete(false)}
-                className="flex h-12 flex-1 items-center justify-center rounded-xl border border-border font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => workout.complete.mutate()}
-                disabled={workout.complete.isPending}
-                className="flex h-12 flex-1 items-center justify-center rounded-xl bg-success font-semibold text-white disabled:opacity-50"
-              >
-                {workout.complete.isPending ? "Saving..." : "Complete"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FinishWorkoutModal
+        open={showComplete}
+        timerSeconds={timerSeconds}
+        completedSets={completedSets}
+        isPending={workout.complete.isPending}
+        onCancel={() => setShowComplete(false)}
+        onConfirm={() => workout.complete.mutate()}
+      />
 
       <CreateExerciseModal
         open={showCreateExercise}

@@ -30,53 +30,20 @@ import {
   Plus,
   Trash2,
   Copy,
-  Search,
   X,
   Link2,
-  ChevronLeft,
   Save,
 } from "lucide-react";
-import { cn, getRpeColor } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { v4 as uuid } from "uuid";
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal";
 import { templateFormSchema, type TemplateFormData } from "@/lib/validators";
-
-type Exercise = {
-  id: string;
-  name: string;
-  category: string;
-  primaryMuscles: string;
-  equipment: string;
-  isBodyweight?: boolean;
-};
-
-const SET_TYPES = ["warmup", "working", "drop", "amrap", "failure"] as const;
-
-const typeColors: Record<string, string> = {
-  warmup: "text-yellow-500",
-  working: "text-blue-500",
-  drop: "text-purple-500",
-  amrap: "text-orange-500",
-  failure: "text-red-500",
-};
-
-const typeBgColors: Record<string, string> = {
-  warmup: "bg-yellow-500/10",
-  working: "bg-blue-500/10",
-  drop: "bg-purple-500/10",
-  amrap: "bg-orange-500/10",
-  failure: "bg-red-500/10",
-};
-
-const typeLabels: Record<string, string> = {
-  warmup: "W",
-  working: "1",
-  drop: "D",
-  amrap: "A",
-  failure: "F",
-};
-
-const RPE_VALUES = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+import { SET_TYPES, typeColors, typeBgColors, typeLabels, supersetColors } from "./constants";
+import { RpePickerCompact } from "./rpe-picker";
+import { SetTypeBadge } from "./set-type-badge";
+import { ExercisePickerModal } from "./exercise-picker-modal";
+import { WorkoutHeader } from "./workout-header";
+import type { Exercise } from "@/lib/api";
 
 function makeDefaultSets(count = 3) {
   return Array.from({ length: count }, (_, i) => ({
@@ -102,9 +69,6 @@ function SetRows({
     control,
     name: `exercises.${exerciseIndex}.sets`,
   });
-  const [rpePickerSetIndex, setRpePickerSetIndex] = useState<number | null>(
-    null
-  );
 
   const sets = watch(`exercises.${exerciseIndex}.sets`);
 
@@ -174,18 +138,11 @@ function SetRows({
             </span>
 
             {/* Type button */}
-            <button
-              type="button"
+            <SetTypeBadge
+              setType={set.setType}
+              variant="button"
               onClick={() => cycleSetType(setIndex)}
-              className={cn(
-                "flex h-8 w-full items-center justify-center rounded text-xs font-bold transition-colors",
-                typeColors[set.setType] || "text-muted-foreground",
-                typeBgColors[set.setType] || "bg-secondary",
-              )}
-              title={`Type: ${set.setType} (click to cycle)`}
-            >
-              {typeLabels[set.setType] || set.setType[0]?.toUpperCase()}
-            </button>
+            />
 
             {/* Weight input */}
             {!isBodyweight && (
@@ -229,66 +186,17 @@ function SetRows({
               min={1}
             />
 
-            {/* RPE button */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() =>
-                  setRpePickerSetIndex(
-                    rpePickerSetIndex === setIndex ? null : setIndex,
-                  )
-                }
-                className={cn(
-                  "flex h-8 w-full items-center justify-center rounded border border-border text-xs font-medium transition-colors",
-                  set.targetRpe
-                    ? getRpeColor(set.targetRpe)
-                    : "text-muted-foreground",
-                  rpePickerSetIndex === setIndex && "border-primary",
-                )}
-              >
-                {set.targetRpe ? `@${set.targetRpe}` : "RPE"}
-              </button>
-              {rpePickerSetIndex === setIndex && (
-                <div className="absolute right-0 top-9 z-30 grid grid-cols-3 gap-1 rounded-lg border border-border bg-card p-2 shadow-lg w-[max-content]">
-                  {RPE_VALUES.map((rpe) => (
-                    <button
-                      key={rpe}
-                      type="button"
-                      onClick={() => {
-                        setValue(
-                          `exercises.${exerciseIndex}.sets.${setIndex}.targetRpe`,
-                          rpe,
-                          { shouldDirty: true },
-                        )
-                        setRpePickerSetIndex(null)
-                      }}
-                      className={cn(
-                        "flex h-8 w-10 items-center justify-center rounded text-xs font-medium hover:bg-secondary",
-                        getRpeColor(rpe),
-                        set.targetRpe === rpe &&
-                          "bg-secondary ring-1 ring-primary",
-                      )}
-                    >
-                      {rpe}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setValue(
-                        `exercises.${exerciseIndex}.sets.${setIndex}.targetRpe`,
-                        null,
-                        { shouldDirty: true },
-                      )
-                      setRpePickerSetIndex(null)
-                    }}
-                    className="col-span-3 flex h-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-secondary"
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
-            </div>
+            {/* RPE picker */}
+            <RpePickerCompact
+              value={set.targetRpe}
+              onChange={(rpe) => {
+                setValue(
+                  `exercises.${exerciseIndex}.sets.${setIndex}.targetRpe`,
+                  rpe,
+                  { shouldDirty: true },
+                );
+              }}
+            />
 
             {/* Delete button */}
             <button
@@ -343,14 +251,6 @@ function SortableExerciseCard({
     transform: CSS.Transform.toString(transform),
     transition,
   };
-
-  const supersetColors = [
-    "border-l-blue-500",
-    "border-l-green-500",
-    "border-l-purple-500",
-    "border-l-orange-500",
-    "border-l-pink-500",
-  ];
 
   return (
     <div
@@ -650,18 +550,10 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
   return (
     <FormProvider {...methods}>
       <div className="mx-auto max-w-3xl p-4 md:p-6">
-        <div className="mb-6 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-secondary"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <h1 className="text-xl font-bold">
-            {templateId ? "Edit Template" : "New Template"}
-          </h1>
-        </div>
+        <WorkoutHeader
+          title={templateId ? "Edit Template" : "New Template"}
+          onBack={() => router.back()}
+        />
 
         <form
           onSubmit={handleSubmit((data) => saveMutation.mutate(data))}
@@ -754,76 +646,18 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
           </button>
         </form>
 
-        {/* Exercise Picker Modal */}
-        {showExercisePicker && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center">
-            <div className="max-h-[80dvh] w-full overflow-hidden rounded-t-2xl bg-card md:max-w-lg md:rounded-2xl">
-              <div className="flex items-center gap-2 border-b border-border p-4">
-                <Search className="h-5 w-5 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search exercises..."
-                  className="flex-1 bg-transparent outline-none"
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowExercisePicker(false);
-                    setSearchQuery("");
-                  }}
-                  className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-secondary"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <div
-                className="overflow-y-auto p-2"
-                style={{ minHeight: "40dvh", maxHeight: "60dvh" }}
-              >
-                {availableExercises.length === 0 ? (
-                  <div className="flex flex-col items-center py-12 text-center">
-                    <Search className="mb-3 h-10 w-10 text-muted-foreground/30" />
-                    <p className="font-medium text-muted-foreground">
-                      No exercises found
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground/70">
-                      Try a different search term or create a custom exercise
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setShowCreateExercise(true)}
-                      className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Create Exercise
-                    </button>
-                  </div>
-                ) : (
-                  availableExercises.map((ex) => (
-                    <button
-                      key={ex.id}
-                      type="button"
-                      onClick={() => addExercise(ex)}
-                      className="flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-secondary"
-                    >
-                      <div className="flex-1">
-                        <p className="font-medium">{ex.name}</p>
-                        <p className="text-xs text-muted-foreground capitalize">
-                          {ex.equipment} ·{" "}
-                          {JSON.parse(ex.primaryMuscles).join(", ")}
-                        </p>
-                      </div>
-                      <Plus className="h-5 w-5 text-primary" />
-                    </button>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        <ExercisePickerModal
+          open={showExercisePicker}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          exercises={availableExercises}
+          onSelect={addExercise}
+          onClose={() => {
+            setShowExercisePicker(false);
+            setSearchQuery("");
+          }}
+          onCreateNew={() => setShowCreateExercise(true)}
+        />
 
         <CreateExerciseModal
           open={showCreateExercise}
@@ -837,6 +671,9 @@ export function TemplateBuilder({ templateId }: { templateId?: string }) {
               primaryMuscles: exercise.primaryMuscles,
               equipment: exercise.equipment,
               isBodyweight: exercise.isBodyweight,
+              secondaryMuscles: "",
+              instructions: "",
+              isCustom: true,
             });
             setShowCreateExercise(false);
           }}
