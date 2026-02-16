@@ -180,7 +180,7 @@ function SetRows({
               className={cn(
                 "flex h-8 w-full items-center justify-center rounded text-xs font-bold transition-colors",
                 typeColors[set.setType] || "text-muted-foreground",
-                typeBgColors[set.setType] || "bg-secondary"
+                typeBgColors[set.setType] || "bg-secondary",
               )}
               title={`Type: ${set.setType} (click to cycle)`}
             >
@@ -193,12 +193,13 @@ function SetRows({
                 type="number"
                 value={set.targetWeight ?? ""}
                 onChange={(e) => {
-                  const val = e.target.value === "" ? null : Number(e.target.value);
+                  const val =
+                    e.target.value === "" ? null : Number(e.target.value)
                   setValue(
                     `exercises.${exerciseIndex}.sets.${setIndex}.targetWeight`,
                     val,
-                    { shouldDirty: true }
-                  );
+                    { shouldDirty: true },
+                  )
                 }}
                 className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
                 placeholder="—"
@@ -212,16 +213,17 @@ function SetRows({
               type="number"
               value={set.targetReps ?? ""}
               onChange={(e) => {
-                const val = e.target.value === "" ? null : Number(e.target.value);
+                const val =
+                  e.target.value === "" ? null : Number(e.target.value)
                 setValue(
                   `exercises.${exerciseIndex}.sets.${setIndex}.targetReps`,
                   val,
-                  { shouldDirty: true }
-                );
+                  { shouldDirty: true },
+                )
               }}
               className={cn(
                 "h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
-                isBodyweight && "col-span-2"
+                isBodyweight && "col-span-2",
               )}
               placeholder="—"
               min={1}
@@ -233,7 +235,7 @@ function SetRows({
                 type="button"
                 onClick={() =>
                   setRpePickerSetIndex(
-                    rpePickerSetIndex === setIndex ? null : setIndex
+                    rpePickerSetIndex === setIndex ? null : setIndex,
                   )
                 }
                 className={cn(
@@ -241,13 +243,13 @@ function SetRows({
                   set.targetRpe
                     ? getRpeColor(set.targetRpe)
                     : "text-muted-foreground",
-                  rpePickerSetIndex === setIndex && "border-primary"
+                  rpePickerSetIndex === setIndex && "border-primary",
                 )}
               >
                 {set.targetRpe ? `@${set.targetRpe}` : "RPE"}
               </button>
               {rpePickerSetIndex === setIndex && (
-                <div className="absolute right-0 top-9 z-30 grid grid-cols-3 gap-1 rounded-lg border border-border bg-card p-2 shadow-lg">
+                <div className="absolute right-0 top-9 z-30 grid grid-cols-3 gap-1 rounded-lg border border-border bg-card p-2 shadow-lg w-[max-content]">
                   {RPE_VALUES.map((rpe) => (
                     <button
                       key={rpe}
@@ -256,14 +258,15 @@ function SetRows({
                         setValue(
                           `exercises.${exerciseIndex}.sets.${setIndex}.targetRpe`,
                           rpe,
-                          { shouldDirty: true }
-                        );
-                        setRpePickerSetIndex(null);
+                          { shouldDirty: true },
+                        )
+                        setRpePickerSetIndex(null)
                       }}
                       className={cn(
                         "flex h-8 w-10 items-center justify-center rounded text-xs font-medium hover:bg-secondary",
                         getRpeColor(rpe),
-                        set.targetRpe === rpe && "bg-secondary ring-1 ring-primary"
+                        set.targetRpe === rpe &&
+                          "bg-secondary ring-1 ring-primary",
                       )}
                     >
                       {rpe}
@@ -275,9 +278,9 @@ function SetRows({
                       setValue(
                         `exercises.${exerciseIndex}.sets.${setIndex}.targetRpe`,
                         null,
-                        { shouldDirty: true }
-                      );
-                      setRpePickerSetIndex(null);
+                        { shouldDirty: true },
+                      )
+                      setRpePickerSetIndex(null)
                     }}
                     className="col-span-3 flex h-7 items-center justify-center rounded text-xs text-muted-foreground hover:bg-secondary"
                   >
@@ -297,7 +300,7 @@ function SetRows({
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-        );
+        )
       })}
 
       {/* Add set */}

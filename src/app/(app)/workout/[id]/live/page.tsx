@@ -78,13 +78,13 @@ function SetRow({
     <div
       className={cn(
         "flex items-center gap-2 rounded-lg p-2 transition-colors",
-        set.completed && "bg-success/5"
+        set.completed && "bg-success/5",
       )}
     >
       <span
         className={cn(
           "w-8 text-center text-xs font-bold",
-          typeColors[set.setType] || "text-muted-foreground"
+          typeColors[set.setType] || "text-muted-foreground",
         )}
       >
         {set.setType === "warmup"
@@ -103,11 +103,11 @@ function SetRow({
           onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
           onBlur={() => {
             if (weight !== set.weight)
-              updateSet.mutate({ exerciseId, setId: set.id, data: { weight } });
+              updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
           }}
           className={cn(
             "h-11 w-20 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
-            set.completed ? "border-success/30" : "border-border"
+            set.completed ? "border-success/30" : "border-border",
           )}
           placeholder="lbs"
         />
@@ -121,25 +121,75 @@ function SetRow({
         onChange={(e) => setReps(parseInt(e.target.value) || 0)}
         onBlur={() => {
           if (reps !== set.reps)
-            updateSet.mutate({ exerciseId, setId: set.id, data: { reps } });
+            updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
         }}
         className={cn(
           "h-11 w-16 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
-          set.completed ? "border-success/30" : "border-border"
+          set.completed ? "border-success/30" : "border-border",
         )}
         placeholder="reps"
       />
 
-      <button
-        onClick={() => setShowRpe(!showRpe)}
-        className={cn(
-          "h-11 w-14 rounded-lg border text-center text-sm font-medium transition-colors",
-          rpe ? `${getRpeColor(rpe)} border-current/20` : "border-border text-muted-foreground",
-          "hover:bg-secondary"
+      <div className="relative">
+        <button
+          onClick={() => setShowRpe(!showRpe)}
+          className={cn(
+            "h-11 w-14 rounded-lg border text-center text-sm font-medium transition-colors",
+            rpe
+              ? `${getRpeColor(rpe)} border-current/20`
+              : "border-border text-muted-foreground",
+            "hover:bg-secondary",
+          )}
+        >
+          {rpe ? `@${rpe}` : "RPE"}
+        </button>
+
+        {/* RPE Picker */}
+        {showRpe && (
+          <div className="absolute right-0 top-full z-20 mt-1 w-max rounded-xl border border-border bg-card p-2 shadow-xl">
+            <div className="grid grid-cols-3 gap-1">
+              {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    setRpe(v)
+                    setShowRpe(false)
+                    updateSet.mutate({
+                      exerciseId,
+                      setId: set.id,
+                      data: { rpe: v },
+                    })
+                  }}
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium",
+                    rpe === v
+                      ? "bg-primary text-white"
+                      : `hover:bg-secondary ${getRpeColor(v)}`,
+                  )}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            {rpe && (
+              <button
+                onClick={() => {
+                  setRpe(null)
+                  setShowRpe(false)
+                  updateSet.mutate({
+                    exerciseId,
+                    setId: set.id,
+                    data: { rpe: null },
+                  })
+                }}
+                className="mt-1 w-full rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary"
+              >
+                Clear
+              </button>
+            )}
+          </div>
         )}
-      >
-        {rpe ? `@${rpe}` : "RPE"}
-      </button>
+      </div>
 
       <button
         onClick={completeSet}
@@ -147,7 +197,7 @@ function SetRow({
           "flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg border transition-all",
           set.completed
             ? "border-success bg-success text-white"
-            : "border-border text-muted-foreground hover:border-success hover:text-success"
+            : "border-border text-muted-foreground hover:border-success hover:text-success",
         )}
       >
         <Check className="h-5 w-5" />
@@ -160,38 +210,8 @@ function SetRow({
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>
-
-      {/* RPE Picker */}
-      {showRpe && (
-        <div className="absolute right-4 z-10 mt-24 rounded-xl border border-border bg-card p-2 shadow-xl">
-          <div className="grid grid-cols-5 gap-1">
-            {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
-              <button
-                key={v}
-                onClick={() => {
-                  setRpe(v);
-                  setShowRpe(false);
-                  updateSet.mutate({
-                    exerciseId,
-                    setId: set.id,
-                    data: { rpe: v },
-                  });
-                }}
-                className={cn(
-                  "rounded-lg px-2 py-1.5 text-sm font-medium",
-                  rpe === v
-                    ? "bg-primary text-white"
-                    : `hover:bg-secondary ${getRpeColor(v)}`
-                )}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
-  );
+  )
 }
 
 function ExerciseCard({

@@ -188,16 +188,55 @@ function EditableSetRow({
         placeholder="reps"
       />
 
-      <button
-        onClick={() => setShowRpe(!showRpe)}
-        className={cn(
-          "h-11 w-14 rounded-lg border text-center text-sm font-medium transition-colors",
-          rpe ? `${getRpeColor(rpe)} border-current/20` : "border-border text-muted-foreground",
-          "hover:bg-secondary"
-        )}
-      >
-        {rpe ? `@${rpe}` : "RPE"}
-      </button>
+      <div className="relative">
+        <button
+          onClick={() => setShowRpe(!showRpe)}
+          className={cn(
+            "h-11 w-14 rounded-lg border text-center text-sm font-medium transition-colors",
+            rpe ? `${getRpeColor(rpe)} border-current/20` : "border-border text-muted-foreground",
+            "hover:bg-secondary"
+          )}
+        >
+          {rpe ? `@${rpe}` : "RPE"}
+        </button>
+
+        {showRpe && (
+          <div className="absolute right-0 top-full z-20 mt-1 w-max rounded-xl border border-border bg-card p-2 shadow-xl">
+            <div className="grid grid-cols-3 gap-1">
+              {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    setRpe(v);
+                    setShowRpe(false);
+                    updateSet.mutate({ rpe: v });
+                  }}
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium",
+                    rpe === v
+                      ? "bg-primary text-white"
+                      : `hover:bg-secondary ${getRpeColor(v)}`
+                  )}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            {rpe && (
+              <button
+                onClick={() => {
+                  setRpe(null);
+                  setShowRpe(false);
+                  updateSet.mutate({ rpe: null });
+                }}
+                className="mt-1 w-full rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary"
+              >
+                Clear
+              </button>
+          )}
+        </div>
+      )}
+      </div>
 
       <button
         onClick={() => {
@@ -220,31 +259,6 @@ function EditableSetRow({
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>
-
-      {showRpe && (
-        <div className="absolute right-4 z-10 mt-24 rounded-xl border border-border bg-card p-2 shadow-xl">
-          <div className="grid grid-cols-5 gap-1">
-            {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
-              <button
-                key={v}
-                onClick={() => {
-                  setRpe(v);
-                  setShowRpe(false);
-                  updateSet.mutate({ rpe: v });
-                }}
-                className={cn(
-                  "rounded-lg px-2 py-1.5 text-sm font-medium",
-                  rpe === v
-                    ? "bg-primary text-white"
-                    : `hover:bg-secondary ${getRpeColor(v)}`
-                )}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
