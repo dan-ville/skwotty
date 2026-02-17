@@ -1,15 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Plus, ClipboardList, Zap, CalendarClock } from "lucide-react";
+import { Plus, ClipboardList, Zap, CalendarClock, Pencil, Play } from "lucide-react";
 import { useWorkouts, useTemplates } from "@/lib/api";
 
 export default function NewWorkoutPage() {
   const router = useRouter();
 
   const { data: templates } = useTemplates();
-  const { create: startEmpty, plan: planEmpty } = useWorkouts();
+  const { data: workouts, create: startEmpty, plan: planEmpty, start } = useWorkouts();
   const { startWorkout: startFromTemplate } = useTemplates();
+
+  const plannedWorkouts = workouts.filter((w) => w.status === "planned");
 
   return (
     <div className="mx-auto max-w-2xl p-4 md:p-6">
@@ -48,6 +50,46 @@ export default function NewWorkoutPage() {
           </p>
         </div>
       </button>
+
+      {/* Planned Workouts */}
+      {plannedWorkouts.length > 0 && (
+        <div className="mb-6">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+            <CalendarClock className="h-5 w-5 text-muted-foreground" />
+            Planned Workouts
+          </h2>
+          <div className="space-y-2">
+            {plannedWorkouts.map((pw) => (
+              <div
+                key={pw.id}
+                className="flex items-center gap-3 rounded-xl border border-border bg-card p-4"
+              >
+                <div className="flex-1">
+                  <h3 className="font-semibold">{pw.name}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {pw.exercises.length} exercise{pw.exercises.length !== 1 ? "s" : ""}
+                  </p>
+                </div>
+                <button
+                  onClick={() => router.push(`/workout/${pw.id}/edit`)}
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </button>
+                <button
+                  onClick={() => start.mutate(pw.id)}
+                  disabled={start.isPending}
+                  className="flex h-9 items-center gap-1.5 rounded-lg bg-green-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-green-500 disabled:opacity-50"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Start
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Templates */}
       {templates.length > 0 && (

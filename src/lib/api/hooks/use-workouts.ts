@@ -1,4 +1,4 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { queryKeys } from "../keys";
 import { api } from "../client";
@@ -6,6 +6,7 @@ import type { WorkoutListItem, CreateWorkoutInput } from "../types";
 
 export function useWorkouts() {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const query = useQuery<WorkoutListItem[]>({
     queryKey: queryKeys.workouts.all,
@@ -27,11 +28,21 @@ export function useWorkouts() {
     },
   });
 
+  const start = useMutation({
+    mutationFn: (id: string) =>
+      api.workouts.update(id, { status: "in_progress" }),
+    onSuccess: (workout) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      router.push(`/workout/${workout.id}/live`);
+    },
+  });
+
   return {
     data: query.data ?? [],
     isLoading: query.isLoading,
     error: query.error,
     create,
     plan,
+    start,
   };
 }

@@ -358,7 +358,7 @@ export default function DashboardPage() {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
-  const { data: workouts, isLoading } = useWorkouts();
+  const { data: workouts, isLoading, start: startPlanned } = useWorkouts();
   const { data: stats } = useAnalytics();
   const { data: programsList, startWorkout: startWorkoutMutation } = usePrograms();
 
@@ -537,16 +537,9 @@ export default function DashboardPage() {
                   Edit
                 </button>
                 <button
-                  onClick={() => {
-                    fetch(`/api/workouts/${pw.id}`, {
-                      method: "PUT",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ status: "in_progress" }),
-                    }).then((res) => {
-                      if (res.ok) router.push(`/workout/${pw.id}/live`);
-                    });
-                  }}
-                  className="flex h-9 items-center gap-1.5 rounded-lg bg-green-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-green-500"
+                  onClick={() => startPlanned.mutate(pw.id)}
+                  disabled={startPlanned.isPending}
+                  className="flex h-9 items-center gap-1.5 rounded-lg bg-green-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-green-500 disabled:opacity-50"
                 >
                   <Play className="h-3.5 w-3.5" />
                   Start
