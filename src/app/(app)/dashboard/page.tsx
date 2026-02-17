@@ -30,6 +30,8 @@ import {
   CalendarDays,
   Play,
   Check,
+  Pencil,
+  CalendarClock,
 } from "lucide-react"
 import { cn, formatDuration } from "@/lib/utils";
 import Link from "next/link";
@@ -207,7 +209,9 @@ function WorkoutListCard({
         <div>
           <h3 className="font-semibold">{workout.name}</h3>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {format(parseISO(workout.startedAt), "EEEE, MMM d 'at' h:mm a")}
+            {workout.startedAt
+              ? format(parseISO(workout.startedAt), "EEEE, MMM d 'at' h:mm a")
+              : "Planned"}
           </p>
         </div>
         {workout.durationSec && (
@@ -268,7 +272,7 @@ function CalendarView({
 
   function getWorkoutsForDay(day: Date) {
     return completedWorkouts.filter((w) =>
-      isSameDay(parseISO(w.startedAt), day)
+      w.startedAt ? isSameDay(parseISO(w.startedAt), day) : false
     );
   }
 
@@ -359,6 +363,7 @@ export default function DashboardPage() {
   const { data: programsList, startWorkout: startWorkoutMutation } = usePrograms();
 
   const completedWorkouts = workouts.filter((w) => w.status === "completed")
+  const plannedWorkouts = workouts.filter((w) => w.status === "planned")
 
   // Find active program where user is client
   const activeProgram = programsList.find((p) => p.status === "active")
@@ -370,6 +375,7 @@ export default function DashboardPage() {
 
   // This week's workouts (all users)
   const thisWeekWorkouts = workouts.filter((w) => {
+    if (!w.startedAt) return false
     const d = parseISO(w.startedAt)
     return (
       d >= weekStart &&
@@ -385,7 +391,7 @@ export default function DashboardPage() {
 
   function getThisWeekWorkoutsForDay(date: Date) {
     return thisWeekWorkouts.filter((w) =>
-      isSameDay(parseISO(w.startedAt), date),
+      w.startedAt ? isSameDay(parseISO(w.startedAt), date) : false,
     )
   }
 
@@ -407,6 +413,7 @@ export default function DashboardPage() {
 
   function getLinkedWorkoutStatus(pw: ProgramWorkout) {
     const linked = pw.linkedWorkouts?.find((lw) => {
+      if (!lw.startedAt) return false
       const lwDate = parseISO(lw.startedAt)
       return lwDate >= weekStart && lwDate <= weekEnd
     })
@@ -417,6 +424,7 @@ export default function DashboardPage() {
 
   function getLinkedWorkoutId(pw: ProgramWorkout) {
     const linked = pw.linkedWorkouts?.find((lw) => {
+      if (!lw.startedAt) return false
       const lwDate = parseISO(lw.startedAt)
       return lwDate >= weekStart && lwDate <= weekEnd
     })
@@ -501,6 +509,53 @@ export default function DashboardPage() {
             startWorkoutMutation={startWorkoutMutation}
           />
         )}
+
+      {/* Planned Workouts */}
+      {plannedWorkouts.length > 0 && (
+        <div className="mb-6">
+          <div className="mb-3 flex items-center gap-2">
+            <CalendarClock className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold">Planned Workouts</h2>
+          </div>
+          <div className="space-y-2">
+            {plannedWorkouts.map((pw) => (
+              <div
+                key={pw.id}
+                className="flex items-center gap-3 rounded-xl border border-border bg-card p-4"
+              >
+                <div className="flex-1">
+                  <h3 className="font-semibold">{pw.name}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {pw.exercises.length} exercise{pw.exercises.length !== 1 ? "s" : ""}
+                  </p>
+                </div>
+                <button
+                  onClick={() => router.push(`/workout/${pw.id}/edit`)}
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </button>
+                <button
+                  onClick={() => {
+                    fetch(`/api/workouts/${pw.id}`, {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ status: "in_progress" }),
+                    }).then((res) => {
+                      if (res.ok) router.push(`/workout/${pw.id}/live`);
+                    });
+                  }}
+                  className="flex h-9 items-center gap-1.5 rounded-lg bg-green-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-green-500"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Start
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* View Toggle */}
       <div className="mb-4 flex gap-1 rounded-xl bg-secondary p-1">

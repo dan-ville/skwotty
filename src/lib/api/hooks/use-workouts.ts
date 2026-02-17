@@ -19,10 +19,19 @@ export function useWorkouts() {
     },
   });
 
+  const plan = useMutation({
+    mutationFn: (input: CreateWorkoutInput) =>
+      api.workouts.create({ ...input, status: "planned" }),
+    onSuccess: (workout) => {
+      router.push(`/workout/${workout.id}/edit`);
+    },
+  });
+
   return {
     data: query.data ?? [],
     isLoading: query.isLoading,
     error: query.error,
     create,
+    plan,
   };
 }

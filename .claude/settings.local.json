@@ -31,7 +31,8 @@
       "Bash(/c/Program Files/nodejs/npm install react-hook-form @hookform/resolvers)",
       "Bash(/c/Program Files/nodejs/npx next build)",
       "Bash(npx tsc:*)",
-      "Bash(find:*)"
+      "Bash(find:*)",
+      "Bash(ls:*)"
     ]
   },
   "enableAllProjectMcpServers": true,

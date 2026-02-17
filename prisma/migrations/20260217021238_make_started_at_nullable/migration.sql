@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Workout" ALTER COLUMN "startedAt" DROP NOT NULL,
+ALTER COLUMN "startedAt" DROP DEFAULT;

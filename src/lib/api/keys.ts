@@ -5,6 +5,8 @@ export const queryKeys = {
   workouts: {
     all: ["workouts"] as const,
     detail: (id: string) => ["workout", id] as const,
+    previousExercise: (exerciseId: string) =>
+      ["workouts", "previous", exerciseId] as const,
   },
   exercises: {
     all: ["exercises"] as const,

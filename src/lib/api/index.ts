@@ -11,4 +11,5 @@ export {
   useCoaching,
   useAnalytics,
   useUser,
+  usePreviousExercise,
 } from "./hooks";

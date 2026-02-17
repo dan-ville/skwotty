@@ -71,7 +71,11 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (notes !== undefined) updateData.notes = notes;
     if (bodyweight !== undefined) updateData.bodyweight = bodyweight;
 
-    if (status === "completed" && existing.status !== "completed") {
+    // Handle starting a planned workout
+    if (status === "in_progress" && existing.status === "planned") {
+      updateData.status = "in_progress";
+      updateData.startedAt = new Date();
+    } else if (status === "completed" && existing.status !== "completed") {
       updateData.status = "completed";
       updateData.completedAt = new Date();
 

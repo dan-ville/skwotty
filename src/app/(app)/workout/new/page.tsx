@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Plus, ClipboardList, Zap } from "lucide-react";
+import { Plus, ClipboardList, Zap, CalendarClock } from "lucide-react";
 import { useWorkouts, useTemplates } from "@/lib/api";
 
 export default function NewWorkoutPage() {
   const router = useRouter();
 
   const { data: templates } = useTemplates();
-  const { create: startEmpty } = useWorkouts();
+  const { create: startEmpty, plan: planEmpty } = useWorkouts();
   const { startWorkout: startFromTemplate } = useTemplates();
 
   return (
@@ -19,7 +19,7 @@ export default function NewWorkoutPage() {
       <button
         onClick={() => startEmpty.mutate({ name: "Quick Workout" })}
         disabled={startEmpty.isPending}
-        className="mb-6 flex w-full items-center gap-4 rounded-xl bg-primary p-5 text-left transition-colors hover:bg-primary/90 disabled:opacity-50"
+        className="mb-3 flex w-full items-center gap-4 rounded-xl bg-primary p-5 text-left transition-colors hover:bg-primary/90 disabled:opacity-50"
       >
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20">
           <Zap className="h-6 w-6 text-white" />
@@ -28,6 +28,23 @@ export default function NewWorkoutPage() {
           <h2 className="text-lg font-bold text-white">Empty Workout</h2>
           <p className="text-sm text-white/70">
             Start from scratch and add exercises as you go
+          </p>
+        </div>
+      </button>
+
+      {/* Plan Workout */}
+      <button
+        onClick={() => planEmpty.mutate({ name: "Planned Workout" })}
+        disabled={planEmpty.isPending}
+        className="mb-6 flex w-full items-center gap-4 rounded-xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/30 disabled:opacity-50"
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary">
+          <CalendarClock className="h-6 w-6 text-muted-foreground" />
+        </div>
+        <div>
+          <h2 className="text-lg font-bold">Plan Workout</h2>
+          <p className="text-sm text-muted-foreground">
+            Build a workout now, start it later
           </p>
         </div>
       </button>
@@ -41,29 +58,42 @@ export default function NewWorkoutPage() {
           </h2>
           <div className="space-y-3">
             {templates.map((template) => (
-              <button
+              <div
                 key={template.id}
-                onClick={() => startFromTemplate.mutate(template.id)}
-                disabled={startFromTemplate.isPending}
-                className="w-full rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/30 disabled:opacity-50"
+                className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30"
               >
-                <h3 className="font-semibold">{template.name}</h3>
-                {template.description && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {template.description}
-                  </p>
-                )}
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {template.exercises.map((ex, i) => (
-                    <span
-                      key={i}
-                      className="rounded bg-secondary px-2 py-0.5 text-xs text-secondary-foreground"
-                    >
-                      {ex.exercise.name}
-                    </span>
-                  ))}
+                <button
+                  onClick={() => startFromTemplate.mutate(template.id)}
+                  disabled={startFromTemplate.isPending}
+                  className="w-full text-left disabled:opacity-50"
+                >
+                  <h3 className="font-semibold">{template.name}</h3>
+                  {template.description && (
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {template.description}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {template.exercises.map((ex, i) => (
+                      <span
+                        key={i}
+                        className="rounded bg-secondary px-2 py-0.5 text-xs text-secondary-foreground"
+                      >
+                        {ex.exercise.name}
+                      </span>
+                    ))}
+                  </div>
+                </button>
+                <div className="mt-3 flex items-center gap-3 border-t border-border pt-3">
+                  <button
+                    onClick={() => planEmpty.mutate({ name: template.name, templateId: template.id })}
+                    disabled={planEmpty.isPending}
+                    className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
+                  >
+                    Plan for later
+                  </button>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         </div>

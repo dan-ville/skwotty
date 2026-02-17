@@ -743,6 +743,9 @@ export default function WorkoutDetailPage({
     if (workout && workout.status === "in_progress") {
       router.replace(`/workout/${id}/live`);
     }
+    if (workout && workout.status === "planned") {
+      router.replace(`/workout/${id}/edit`);
+    }
   }, [workout, id, router]);
 
   const { data: availableExercises = [] } = useQuery<Exercise[]>({
@@ -760,7 +763,7 @@ export default function WorkoutDetailPage({
 
   const mutations = useWorkoutDetail(id);
 
-  if (isLoading || (workout && workout.status === "in_progress")) {
+  if (isLoading || (workout && (workout.status === "in_progress" || workout.status === "planned"))) {
     return (
       <div className="flex h-[50vh] items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -804,7 +807,9 @@ export default function WorkoutDetailPage({
             )}
             {!isEditMode && (
               <p className="text-sm text-muted-foreground">
-                {format(parseISO(workout.startedAt), "EEEE, MMMM d, yyyy 'at' h:mm a")}
+                {workout.startedAt
+                  ? format(parseISO(workout.startedAt), "EEEE, MMMM d, yyyy 'at' h:mm a")
+                  : "Planned"}
               </p>
             )}
           </>

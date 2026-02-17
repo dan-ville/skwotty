@@ -3,10 +3,11 @@ import { queryKeys } from "../keys";
 import { api } from "../client";
 import { optimistic } from "./optimistic";
 import { v4 as uuid } from "uuid";
-import type { WorkoutData, UpdateSetInput } from "../types";
+import type { WorkoutData, UpdateSetInput, UpdateExerciseSettingsInput } from "../types";
 
 type UseWorkoutOptions = {
   onComplete?: (data: WorkoutData) => void;
+  onStart?: (data: WorkoutData) => void;
   onCancel?: () => void;
   onDelete?: () => void;
   onError?: (action: string, err: Error) => void;
@@ -57,44 +58,62 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
       exerciseId,
       isBodyweight,
       setCount,
+      weight,
+      reps,
+      rpe,
+      setType,
     }: {
       exerciseId: string;
       isBodyweight: boolean;
       setCount: number;
+      weight?: number | null;
+      reps?: number | null;
+      rpe?: number | null;
+      setType?: string;
     }) =>
       api.workouts.addSet(id, exerciseId, {
         setNumber: setCount + 1,
-        setType: "working",
+        setType: setType ?? "working",
         isBodyweight,
+        weight,
+        reps,
+        rpe,
       }),
-    ...optimistic<WorkoutData, { exerciseId: string; isBodyweight: boolean; setCount: number }>(
-      queryClient,
-      key,
-      (old, vars) => ({
-        ...old,
-        exercises: old.exercises.map((ex) =>
-          ex.id === vars.exerciseId
-            ? {
-                ...ex,
-                sets: [
-                  ...ex.sets,
-                  {
-                    id: `temp-${uuid()}`,
-                    setNumber: vars.setCount + 1,
-                    setType: "working",
-                    weight: null,
-                    reps: null,
-                    rpe: null,
-                    rir: null,
-                    completed: false,
-                    isBodyweight: vars.isBodyweight,
-                  },
-                ],
-              }
-            : ex,
-        ),
-      }),
-    ),
+    ...optimistic<
+      WorkoutData,
+      {
+        exerciseId: string;
+        isBodyweight: boolean;
+        setCount: number;
+        weight?: number | null;
+        reps?: number | null;
+        rpe?: number | null;
+        setType?: string;
+      }
+    >(queryClient, key, (old, vars) => ({
+      ...old,
+      exercises: old.exercises.map((ex) =>
+        ex.id === vars.exerciseId
+          ? {
+              ...ex,
+              sets: [
+                ...ex.sets,
+                {
+                  id: `temp-${uuid()}`,
+                  setNumber: vars.setCount + 1,
+                  setType: vars.setType ?? "working",
+                  weight: vars.weight ?? null,
+                  reps: vars.reps ?? null,
+                  rpe: vars.rpe ?? null,
+                  rir: null,
+                  completed: false,
+                  isBodyweight: vars.isBodyweight,
+                },
+              ],
+            }
+          : ex,
+      ),
+    })),
     onError: (err) => options?.onError?.("add set", err),
   });
 
@@ -124,8 +143,10 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
   const addExercise = useMutation({
     mutationFn: ({
       exerciseId,
+      isWarmup,
     }: {
       exerciseId: string;
+      isWarmup?: boolean;
       exerciseInfo: {
         id: string;
         name: string;
@@ -136,11 +157,13 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
       api.workouts.addExercise(id, {
         exerciseId,
         order: query.data?.exercises.length ?? 0,
+        isWarmup,
       }),
     ...optimistic<
       WorkoutData,
       {
         exerciseId: string;
+        isWarmup?: boolean;
         exerciseInfo: {
           id: string;
           name: string;
@@ -157,6 +180,9 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
           order: old.exercises.length,
           supersetGroup: null,
           notes: "",
+          isWarmup: vars.isWarmup ?? false,
+          restSeconds: null,
+          weightUnit: "lbs",
           exercise: {
             id: vars.exerciseInfo.id,
             name: vars.exerciseInfo.name,
@@ -182,6 +208,36 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
     onError: (err) => options?.onError?.("add exercise", err),
   });
 
+  const updateExerciseSettings = useMutation({
+    mutationFn: ({
+      exerciseEntryId,
+      data,
+    }: {
+      exerciseEntryId: string;
+      data: UpdateExerciseSettingsInput;
+    }) => api.workouts.updateExerciseSettings(id, exerciseEntryId, data),
+    ...optimistic<
+      WorkoutData,
+      { exerciseEntryId: string; data: UpdateExerciseSettingsInput }
+    >(queryClient, key, (old, vars) => ({
+      ...old,
+      exercises: old.exercises.map((ex) =>
+        ex.id === vars.exerciseEntryId
+          ? {
+              ...ex,
+              ...(vars.data.restSeconds !== undefined && {
+                restSeconds: vars.data.restSeconds,
+              }),
+              ...(vars.data.weightUnit !== undefined && {
+                weightUnit: vars.data.weightUnit,
+              }),
+            }
+          : ex,
+      ),
+    })),
+    onError: (err) => options?.onError?.("update exercise settings", err),
+  });
+
   const removeExercise = useMutation({
     mutationFn: (exerciseEntryId: string) =>
       api.workouts.removeExercise(id, exerciseEntryId),
@@ -190,6 +246,16 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
       exercises: old.exercises.filter((ex) => ex.id !== entryId),
     })),
     onError: (err) => options?.onError?.("remove exercise", err),
+  });
+
+  const start = useMutation({
+    mutationFn: () => api.workouts.update(id, { status: "in_progress" }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(key, data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      options?.onStart?.(data);
+    },
+    onError: (err) => options?.onError?.("start workout", err),
   });
 
   const complete = useMutation({
@@ -230,6 +296,8 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
     deleteSet,
     addExercise,
     removeExercise,
+    updateExerciseSettings,
+    start,
     complete,
     cancel,
     remove,

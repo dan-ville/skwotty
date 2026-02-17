@@ -9,6 +9,8 @@ import type {
   AddExerciseInput,
   AddSetInput,
   UpdateSetInput,
+  UpdateExerciseSettingsInput,
+  PreviousSetData,
 } from "../types";
 
 export class WorkoutClient extends BaseClient {
@@ -42,6 +44,23 @@ export class WorkoutClient extends BaseClient {
   removeExercise(workoutId: string, exerciseEntryId: string) {
     return this.delete(
       `/api/workouts/${workoutId}/exercises/${exerciseEntryId}`,
+    );
+  }
+
+  updateExerciseSettings(
+    workoutId: string,
+    exerciseEntryId: string,
+    input: UpdateExerciseSettingsInput,
+  ) {
+    return this.put<WorkoutExerciseData>(
+      `/api/workouts/${workoutId}/exercises/${exerciseEntryId}`,
+      input,
+    );
+  }
+
+  getPrevious(exerciseId: string) {
+    return this.get<PreviousSetData[]>(
+      `/api/workouts/previous?exerciseId=${exerciseId}`,
     );
   }
 

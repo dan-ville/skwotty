@@ -36,12 +36,14 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const { order, supersetGroup, notes } = body;
+    const { order, supersetGroup, notes, restSeconds, weightUnit } = body;
 
     const updateData: Record<string, unknown> = {};
     if (order !== undefined) updateData.order = order;
     if (supersetGroup !== undefined) updateData.supersetGroup = supersetGroup;
     if (notes !== undefined) updateData.notes = notes;
+    if (restSeconds !== undefined) updateData.restSeconds = restSeconds;
+    if (weightUnit !== undefined) updateData.weightUnit = weightUnit;
 
     const updated = await prisma.workoutExercise.update({
       where: { id: exerciseId },

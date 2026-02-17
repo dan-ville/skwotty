@@ -21,6 +21,9 @@ export type WorkoutExerciseData = {
   order: number;
   supersetGroup: number | null;
   notes: string;
+  isWarmup: boolean;
+  restSeconds: number | null;
+  weightUnit: string;
   exercise: {
     id: string;
     name: string;
@@ -34,7 +37,7 @@ export type WorkoutData = {
   id: string;
   name: string;
   status: string;
-  startedAt: string;
+  startedAt: string | null;
   exercises: WorkoutExerciseData[];
 };
 
@@ -42,7 +45,7 @@ export type WorkoutListItem = {
   id: string;
   name: string;
   status: string;
-  startedAt: string;
+  startedAt: string | null;
   completedAt: string | null;
   durationSec: number | null;
   programWorkoutId: string | null;
@@ -120,7 +123,7 @@ export type ProgramWorkout = {
   linkedWorkouts: {
     id: string;
     status: string;
-    startedAt: string;
+    startedAt: string | null;
     completedAt?: string | null;
   }[];
 };
@@ -236,16 +239,33 @@ export type AddSetInput = {
   setNumber: number;
   setType: string;
   isBodyweight: boolean;
+  weight?: number | null;
+  reps?: number | null;
+  rpe?: number | null;
 };
 
 export type AddExerciseInput = {
   exerciseId: string;
   order: number;
+  isWarmup?: boolean;
+};
+
+export type UpdateExerciseSettingsInput = {
+  restSeconds?: number | null;
+  weightUnit?: string;
+};
+
+export type PreviousSetData = {
+  setNumber: number;
+  weight: number | null;
+  reps: number | null;
+  rpe: number | null;
 };
 
 export type CreateWorkoutInput = {
   name?: string;
   templateId?: string;
+  status?: string;
 };
 
 export type UpdateWorkoutInput = {

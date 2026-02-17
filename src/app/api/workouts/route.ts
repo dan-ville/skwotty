@@ -61,7 +61,10 @@ export async function POST(req: NextRequest) {
     const userId = session.user.id;
 
     const body = await req.json();
-    const { name, templateId, notes, bodyweight } = body;
+    const { name, templateId, notes, bodyweight, status: requestedStatus } = body;
+    const isPlanned = requestedStatus === "planned";
+    const workoutStatus = isPlanned ? "planned" : "in_progress";
+    const workoutStartedAt = isPlanned ? undefined : new Date();
 
     // If starting from a template, copy its exercises and create empty sets
     if (templateId) {
@@ -88,8 +91,8 @@ export async function POST(req: NextRequest) {
       const workout = await prisma.workout.create({
         data: {
           name: name || template.name,
-          status: "in_progress",
-          startedAt: new Date(),
+          status: workoutStatus,
+          startedAt: workoutStartedAt,
           notes: notes || "",
           bodyweight: bodyweight ?? undefined,
           user: { connect: { id: userId } },
@@ -141,8 +144,8 @@ export async function POST(req: NextRequest) {
     const workout = await prisma.workout.create({
       data: {
         name: name || "Workout",
-        status: "in_progress",
-        startedAt: new Date(),
+        status: workoutStatus,
+        startedAt: workoutStartedAt,
         notes: notes || "",
         bodyweight: bodyweight ?? undefined,
         user: { connect: { id: userId } },

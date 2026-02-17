@@ -12,6 +12,9 @@ import {
   Trophy,
   Pause,
   X,
+  Copy,
+  Settings,
+  Flame,
 } from "lucide-react";
 import { cn, formatDuration } from "@/lib/utils";
 import { useTimer, useRestTimer } from "@/lib/hooks";
@@ -23,8 +26,11 @@ import { ExercisePickerModal } from "@/components/workout/exercise-picker-modal"
 import {
   useWorkout,
   useExercises,
+  useUser,
+  usePreviousExercise,
   type SetData,
   type WorkoutExerciseData,
+  type PreviousSetData,
 } from "@/lib/api";
 
 function SetRow({
@@ -34,19 +40,23 @@ function SetRow({
   previousSet,
   onComplete,
   onDelete,
+  onDuplicate,
   isBodyweight,
+  weightUnit,
 }: {
   set: SetData;
   exerciseId: string;
   workoutId: string;
-  previousSet?: { weight: number | null; reps: number | null };
+  previousSet?: PreviousSetData;
   onComplete: () => void;
   onDelete: () => void;
+  onDuplicate: () => void;
   isBodyweight: boolean;
+  weightUnit: string;
 }) {
   const { toast } = useToast();
-  const [weight, setWeight] = useState(set.weight ?? previousSet?.weight ?? 0);
-  const [reps, setReps] = useState(set.reps ?? previousSet?.reps ?? 0);
+  const [weight, setWeight] = useState(set.weight ?? 0);
+  const [reps, setReps] = useState(set.reps ?? 0);
   const [rpe, setRpe] = useState<number | null>(set.rpe);
 
   const { updateSet } = useWorkout(workoutId, {
@@ -83,17 +93,21 @@ function SetRow({
           onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
           onBlur={() => {
             if (weight !== set.weight)
-              updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
+              updateSet.mutate({ exerciseId, setId: set.id, data: { weight } });
           }}
           className={cn(
             "h-11 w-20 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
             set.completed ? "border-success/30" : "border-border",
           )}
-          placeholder="lbs"
+          placeholder={
+            previousSet?.weight != null
+              ? String(previousSet.weight)
+              : weightUnit
+          }
         />
       )}
 
-      <span className="w-4 text-center text-muted-foreground">×</span>
+      <span className="w-4 text-center text-muted-foreground">&times;</span>
 
       <input
         type="number"
@@ -101,13 +115,15 @@ function SetRow({
         onChange={(e) => setReps(parseInt(e.target.value) || 0)}
         onBlur={() => {
           if (reps !== set.reps)
-            updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
+            updateSet.mutate({ exerciseId, setId: set.id, data: { reps } });
         }}
         className={cn(
           "h-11 w-16 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
           set.completed ? "border-success/30" : "border-border",
         )}
-        placeholder="reps"
+        placeholder={
+          previousSet?.reps != null ? String(previousSet.reps) : "reps"
+        }
       />
 
       <RpePicker
@@ -131,6 +147,14 @@ function SetRow({
       </button>
 
       <button
+        onClick={onDuplicate}
+        className="flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:text-primary"
+        title="Duplicate set"
+      >
+        <Copy className="h-3.5 w-3.5" />
+      </button>
+
+      <button
         onClick={onDelete}
         className="flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:text-destructive"
         title="Delete set"
@@ -138,52 +162,170 @@ function SetRow({
         <Trash2 className="h-3.5 w-3.5" />
       </button>
     </div>
-  )
+  );
+}
+
+function ExerciseSettingsPanel({
+  exercise,
+  workoutId,
+}: {
+  exercise: WorkoutExerciseData;
+  workoutId: string;
+}) {
+  const { toast } = useToast();
+  const { updateExerciseSettings } = useWorkout(workoutId, {
+    onError: (action, err) => toast(`Failed to ${action}`, "error"),
+  });
+
+  const [restValue, setRestValue] = useState<string>(
+    exercise.restSeconds != null ? String(exercise.restSeconds) : "",
+  );
+
+  return (
+    <div className="border-t border-border bg-secondary/30 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-4">
+        {/* Rest time */}
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-medium text-muted-foreground">
+            Rest
+          </label>
+          <input
+            type="number"
+            value={restValue}
+            onChange={(e) => setRestValue(e.target.value)}
+            onBlur={() => {
+              const parsed = restValue === "" ? null : parseInt(restValue);
+              if (parsed !== exercise.restSeconds) {
+                updateExerciseSettings.mutate({
+                  exerciseEntryId: exercise.id,
+                  data: { restSeconds: parsed },
+                });
+              }
+            }}
+            step={15}
+            min={0}
+            max={600}
+            className="h-9 w-20 rounded-lg border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
+            placeholder="default"
+          />
+          <span className="text-xs text-muted-foreground">sec</span>
+        </div>
+
+        {/* Unit toggle */}
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-medium text-muted-foreground">
+            Unit
+          </label>
+          <div className="flex rounded-lg border border-border overflow-hidden">
+            {(["lbs", "kg"] as const).map((unit) => (
+              <button
+                key={unit}
+                onClick={() => {
+                  if (unit !== exercise.weightUnit) {
+                    updateExerciseSettings.mutate({
+                      exerciseEntryId: exercise.id,
+                      data: { weightUnit: unit },
+                    });
+                  }
+                }}
+                className={cn(
+                  "px-3 py-1.5 text-xs font-medium transition-colors",
+                  exercise.weightUnit === unit
+                    ? "bg-primary text-white"
+                    : "bg-secondary text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {unit}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function ExerciseCard({
   exercise,
   workoutId,
-  onAddSet,
   onRemove,
   onStartRest,
+  isWarmupCard,
 }: {
   exercise: WorkoutExerciseData;
   workoutId: string;
-  onAddSet: () => void;
   onRemove: () => void;
-  onStartRest: () => void;
+  onStartRest: (restSeconds?: number | null) => void;
+  isWarmupCard?: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const { toast } = useToast();
 
   const { addSet, deleteSet } = useWorkout(workoutId, {
     onError: (action, err) => toast(`Failed to ${action}`, "error"),
   });
 
+  const { data: previousSets } = usePreviousExercise(exercise.exercise.id);
+
   const completedCount = exercise.sets.filter((s) => s.completed).length;
 
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
-      <button
-        onClick={() => setCollapsed(!collapsed)}
-        className="flex w-full items-center gap-3 p-4"
-      >
-        <div className="flex-1 text-left">
-          <h3 className="font-semibold">{exercise.exercise.name}</h3>
-          <p className="text-xs text-muted-foreground capitalize">
-            {exercise.exercise.equipment}
-          </p>
-        </div>
-        <span className="text-sm font-medium text-muted-foreground">
-          {completedCount}/{exercise.sets.length}
-        </span>
-        {collapsed ? (
-          <ChevronDown className="h-4 w-4 text-muted-foreground" />
-        ) : (
-          <ChevronUp className="h-4 w-4 text-muted-foreground" />
-        )}
-      </button>
+    <div
+      className={cn(
+        "rounded-xl border overflow-hidden",
+        isWarmupCard
+          ? "border-amber-500/30 bg-amber-500/5"
+          : "border-border bg-card",
+      )}
+    >
+      <div className="flex w-full items-center gap-3 p-4">
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="flex flex-1 items-center gap-3"
+        >
+          <div className="flex-1 text-left">
+            <div className="flex items-center gap-2">
+              <h3 className="font-semibold">{exercise.exercise.name}</h3>
+              {isWarmupCard && (
+                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-500">
+                  Warm-up
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground capitalize">
+              {exercise.exercise.equipment}
+            </p>
+          </div>
+          <span className="text-sm font-medium text-muted-foreground">
+            {completedCount}/{exercise.sets.length}
+          </span>
+          {collapsed ? (
+            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          ) : (
+            <ChevronUp className="h-4 w-4 text-muted-foreground" />
+          )}
+        </button>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowSettings(!showSettings);
+          }}
+          className={cn(
+            "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+            showSettings
+              ? "bg-primary/10 text-primary"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+          title="Exercise settings"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+      </div>
+
+      {showSettings && (
+        <ExerciseSettingsPanel exercise={exercise} workoutId={workoutId} />
+      )}
 
       {!collapsed && (
         <div className="border-t border-border px-2 pb-3">
@@ -198,26 +340,45 @@ function ExerciseCard({
             <span className="w-14 text-center">RPE</span>
             <span className="w-11" />
             <span className="w-8" />
+            <span className="w-8" />
           </div>
 
           {/* Sets */}
           <div className="relative space-y-1">
-            {exercise.sets.map((set) => (
-              <SetRow
-                key={set.id}
-                set={set}
-                exerciseId={exercise.id}
-                workoutId={workoutId}
-                isBodyweight={exercise.exercise.isBodyweight}
-                onComplete={onStartRest}
-                onDelete={() =>
-                  deleteSet.mutate({
-                    exerciseId: exercise.id,
-                    setId: set.id,
-                  })
-                }
-              />
-            ))}
+            {exercise.sets.map((set) => {
+              const prevSet = previousSets?.find(
+                (p) => p.setNumber === set.setNumber,
+              );
+              return (
+                <SetRow
+                  key={set.id}
+                  set={set}
+                  exerciseId={exercise.id}
+                  workoutId={workoutId}
+                  previousSet={prevSet}
+                  isBodyweight={exercise.exercise.isBodyweight}
+                  weightUnit={exercise.weightUnit ?? "lbs"}
+                  onComplete={() => onStartRest(exercise.restSeconds)}
+                  onDelete={() =>
+                    deleteSet.mutate({
+                      exerciseId: exercise.id,
+                      setId: set.id,
+                    })
+                  }
+                  onDuplicate={() =>
+                    addSet.mutate({
+                      exerciseId: exercise.id,
+                      isBodyweight: exercise.exercise.isBodyweight,
+                      setCount: exercise.sets.length,
+                      weight: set.weight,
+                      reps: set.reps,
+                      rpe: set.rpe,
+                      setType: set.setType,
+                    })
+                  }
+                />
+              );
+            })}
           </div>
 
           {/* Actions */}
@@ -382,10 +543,13 @@ export default function LiveWorkoutPage({
   const router = useRouter();
   const { toast } = useToast();
   const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [isWarmupPicker, setIsWarmupPicker] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showComplete, setShowComplete] = useState(false);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
+
+  const { data: userSettings } = useUser();
 
   const workout = useWorkout(id, {
     onComplete: () => router.push(`/workout/${id}`),
@@ -399,14 +563,16 @@ export default function LiveWorkoutPage({
   });
 
   const isActive = workout.data?.status === "in_progress";
-  const startTime = workout.data
+  const startTime = workout.data?.startedAt
     ? new Date(workout.data.startedAt).getTime()
-    : 0;
+    : Date.now();
   const elapsed = isActive
     ? Math.floor((Date.now() - startTime) / 1000)
     : 0;
   const { seconds: timerSeconds } = useTimer(isActive, elapsed);
-  const { restSeconds, isResting, startRest, skipRest } = useRestTimer(90);
+  const { restSeconds, isResting, startRest, skipRest } = useRestTimer(
+    userSettings?.defaultRestSec ?? 90,
+  );
 
   if (workout.isLoading) {
     return (
@@ -418,12 +584,75 @@ export default function LiveWorkoutPage({
 
   if (!workout.data) return null;
 
+  // Redirect planned workouts to edit page
+  if (workout.data.status === "planned") {
+    router.replace(`/workout/${id}/edit`);
+    return null;
+  }
+
   const data = workout.data;
+
+  const sortedExercises = [...data.exercises].sort((a, b) => a.order - b.order);
+  const warmupExercises = sortedExercises.filter((e) => e.isWarmup);
+  const workingExercises = sortedExercises.filter((e) => !e.isWarmup);
 
   const completedSets = data.exercises.reduce(
     (t, e) => t + e.sets.filter((s) => s.completed).length,
     0,
   );
+
+  function handleStartRest(exerciseRestSeconds?: number | null) {
+    const duration =
+      exerciseRestSeconds ?? userSettings?.defaultRestSec ?? 90;
+    startRest(duration);
+  }
+
+  async function handleComplete() {
+    // Auto-fill empty sets from previous workout data before completing
+    const setsToUpdate: { id: string; weight?: number; reps?: number }[] = [];
+
+    for (const ex of data.exercises) {
+      for (const set of ex.sets) {
+        if (set.completed && (set.weight == null || set.reps == null)) {
+          // We can't easily fetch previous data here synchronously,
+          // so we skip auto-fill for sets that are already marked complete with null values
+        }
+      }
+    }
+
+    workout.complete.mutate();
+  }
+
+  function openExercisePicker(warmup: boolean) {
+    setIsWarmupPicker(warmup);
+    setShowExercisePicker(true);
+  }
+
+  function handleExerciseSelect(ex: {
+    id: string;
+    name: string;
+    equipment: string;
+    isBodyweight: boolean;
+  }) {
+    workout.addExercise.mutate(
+      {
+        exerciseId: ex.id,
+        isWarmup: isWarmupPicker,
+        exerciseInfo: {
+          id: ex.id,
+          name: ex.name,
+          equipment: ex.equipment,
+          isBodyweight: ex.isBodyweight,
+        },
+      },
+      {
+        onSuccess: () => {
+          setShowExercisePicker(false);
+          setSearchQuery("");
+        },
+      },
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl p-4 pb-32 md:p-6">
@@ -463,28 +692,73 @@ export default function LiveWorkoutPage({
         <RestTimerBanner restSeconds={restSeconds} onSkip={skipRest} />
       )}
 
-      {/* Exercises */}
+      {/* Warm-Up Section */}
+      {(warmupExercises.length > 0 ||
+        workingExercises.length > 0) && (
+        <>
+          {warmupExercises.length > 0 && (
+            <div className="mb-4">
+              <div className="mb-2 flex items-center gap-2">
+                <Flame className="h-4 w-4 text-amber-500" />
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-500">
+                  Warm Up
+                </h2>
+              </div>
+              <div className="space-y-4">
+                {warmupExercises.map((exercise) => (
+                  <ExerciseCard
+                    key={exercise.id}
+                    exercise={exercise}
+                    workoutId={id}
+                    isWarmupCard
+                    onRemove={() => {
+                      if (confirm(`Remove ${exercise.exercise.name}?`))
+                        workout.removeExercise.mutate(exercise.id);
+                    }}
+                    onStartRest={handleStartRest}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Add Warm Up Button */}
+          <button
+            onClick={() => openExercisePicker(true)}
+            className="mb-6 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
+          >
+            <Plus className="h-4 w-4" />
+            Add Warm Up
+          </button>
+        </>
+      )}
+
+      {/* Working Exercises */}
+      {workingExercises.length > 0 && warmupExercises.length > 0 && (
+        <div className="mb-2 flex items-center gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            Working Sets
+          </h2>
+        </div>
+      )}
       <div className="space-y-4">
-        {data.exercises
-          .sort((a, b) => a.order - b.order)
-          .map((exercise) => (
-            <ExerciseCard
-              key={exercise.id}
-              exercise={exercise}
-              workoutId={id}
-              onAddSet={() => {}}
-              onRemove={() => {
-                if (confirm(`Remove ${exercise.exercise.name}?`))
-                  workout.removeExercise.mutate(exercise.id);
-              }}
-              onStartRest={() => startRest(90)}
-            />
-          ))}
+        {workingExercises.map((exercise) => (
+          <ExerciseCard
+            key={exercise.id}
+            exercise={exercise}
+            workoutId={id}
+            onRemove={() => {
+              if (confirm(`Remove ${exercise.exercise.name}?`))
+                workout.removeExercise.mutate(exercise.id);
+            }}
+            onStartRest={handleStartRest}
+          />
+        ))}
       </div>
 
       {/* Add Exercise */}
       <button
-        onClick={() => setShowExercisePicker(true)}
+        onClick={() => openExercisePicker(false)}
         className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border text-lg font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
       >
         <Plus className="h-6 w-6" />
@@ -496,25 +770,7 @@ export default function LiveWorkoutPage({
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         exercises={availableExercises}
-        onSelect={(ex) => {
-          workout.addExercise.mutate(
-            {
-              exerciseId: ex.id,
-              exerciseInfo: {
-                id: ex.id,
-                name: ex.name,
-                equipment: ex.equipment,
-                isBodyweight: ex.isBodyweight,
-              },
-            },
-            {
-              onSuccess: () => {
-                setShowExercisePicker(false);
-                setSearchQuery("");
-              },
-            },
-          );
-        }}
+        onSelect={handleExerciseSelect}
         onClose={() => {
           setShowExercisePicker(false);
           setSearchQuery("");
@@ -528,7 +784,7 @@ export default function LiveWorkoutPage({
         completedSets={completedSets}
         isPending={workout.complete.isPending}
         onCancel={() => setShowComplete(false)}
-        onConfirm={() => workout.complete.mutate()}
+        onConfirm={handleComplete}
       />
 
       <CancelWorkoutModal
@@ -545,6 +801,7 @@ export default function LiveWorkoutPage({
         onCreated={(exercise) => {
           workout.addExercise.mutate({
             exerciseId: exercise.id,
+            isWarmup: isWarmupPicker,
             exerciseInfo: {
               id: exercise.id,
               name: exercise.name,

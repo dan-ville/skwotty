@@ -116,7 +116,7 @@ model Workout {
   id          String    @id @default(cuid())
   name        String    @default("Workout")
   status      String    @default("in_progress")
-  startedAt   DateTime  @default(now())
+  startedAt   DateTime?
   completedAt DateTime?
   durationSec Int?
   notes       String    @default("")
@@ -136,10 +136,13 @@ model Workout {
 }
 
 model WorkoutExercise {
-  id            String @id @default(cuid())
+  id            String  @id @default(cuid())
   order         Int
   supersetGroup Int?
-  notes         String @default("")
+  notes         String  @default("")
+  isWarmup      Boolean @default(false)
+  restSeconds   Int?
+  weightUnit    String  @default("lbs")
 
   workoutId  String
   workout    Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)

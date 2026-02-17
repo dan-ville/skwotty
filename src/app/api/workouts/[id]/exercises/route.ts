@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const { exerciseId, supersetGroup, notes, sets } = body;
+    const { exerciseId, supersetGroup, notes, sets, isWarmup } = body;
 
     if (!exerciseId) {
       return NextResponse.json(
@@ -63,6 +63,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         order: maxOrder + 1,
         supersetGroup: supersetGroup ?? undefined,
         notes: notes || "",
+        isWarmup: isWarmup ?? false,
         sets: {
           create: Array.from({ length: numSets }, (_, i) => ({
             setNumber: i + 1,
