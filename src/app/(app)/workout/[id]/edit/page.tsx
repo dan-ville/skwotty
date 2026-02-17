@@ -14,7 +14,22 @@ import {
   Play,
   X,
   AlertTriangle,
+  GripVertical,
 } from "lucide-react";
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal";
 import { useToast } from "@/components/ui/toast";
@@ -230,16 +245,41 @@ function EditExerciseCard({
     onError: (action) => toast(`Failed to ${action}`, "error"),
   });
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: exercise.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
   return (
     <div
+      ref={setNodeRef}
+      style={style}
       className={cn(
         "rounded-xl border",
         isWarmupCard
           ? "border-amber-500/30 bg-amber-500/5"
           : "border-border bg-card",
+        isDragging && "z-50 opacity-50",
       )}
     >
       <div className="flex w-full items-center gap-3 p-4">
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          className="flex h-10 w-10 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary active:cursor-grabbing"
+        >
+          <GripVertical className="h-5 w-5" />
+        </button>
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="flex flex-1 items-center gap-3"
@@ -443,6 +483,10 @@ export default function EditWorkoutPage({
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+  );
+
   const workout = useWorkout(id, {
     onStart: () => router.push(`/workout/${id}/live`),
     onDelete: () => router.push("/dashboard"),
@@ -478,6 +522,37 @@ export default function EditWorkoutPage({
   const sortedExercises = [...data.exercises].sort((a, b) => a.order - b.order);
   const warmupExercises = sortedExercises.filter((e) => e.isWarmup);
   const workingExercises = sortedExercises.filter((e) => !e.isWarmup);
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const allExercises = [...data.exercises].sort((a, b) => a.order - b.order);
+
+    const activeEx = allExercises.find((e) => e.id === active.id);
+    if (!activeEx) return;
+
+    const sectionExercises = allExercises.filter(
+      (e) => e.isWarmup === activeEx.isWarmup,
+    );
+    const otherExercises = allExercises.filter(
+      (e) => e.isWarmup !== activeEx.isWarmup,
+    );
+
+    const oldIndex = sectionExercises.findIndex((e) => e.id === active.id);
+    const newIndex = sectionExercises.findIndex((e) => e.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const reordered = [...sectionExercises];
+    const [moved] = reordered.splice(oldIndex, 1);
+    reordered.splice(newIndex, 0, moved);
+
+    const combined = activeEx.isWarmup
+      ? [...reordered, ...otherExercises]
+      : [...otherExercises, ...reordered];
+
+    workout.reorderExercises.mutate(combined.map((e) => e.id));
+  }
 
   function openExercisePicker(warmup: boolean) {
     setIsWarmupPicker(warmup);
@@ -541,6 +616,11 @@ export default function EditWorkoutPage({
         </div>
       </div>
 
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
       {/* Warm-Up Section */}
       {(warmupExercises.length > 0 || workingExercises.length > 0) && (
         <>
@@ -552,6 +632,10 @@ export default function EditWorkoutPage({
                   Warm Up
                 </h2>
               </div>
+              <SortableContext
+                items={warmupExercises.map((e) => e.id)}
+                strategy={verticalListSortingStrategy}
+              >
               <div className="space-y-4">
                 {warmupExercises.map((exercise) => (
                   <EditExerciseCard
@@ -566,6 +650,7 @@ export default function EditWorkoutPage({
                   />
                 ))}
               </div>
+              </SortableContext>
             </div>
           )}
 
@@ -587,6 +672,10 @@ export default function EditWorkoutPage({
           </h2>
         </div>
       )}
+      <SortableContext
+        items={workingExercises.map((e) => e.id)}
+        strategy={verticalListSortingStrategy}
+      >
       <div className="space-y-4">
         {workingExercises.map((exercise) => (
           <EditExerciseCard
@@ -600,6 +689,8 @@ export default function EditWorkoutPage({
           />
         ))}
       </div>
+      </SortableContext>
+      </DndContext>
 
       {/* Add Exercise */}
       <button

@@ -58,6 +58,12 @@ export class WorkoutClient extends BaseClient {
     );
   }
 
+  reorderExercises(workoutId: string, exerciseIds: string[]) {
+    return this.put(`/api/workouts/${workoutId}/exercises/reorder`, {
+      exerciseIds,
+    });
+  }
+
   getPrevious(exerciseId: string) {
     return this.get<PreviousSetData[]>(
       `/api/workouts/previous?exerciseId=${exerciseId}`,
