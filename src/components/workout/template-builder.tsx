@@ -237,7 +237,10 @@ function SortableExerciseCard({
   onDuplicate: () => void;
   onToggleSuperset: () => void;
 }) {
-  const { register } = useFormContext<TemplateFormData>();
+  const { register, watch, setValue } = useFormContext<TemplateFormData>();
+  const restSeconds = watch(`exercises.${index}.restSeconds`) ?? 0;
+  const restMin = Math.floor(restSeconds / 60);
+  const restSec = restSeconds % 60;
   const {
     attributes,
     listeners,
@@ -320,30 +323,55 @@ function SortableExerciseCard({
       <SetRows exerciseIndex={index} isBodyweight={item.isBodyweight} />
 
       {/* Rest + Notes row */}
-      <div className="mt-3 grid grid-cols-[5rem_1fr] gap-3">
+      <div className="mt-3 grid grid-cols-[auto_1fr] gap-3">
         <div>
           <label className="block text-[10px] font-medium text-muted-foreground mb-1">
-            Rest (s)
+            Rest
           </label>
-          <input
-            type="number"
-            {...register(`exercises.${index}.restSeconds`, {
-              valueAsNumber: true,
-            })}
-            className="h-9 w-full rounded-lg border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
-            min={0}
-            step={15}
-          />
+          <input type="hidden" {...register(`exercises.${index}.restSeconds`, { valueAsNumber: true })} />
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              value={restMin}
+              onChange={(e) => {
+                const m = Math.max(0, Math.min(99, parseInt(e.target.value) || 0));
+                setValue(`exercises.${index}.restSeconds`, m * 60 + restSec);
+              }}
+              className="h-9 w-12 rounded-lg border border-border bg-secondary px-1 text-center font-mono text-sm outline-none focus:border-primary"
+              min={0}
+              max={99}
+            />
+            <span className="text-xs text-muted-foreground">m</span>
+            <input
+              type="number"
+              value={restSec}
+              onChange={(e) => {
+                const s = Math.max(0, Math.min(59, parseInt(e.target.value) || 0));
+                setValue(`exercises.${index}.restSeconds`, restMin * 60 + s);
+              }}
+              className="h-9 w-12 rounded-lg border border-border bg-secondary px-1 text-center font-mono text-sm outline-none focus:border-primary"
+              min={0}
+              max={59}
+              step={5}
+            />
+            <span className="text-xs text-muted-foreground">s</span>
+          </div>
         </div>
         <div>
           <label className="block text-[10px] font-medium text-muted-foreground mb-1">
             Notes
           </label>
-          <input
-            type="text"
+          <textarea
             {...register(`exercises.${index}.notes`)}
             placeholder="Optional"
-            className="h-9 w-full rounded-lg border border-border bg-secondary px-3 text-sm outline-none focus:border-primary"
+            maxLength={250}
+            rows={1}
+            onInput={(e) => {
+              const el = e.currentTarget;
+              el.style.height = "auto";
+              el.style.height = el.scrollHeight + "px";
+            }}
+            className="min-h-9 w-full resize-none overflow-hidden rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none focus:border-primary"
           />
         </div>
       </div>

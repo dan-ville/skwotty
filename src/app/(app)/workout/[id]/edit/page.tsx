@@ -126,9 +126,20 @@ function EditExerciseSettingsPanel({
     onError: (action) => toast(`Failed to ${action}`, "error"),
   });
 
-  const [restValue, setRestValue] = useState<string>(
-    exercise.restSeconds != null ? String(exercise.restSeconds) : "",
-  );
+  const totalRest = exercise.restSeconds ?? 0
+  const [restMin, setRestMin] = useState(Math.floor(totalRest / 60))
+  const [restSec, setRestSec] = useState(totalRest % 60)
+
+  const saveRest = (min: number, sec: number) => {
+    const total = min * 60 + sec
+    const parsed = total === 0 ? null : total
+    if (parsed !== exercise.restSeconds) {
+      updateExerciseSettings.mutate({
+        exerciseEntryId: exercise.id,
+        data: { restSeconds: parsed },
+      })
+    }
+  }
 
   return (
     <div className="border-t border-border bg-secondary/30 px-4 py-3">
@@ -139,24 +150,31 @@ function EditExerciseSettingsPanel({
           </label>
           <input
             type="number"
-            value={restValue}
-            onChange={(e) => setRestValue(e.target.value)}
-            onBlur={() => {
-              const parsed = restValue === "" ? null : parseInt(restValue);
-              if (parsed !== exercise.restSeconds) {
-                updateExerciseSettings.mutate({
-                  exerciseEntryId: exercise.id,
-                  data: { restSeconds: parsed },
-                });
-              }
+            value={restMin}
+            onChange={(e) => {
+              const m = Math.max(0, Math.min(99, parseInt(e.target.value) || 0))
+              setRestMin(m)
             }}
-            step={15}
+            onBlur={() => saveRest(restMin, restSec)}
             min={0}
-            max={600}
-            className="h-9 w-20 rounded-lg border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
-            placeholder="default"
+            max={99}
+            className="h-9 w-12 rounded-lg border border-border bg-secondary px-1 text-center font-mono text-sm outline-none focus:border-primary"
           />
-          <span className="text-xs text-muted-foreground">sec</span>
+          <span className="text-xs text-muted-foreground">m</span>
+          <input
+            type="number"
+            value={restSec}
+            onChange={(e) => {
+              const s = Math.max(0, Math.min(59, parseInt(e.target.value) || 0))
+              setRestSec(s)
+            }}
+            onBlur={() => saveRest(restMin, restSec)}
+            min={0}
+            max={59}
+            step={5}
+            className="h-9 w-12 rounded-lg border border-border bg-secondary px-1 text-center font-mono text-sm outline-none focus:border-primary"
+          />
+          <span className="text-xs text-muted-foreground">s</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -172,7 +190,7 @@ function EditExerciseSettingsPanel({
                     updateExerciseSettings.mutate({
                       exerciseEntryId: exercise.id,
                       data: { weightUnit: unit },
-                    });
+                    })
                   }
                 }}
                 className={cn(
@@ -189,7 +207,7 @@ function EditExerciseSettingsPanel({
         </div>
       </div>
     </div>
-  );
+  )
 }
 
 function EditExerciseCard({
@@ -215,7 +233,7 @@ function EditExerciseCard({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border",
+        "rounded-xl border",
         isWarmupCard
           ? "border-amber-500/30 bg-amber-500/5"
           : "border-border bg-card",
@@ -250,8 +268,8 @@ function EditExerciseCard({
         </button>
         <button
           onClick={(e) => {
-            e.stopPropagation();
-            setShowSettings(!showSettings);
+            e.stopPropagation()
+            setShowSettings(!showSettings)
           }}
           className={cn(
             "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
@@ -282,12 +300,18 @@ function EditExerciseCard({
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ notes }),
-                  });
+                  })
                 }
               }}
+              onInput={(e) => {
+                const el = e.currentTarget
+                el.style.height = "auto"
+                el.style.height = el.scrollHeight + "px"
+              }}
               placeholder="Add notes..."
-              rows={2}
-              className="w-full resize-none rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none placeholder:text-muted-foreground/50 focus:border-primary"
+              maxLength={250}
+              rows={1}
+              className="min-h-9 w-full resize-none overflow-hidden rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none placeholder:text-muted-foreground/50 focus:border-primary"
             />
           </div>
 
@@ -357,7 +381,7 @@ function EditExerciseCard({
         </div>
       )}
     </div>
-  );
+  )
 }
 
 function DeletePlannedWorkoutModal({
