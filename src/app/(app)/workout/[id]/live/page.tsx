@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Trophy,
   Pause,
+  X,
 } from "lucide-react";
 import { cn, formatDuration } from "@/lib/utils";
 import { useTimer, useRestTimer } from "@/lib/hooks";
@@ -298,6 +299,52 @@ function FinishWorkoutModal({
   );
 }
 
+function CancelWorkoutModal({
+  open,
+  isPending,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  isPending: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="w-full max-w-sm rounded-2xl bg-card p-6">
+        <div className="mb-4 flex justify-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
+            <X className="h-8 w-8 text-destructive" />
+          </div>
+        </div>
+        <h2 className="text-center text-lg font-bold">Cancel Workout?</h2>
+        <p className="mt-1 text-center text-sm text-muted-foreground">
+          This will permanently delete this workout and all logged sets. This
+          action cannot be undone.
+        </p>
+        <div className="mt-6 flex gap-3">
+          <button
+            onClick={onClose}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl border border-border font-medium"
+          >
+            Keep Going
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={isPending}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl bg-destructive font-semibold text-white disabled:opacity-50"
+          >
+            {isPending ? "Deleting..." : "Cancel Workout"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RestTimerBanner({
   restSeconds,
   onSkip,
@@ -338,9 +385,11 @@ export default function LiveWorkoutPage({
   const [searchQuery, setSearchQuery] = useState("");
   const [showComplete, setShowComplete] = useState(false);
   const [showCreateExercise, setShowCreateExercise] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
 
   const workout = useWorkout(id, {
     onComplete: () => router.push(`/workout/${id}`),
+    onCancel: () => router.push("/dashboard"),
     onError: (action) => toast(`Failed to ${action}`, "error"),
   });
 
@@ -390,13 +439,22 @@ export default function LiveWorkoutPage({
               </span>
             </div>
           </div>
-          <button
-            onClick={() => setShowComplete(true)}
-            className="flex h-11 items-center gap-2 rounded-xl bg-success px-4 font-semibold text-white transition-colors hover:bg-success/90"
-          >
-            <Check className="h-5 w-5" />
-            Finish
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowCancel(true)}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
+              title="Cancel workout"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <button
+              onClick={() => setShowComplete(true)}
+              className="flex h-11 items-center gap-2 rounded-xl bg-success px-4 font-semibold text-white transition-colors hover:bg-success/90"
+            >
+              <Check className="h-5 w-5" />
+              Finish
+            </button>
+          </div>
         </div>
       </div>
 
@@ -471,6 +529,13 @@ export default function LiveWorkoutPage({
         isPending={workout.complete.isPending}
         onCancel={() => setShowComplete(false)}
         onConfirm={() => workout.complete.mutate()}
+      />
+
+      <CancelWorkoutModal
+        open={showCancel}
+        isPending={workout.cancel.isPending}
+        onClose={() => setShowCancel(false)}
+        onConfirm={() => workout.cancel.mutate()}
       />
 
       <CreateExerciseModal

@@ -13,6 +13,7 @@ import {
   Trash2,
   Check,
   X,
+  AlertTriangle,
 } from "lucide-react";
 import { cn, formatDuration, formatWeight, getRpeColor, calculateVolume } from "@/lib/utils";
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal";
@@ -23,7 +24,7 @@ import { SetTypeBadge } from "@/components/workout/set-type-badge";
 import { ExercisePickerModal } from "@/components/workout/exercise-picker-modal";
 import { WorkoutHeader } from "@/components/workout/workout-header";
 import { StatCard } from "@/components/ui/stat-card";
-import type { Exercise } from "@/lib/api";
+import { useWorkout, type Exercise } from "@/lib/api";
 
 type SetData = {
   id: string;
@@ -658,6 +659,52 @@ function ReadOnlyExerciseCard({ exercise }: { exercise: WorkoutExerciseData }) {
   );
 }
 
+function DeleteWorkoutModal({
+  open,
+  isPending,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  isPending: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div className="w-full max-w-sm rounded-2xl bg-card p-6">
+        <div className="mb-4 flex justify-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
+            <AlertTriangle className="h-8 w-8 text-destructive" />
+          </div>
+        </div>
+        <h2 className="text-center text-lg font-bold">Delete Workout?</h2>
+        <p className="mt-1 text-center text-sm text-muted-foreground">
+          This will permanently delete this workout and all its data. This
+          action cannot be undone.
+        </p>
+        <div className="mt-6 flex gap-3">
+          <button
+            onClick={onClose}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl border border-border font-medium"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={isPending}
+            className="flex h-12 flex-1 items-center justify-center rounded-xl bg-destructive font-semibold text-white disabled:opacity-50"
+          >
+            {isPending ? "Deleting..." : "Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function WorkoutDetailPage({
   params,
 }: {
@@ -672,6 +719,12 @@ export default function WorkoutDetailPage({
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateExercise, setShowCreateExercise] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+
+  const { remove: deleteWorkout } = useWorkout(id, {
+    onDelete: () => router.push("/dashboard"),
+    onError: (action) => toast(`Failed to ${action}`, "error"),
+  });
 
   const { data: workout, isLoading } = useQuery<WorkoutData>({
     queryKey: ["workout", id],
@@ -758,18 +811,27 @@ export default function WorkoutDetailPage({
         }
         onBack={() => router.push("/dashboard")}
         rightAction={
-          <button
-            onClick={() => setIsEditMode(!isEditMode)}
-            className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
-              isEditMode
-                ? "bg-primary text-white"
-                : "text-muted-foreground hover:bg-secondary"
-            )}
-            title={isEditMode ? "Done editing" : "Edit workout"}
-          >
-            {isEditMode ? <Check className="h-5 w-5" /> : <Pencil className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setShowDelete(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+              title="Delete workout"
+            >
+              <Trash2 className="h-5 w-5" />
+            </button>
+            <button
+              onClick={() => setIsEditMode(!isEditMode)}
+              className={cn(
+                "flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
+                isEditMode
+                  ? "bg-primary text-white"
+                  : "text-muted-foreground hover:bg-secondary"
+              )}
+              title={isEditMode ? "Done editing" : "Edit workout"}
+            >
+              {isEditMode ? <Check className="h-5 w-5" /> : <Pencil className="h-5 w-5" />}
+            </button>
+          </div>
         }
       />
 
@@ -865,6 +927,13 @@ export default function WorkoutDetailPage({
           });
           setShowCreateExercise(false);
         }}
+      />
+
+      <DeleteWorkoutModal
+        open={showDelete}
+        isPending={deleteWorkout.isPending}
+        onClose={() => setShowDelete(false)}
+        onConfirm={() => deleteWorkout.mutate()}
       />
     </div>
   );

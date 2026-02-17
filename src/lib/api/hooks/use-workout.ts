@@ -7,6 +7,8 @@ import type { WorkoutData, UpdateSetInput } from "../types";
 
 type UseWorkoutOptions = {
   onComplete?: (data: WorkoutData) => void;
+  onCancel?: () => void;
+  onDelete?: () => void;
   onError?: (action: string, err: Error) => void;
 };
 
@@ -199,6 +201,26 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
     onError: (err) => options?.onError?.("complete workout", err),
   });
 
+  const cancel = useMutation({
+    mutationFn: () => api.workouts.remove(id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: key });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      options?.onCancel?.();
+    },
+    onError: (err) => options?.onError?.("cancel workout", err),
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.workouts.remove(id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: key });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      options?.onDelete?.();
+    },
+    onError: (err) => options?.onError?.("delete workout", err),
+  });
+
   return {
     data: query.data,
     isLoading: query.isLoading,
@@ -209,5 +231,7 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
     addExercise,
     removeExercise,
     complete,
+    cancel,
+    remove,
   };
 }
