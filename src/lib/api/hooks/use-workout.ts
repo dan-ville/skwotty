@@ -231,6 +231,9 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
               ...(vars.data.weightUnit !== undefined && {
                 weightUnit: vars.data.weightUnit,
               }),
+              ...(vars.data.notes !== undefined && {
+                notes: vars.data.notes,
+              }),
             }
           : ex,
       ),

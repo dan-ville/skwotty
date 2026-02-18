@@ -239,6 +239,7 @@ export type AddExerciseInput = {
 export type UpdateExerciseSettingsInput = {
   restSeconds?: number | null;
   weightUnit?: string;
+  notes?: string;
 };
 
 export type PreviousSetData = {

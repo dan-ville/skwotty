@@ -1,9 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Copy, Trash2 } from "lucide-react"
+import { Check, Copy, X } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { RpePicker } from "../rpe-picker"
+import { RpePickerCompact } from "../rpe-picker"
 import { SetTypeBadge } from "../set-type-badge"
 import { useToast } from "@/components/ui/toast"
 import {
@@ -59,11 +59,17 @@ export function LiveSetRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-lg p-2 transition-colors",
+        "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors",
+        isBodyweight
+          ? "grid-cols-[2rem_2.5rem_1fr_3rem_2.5rem_2rem_2rem]"
+          : "grid-cols-[2rem_2.5rem_1fr_1fr_3rem_2.5rem_2rem_2rem]",
         set.completed && "bg-success/5",
       )}
     >
-      <SetTypeBadge setType={set.setType} setNumber={set.setNumber} />
+      <span className="text-center text-xs font-mono text-muted-foreground">
+        {set.setNumber}
+      </span>
+      <SetTypeBadge setType={set.setType} variant="button" />
       {!isBodyweight && (
         <input
           type="number"
@@ -74,7 +80,7 @@ export function LiveSetRow({
               updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
           }}
           className={cn(
-            "h-11 w-20 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
+            "h-8 w-full rounded border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
             set.completed ? "border-success/30" : "border-border",
           )}
           placeholder={
@@ -82,9 +88,10 @@ export function LiveSetRow({
               ? String(previousSet.weight)
               : weightUnit
           }
+          min={0}
+          step={2.5}
         />
       )}
-      <span className="w-4 text-center text-muted-foreground">&times;</span>
       <input
         type="number"
         value={reps || ""}
@@ -94,14 +101,15 @@ export function LiveSetRow({
             updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
         }}
         className={cn(
-          "h-11 w-16 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
+          "h-8 w-full rounded border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
           set.completed ? "border-success/30" : "border-border",
         )}
         placeholder={
           previousSet?.reps != null ? String(previousSet.reps) : "reps"
         }
+        min={1}
       />
-      <RpePicker
+      <RpePickerCompact
         value={rpe}
         onChange={(v) => {
           setRpe(v)
@@ -111,27 +119,27 @@ export function LiveSetRow({
       <button
         onClick={completeSet}
         className={cn(
-          "flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg border transition-all",
+          "flex h-8 w-full items-center justify-center rounded border transition-all",
           set.completed
             ? "border-success bg-success text-white"
             : "border-border text-muted-foreground hover:border-success hover:text-success",
         )}
       >
-        <Check className="h-5 w-5" />
+        <Check className="h-4 w-4" />
       </button>
       <button
         onClick={onDuplicate}
-        className="flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:text-primary"
+        className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground/50 transition-colors hover:text-primary"
         title="Duplicate set"
       >
         <Copy className="h-3.5 w-3.5" />
       </button>
       <button
         onClick={onDelete}
-        className="flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:text-destructive"
+        className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-destructive"
         title="Delete set"
       >
-        <Trash2 className="h-3.5 w-3.5" />
+        <X className="h-3.5 w-3.5" />
       </button>
     </div>
   )

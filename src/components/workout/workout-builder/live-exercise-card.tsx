@@ -119,17 +119,34 @@ export function LiveExerciseCard({
 
       {!collapsed && (
         <div className="border-t border-border px-2 pb-3">
-          <div className="flex items-center gap-2 px-2 py-2 text-xs font-medium text-muted-foreground">
-            <span className="w-8 text-center">Set</span>
-            {!exercise.exercise.isBodyweight && (
-              <span className="w-20 text-center">Weight</span>
+          <div
+            className={cn(
+              "grid items-center gap-1.5 px-1 py-2",
+              exercise.exercise.isBodyweight
+                ? "grid-cols-[2rem_2.5rem_1fr_3rem_2.5rem_2rem_2rem]"
+                : "grid-cols-[2rem_2.5rem_1fr_1fr_3rem_2.5rem_2rem_2rem]",
             )}
-            <span className="w-4" />
-            <span className="w-16 text-center">Reps</span>
-            <span className="w-14 text-center">RPE</span>
-            <span className="w-11" />
-            <span className="w-8" />
-            <span className="w-8" />
+          >
+            <span className="text-[10px] font-medium text-muted-foreground text-center">
+              Set
+            </span>
+            <span className="text-[10px] font-medium text-muted-foreground text-center">
+              Type
+            </span>
+            {!exercise.exercise.isBodyweight && (
+              <span className="text-[10px] font-medium text-muted-foreground text-center">
+                Weight
+              </span>
+            )}
+            <span className="text-[10px] font-medium text-muted-foreground text-center">
+              Reps
+            </span>
+            <span className="text-[10px] font-medium text-muted-foreground text-center">
+              RPE
+            </span>
+            <span />
+            <span />
+            <span />
           </div>
           <div className="relative space-y-1">
             {exercise.sets.map((set) => (

@@ -519,7 +519,7 @@ export default function ProgramDetailPage({
                   program.status === "draft" &&
                     "bg-yellow-500/10 text-yellow-500",
                   program.status === "completed" &&
-                    "bg-muted text-muted-foreground"
+                    "bg-muted text-muted-foreground",
                 )}
               >
                 {program.status}
@@ -537,6 +537,18 @@ export default function ProgramDetailPage({
           >
             <Pencil className="h-4 w-4" />
             Edit
+          </button>
+          <button
+            onClick={() => {
+              if (confirm("Delete this program? This cannot be undone.")) {
+                deleteMutation.mutate()
+              }
+            }}
+            disabled={deleteMutation.isPending}
+            className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
+            {deleteMutation.isPending ? "Deleting..." : "Delete"}
           </button>
         </div>
 
@@ -556,21 +568,11 @@ export default function ProgramDetailPage({
               className="flex h-10 items-center gap-2 rounded-xl bg-green-600 px-4 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
             >
               <Play className="h-4 w-4" />
-              {activateMutation.isPending ? "Activating..." : "Activate Program"}
+              {activateMutation.isPending
+                ? "Activating..."
+                : "Activate Program"}
             </button>
           )}
-          <button
-            onClick={() => {
-              if (confirm("Delete this program? This cannot be undone.")) {
-                deleteMutation.mutate();
-              }
-            }}
-            disabled={deleteMutation.isPending}
-            className="flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
-          >
-            <Trash2 className="h-4 w-4" />
-            {deleteMutation.isPending ? "Deleting..." : "Delete"}
-          </button>
         </div>
       </div>
 
@@ -578,7 +580,7 @@ export default function ProgramDetailPage({
       <div className="space-y-4">
         {Array.from({ length: program.weeks }, (_, i) => i + 1).map(
           (weekNum) => {
-            const weekWorkouts = weekGroups.get(weekNum) || [];
+            const weekWorkouts = weekGroups.get(weekNum) || []
             return (
               <div
                 key={weekNum}
@@ -588,8 +590,8 @@ export default function ProgramDetailPage({
                 <div className="grid grid-cols-7 gap-2">
                   {DAYS.map((day, dayIdx) => {
                     const dayWorkouts = weekWorkouts.filter(
-                      (w) => w.dayOfWeek === dayIdx
-                    );
+                      (w) => w.dayOfWeek === dayIdx,
+                    )
                     return (
                       <div key={dayIdx} className="min-h-[60px]">
                         <p className="mb-1.5 text-center text-xs font-medium text-muted-foreground">
@@ -598,8 +600,8 @@ export default function ProgramDetailPage({
                         <div className="space-y-1">
                           {dayWorkouts.map((w) => {
                             const hasCompleted = w.linkedWorkouts.some(
-                              (lw) => lw.status === "completed"
-                            );
+                              (lw) => lw.status === "completed",
+                            )
                             return (
                               <div
                                 key={w.id}
@@ -607,7 +609,7 @@ export default function ProgramDetailPage({
                                   "rounded-lg px-2 py-1.5",
                                   hasCompleted
                                     ? "bg-green-500/10"
-                                    : "bg-primary/10"
+                                    : "bg-primary/10",
                                 )}
                               >
                                 <div className="flex items-center gap-1">
@@ -619,14 +621,14 @@ export default function ProgramDetailPage({
                                       "truncate text-[11px] font-medium",
                                       hasCompleted
                                         ? "text-green-500"
-                                        : "text-primary"
+                                        : "text-primary",
                                     )}
                                   >
                                     {w.name}
                                   </p>
                                 </div>
                               </div>
-                            );
+                            )
                           })}
                           {dayWorkouts.length === 0 && (
                             <div className="flex h-8 items-center justify-center text-[10px] text-muted-foreground/30">
@@ -635,14 +637,14 @@ export default function ProgramDetailPage({
                           )}
                         </div>
                       </div>
-                    );
+                    )
                   })}
                 </div>
               </div>
-            );
-          }
+            )
+          },
         )}
       </div>
     </div>
-  );
+  )
 }
