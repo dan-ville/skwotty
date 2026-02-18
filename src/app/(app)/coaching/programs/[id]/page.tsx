@@ -1,8 +1,8 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
@@ -49,6 +49,7 @@ export default function ProgramDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
   const [editing, setEditing] = useState(false);
@@ -123,6 +124,13 @@ export default function ProgramDetailPage({
     setExpandedWeek(1);
     setEditing(true);
   }
+
+  // Auto-enter edit mode when ?edit=true is in the URL
+  useEffect(() => {
+    if (searchParams.get("edit") === "true" && program && !editing) {
+      enterEditMode();
+    }
+  }, [program, searchParams]);
 
   function addWorkout(weekNumber: number, dayOfWeek: number, template: { id: string; name: string }) {
     const existing = editWorkouts.filter(
