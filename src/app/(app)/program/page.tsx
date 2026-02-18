@@ -12,6 +12,7 @@ import {
   Check,
   Dumbbell,
   Plus,
+  Pencil,
 } from "lucide-react";
 import {
   addWeeks,
@@ -175,23 +176,33 @@ export default function ProgramCalendarPage() {
       {/* Active Program Calendar */}
       {activeProgram && (
         <>
-          <div className="mb-4">
+          <div className="mb-4 flex items-start justify-between">
+            <div>
+              <Link
+                href={`/program/${activeProgram.id}`}
+                className="text-lg font-semibold hover:text-primary"
+              >
+                {activeProgram.name}
+              </Link>
+              <p className="text-sm text-muted-foreground">
+                Week {programWeekNumber} of {activeProgram.weeks}
+              </p>
+            </div>
             <Link
-              href={`/program/${activeProgram.id}`}
-              className="text-lg font-semibold hover:text-primary"
+              href={`/program/${activeProgram.id}?edit=true`}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
-              {activeProgram.name}
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
             </Link>
-            <p className="text-sm text-muted-foreground">
-              Week {programWeekNumber} of {activeProgram.weeks}
-            </p>
           </div>
 
           {/* Week Navigation */}
           <div className="mb-4 flex items-center justify-between">
             <button
               onClick={() => setCurrentWeekStart(subWeeks(currentWeekStart, 1))}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary"
+              disabled={programWeekNumber <= 1}
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary disabled:opacity-30 disabled:hover:bg-transparent"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -203,7 +214,8 @@ export default function ProgramCalendarPage() {
             </div>
             <button
               onClick={() => setCurrentWeekStart(addWeeks(currentWeekStart, 1))}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary"
+              disabled={programWeekNumber >= activeProgram.weeks}
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary disabled:opacity-30 disabled:hover:bg-transparent"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

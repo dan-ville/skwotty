@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Plus,
+  Minus,
   X,
   ChevronDown,
   ChevronUp,
   Save,
   CalendarDays,
   Dumbbell,
+  Pencil,
 } from "lucide-react";
 import {
   useTemplates,
@@ -51,6 +53,7 @@ export default function NewProgramPage() {
   const [showWorkoutBuilder, setShowWorkoutBuilder] = useState<{
     weekNumber: number;
     dayOfWeek: number;
+    workoutId?: string;
   } | null>(null);
 
   const { data: templates } = useTemplates();
@@ -166,14 +169,25 @@ export default function NewProgramPage() {
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium">Weeks</label>
-            <input
-              type="number"
-              min={1}
-              max={52}
-              value={weeks}
-              onChange={(e) => setWeeks(Number(e.target.value))}
-              className="h-11 w-full rounded-xl border border-border bg-secondary px-4 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+            <div className="flex h-11 items-center rounded-xl border border-border bg-secondary">
+              <button
+                type="button"
+                onClick={() => setWeeks((w) => Math.max(1, w - 1))}
+                disabled={weeks <= 1}
+                className="flex h-full w-11 items-center justify-center rounded-l-xl text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="flex-1 text-center text-sm font-medium tabular-nums">{weeks}</span>
+              <button
+                type="button"
+                onClick={() => setWeeks((w) => Math.min(52, w + 1))}
+                disabled={weeks >= 52}
+                className="flex h-full w-11 items-center justify-center rounded-r-xl text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -308,22 +322,34 @@ export default function NewProgramPage() {
             {templates && templates.length > 0 ? (
               <div className="space-y-2">
                 {templates.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() =>
-                      addWorkout(
-                        showTemplatePicker.weekNumber,
-                        showTemplatePicker.dayOfWeek,
-                        t
-                      )
-                    }
-                    className="w-full rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/30 hover:bg-secondary"
-                  >
-                    <p className="font-medium">{t.name}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {t.exercises.map((e) => e.exercise.name).join(", ")}
-                    </p>
-                  </button>
+                  <div key={t.id} className="flex items-center gap-2">
+                    <button
+                      onClick={() =>
+                        addWorkout(
+                          showTemplatePicker.weekNumber,
+                          showTemplatePicker.dayOfWeek,
+                          t
+                        )
+                      }
+                      className="min-w-0 flex-1 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/30 hover:bg-secondary"
+                    >
+                      <p className="truncate font-medium">{t.name}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {t.exercises.map((e) => e.exercise.name).join(", ")}
+                      </p>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const slot = showTemplatePicker;
+                        setShowTemplatePicker(null);
+                        setShowWorkoutBuilder({ ...slot, workoutId: t.id });
+                      }}
+                      className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                      title="Edit before adding"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -347,10 +373,11 @@ export default function NewProgramPage() {
         </div>
       )}
 
-      {/* WorkoutBuilder modal */}
+      {/* WorkoutBuilder panel — bottom drawer on mobile, right sidebar on desktop */}
       {showWorkoutBuilder && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6">
-          <div className="flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-background sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
+        <>
+          <div className="fixed inset-0 z-40 bg-black/60 sm:hidden" />
+          <div className="fixed inset-x-0 bottom-0 z-50 flex max-h-[90vh] flex-col rounded-t-2xl border-t border-border bg-background sm:inset-y-0 sm:right-0 sm:left-auto sm:max-h-none sm:w-[520px] sm:rounded-none sm:border-l sm:border-t-0 sm:shadow-xl">
             <div className="flex items-center border-b border-border bg-primary/5 px-4 py-2.5">
               <div className="flex items-center gap-2 text-sm">
                 <CalendarDays className="h-4 w-4 text-primary" />
@@ -362,8 +389,9 @@ export default function NewProgramPage() {
                 </span>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <WorkoutBuilder
+                workoutId={showWorkoutBuilder.workoutId}
                 mode="template"
                 onSave={(workout) => {
                   addWorkout(showWorkoutBuilder.weekNumber, showWorkoutBuilder.dayOfWeek, workout);
@@ -374,7 +402,7 @@ export default function NewProgramPage() {
               />
             </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Save Button */}

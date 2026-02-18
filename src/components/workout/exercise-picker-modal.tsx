@@ -22,6 +22,17 @@ export function ExercisePickerModal({
 }) {
   if (!open) return null;
 
+  const CreateButton = () => (
+    <button
+      type="button"
+      onClick={onCreateNew}
+      className="mt-3 w-full flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 justify-center"
+    >
+      <Plus className="h-4 w-4" />
+      Create Exercise
+    </button>
+  )
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-center">
       <div className="max-h-[80dvh] w-full overflow-hidden rounded-t-2xl bg-card md:max-w-lg md:rounded-2xl">
@@ -45,7 +56,7 @@ export function ExercisePickerModal({
         </div>
         <div
           className="overflow-y-auto p-2"
-          style={{ minHeight: "40dvh", maxHeight: "60dvh" }}
+          style={{ minHeight: "40dvh", maxHeight: onCreateNew ? "calc(60dvh - 60px)" : "60dvh" }}
         >
           {exercises.length === 0 ? (
             <div className="flex flex-col items-center py-12 text-center">
@@ -56,16 +67,6 @@ export function ExercisePickerModal({
               <p className="mt-1 text-sm text-muted-foreground/70">
                 Try a different search term or create a custom exercise
               </p>
-              {onCreateNew && (
-                <button
-                  type="button"
-                  onClick={onCreateNew}
-                  className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                >
-                  <Plus className="h-4 w-4" />
-                  Create Exercise
-                </button>
-              )}
             </div>
           ) : (
             exercises.map((ex) => (
@@ -78,8 +79,7 @@ export function ExercisePickerModal({
                 <div className="flex-1">
                   <p className="font-medium">{ex.name}</p>
                   <p className="text-xs text-muted-foreground capitalize">
-                    {ex.equipment} ·{" "}
-                    {JSON.parse(ex.primaryMuscles).join(", ")}
+                    {ex.equipment} · {JSON.parse(ex.primaryMuscles).join(", ")}
                   </p>
                 </div>
                 <Plus className="h-5 w-5 text-primary" />
@@ -87,7 +87,12 @@ export function ExercisePickerModal({
             ))
           )}
         </div>
+        {onCreateNew && (
+          <div className="border-t border-border p-2">
+            <CreateButton />
+          </div>
+        )}
       </div>
     </div>
-  );
+  )
 }
