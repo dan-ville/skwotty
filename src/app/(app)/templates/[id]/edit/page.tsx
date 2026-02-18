@@ -1,7 +1,7 @@
 "use client";
 
 import { use } from "react";
-import { TemplateBuilder } from "@/components/workout/template-builder";
+import { WorkoutBuilder } from "@/components/workout/workout-builder";
 
 export default function EditTemplatePage({
   params,
@@ -9,5 +9,5 @@ export default function EditTemplatePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  return <TemplateBuilder templateId={id} />;
+  return <WorkoutBuilder mode="template" workoutId={id} />;
 }

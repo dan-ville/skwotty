@@ -36,23 +36,35 @@ export type WorkoutExerciseData = {
 export type WorkoutData = {
   id: string;
   name: string;
+  description: string;
   status: string;
   startedAt: string | null;
+  completedAt: string | null;
+  durationSec: number | null;
+  notes: string;
+  bodyweight: number | null;
+  lastUsedAt: string | null;
+  sourceWorkoutId: string | null;
+  programWorkoutId: string | null;
   exercises: WorkoutExerciseData[];
 };
 
 export type WorkoutListItem = {
   id: string;
   name: string;
+  description: string;
   status: string;
   startedAt: string | null;
   completedAt: string | null;
   durationSec: number | null;
+  lastUsedAt: string | null;
   programWorkoutId: string | null;
+  sourceWorkoutId: string | null;
   exercises: {
     id: string;
-    exercise: { name: string };
-    sets: { completed: boolean; weight: number | null; reps: number | null }[];
+    order: number;
+    exercise: { name: string; equipment?: string };
+    sets: { setType: string; completed: boolean; weight: number | null; reps: number | null }[];
   }[];
 };
 
@@ -70,42 +82,10 @@ export type Exercise = {
   isBodyweight: boolean;
 };
 
-// ── Template domain ──
+// ── Template domain (aliases — templates are now workouts with status="template") ──
 
-export type TemplateSet = {
-  id: string;
-  setNumber: number;
-  setType: string;
-  targetWeight: number | null;
-  targetReps: number | null;
-  targetRpe: number | null;
-};
-
-export type TemplateExercise = {
-  id: string;
-  order: number;
-  targetSets: number;
-  targetRepsMin: number;
-  targetRepsMax: number;
-  supersetGroup: number | null;
-  exercise: { name: string; equipment: string };
-  sets?: TemplateSet[];
-};
-
-export type Template = {
-  id: string;
-  name: string;
-  description: string;
-  lastUsedAt: string | null;
-  exercises: TemplateExercise[];
-};
-
-export type TemplateSummary = {
-  id: string;
-  name: string;
-  description: string;
-  exercises: { exercise: { name: string } }[];
-};
+export type Template = WorkoutData;
+export type TemplateSummary = WorkoutListItem;
 
 // ── Program domain ──
 
@@ -115,11 +95,17 @@ export type ProgramWorkout = {
   dayOfWeek: number;
   weekNumber: number;
   order: number;
-  template: {
+  sourceWorkoutId: string | null;
+  template?: {
     id: string;
     name: string;
     exercises: { exercise: { name: string; equipment?: string } }[];
-  };
+  } | null;
+  sourceWorkout: {
+    id: string;
+    name: string;
+    exercises: { exercise: { name: string; equipment?: string } }[];
+  } | null;
   linkedWorkouts: {
     id: string;
     status: string;
@@ -264,13 +250,43 @@ export type PreviousSetData = {
 
 export type CreateWorkoutInput = {
   name?: string;
-  templateId?: string;
+  description?: string;
+  sourceWorkoutId?: string;
   status?: string;
+  exercises?: {
+    exerciseId: string;
+    order: number;
+    restSeconds?: number;
+    supersetGroup?: number | null;
+    notes?: string;
+    sets?: {
+      setNumber: number;
+      setType?: string;
+      weight?: number | null;
+      reps?: number | null;
+      rpe?: number | null;
+    }[];
+  }[];
 };
 
 export type UpdateWorkoutInput = {
   name?: string;
+  description?: string;
   status?: string;
+  exercises?: {
+    exerciseId: string;
+    order: number;
+    restSeconds?: number;
+    supersetGroup?: number | null;
+    notes?: string;
+    sets?: {
+      setNumber: number;
+      setType?: string;
+      weight?: number | null;
+      reps?: number | null;
+      rpe?: number | null;
+    }[];
+  }[];
 };
 
 export type CreateExerciseInput = {
@@ -281,16 +297,6 @@ export type CreateExerciseInput = {
   equipment: string;
   instructions: string;
   isBodyweight: boolean;
-};
-
-export type CreateTemplateInput = {
-  name: string;
-  description?: string;
-  exercises: {
-    exerciseId: string;
-    order: number;
-    targetSets: number;
-  }[];
 };
 
 export type CreateProgramInput = {
@@ -304,7 +310,7 @@ export type CreateProgramInput = {
     dayOfWeek: number;
     weekNumber: number;
     order: number;
-    templateId: string;
+    sourceWorkoutId?: string;
   }[];
 };
 
@@ -320,6 +326,6 @@ export type UpdateProgramInput = {
     dayOfWeek: number;
     weekNumber: number;
     order: number;
-    templateId: string;
+    sourceWorkoutId?: string;
   }[];
 };

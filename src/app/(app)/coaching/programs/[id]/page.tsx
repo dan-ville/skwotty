@@ -1,7 +1,7 @@
 "use client";
 
-import { use, useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { use, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,8 +15,7 @@ import {
   ChevronDown,
   ChevronUp,
   Pencil,
-  Search,
-  Trash2,
+  Dumbbell,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -26,12 +25,9 @@ import {
   useCoaching,
   api,
   queryKeys,
-  type Exercise,
   type ProgramWorkout,
-  type ProgramDetail,
-  type Template,
-  type CoachClient,
 } from "@/lib/api";
+import { WorkoutBuilder } from "@/components/workout/workout-builder";
 
 type WorkoutDraft = {
   uid: string;
@@ -39,14 +35,8 @@ type WorkoutDraft = {
   dayOfWeek: number;
   weekNumber: number;
   order: number;
-  templateId: string;
+  sourceWorkoutId: string;
   templateName: string;
-};
-
-type NewTemplateExercise = {
-  uid: string;
-  exerciseId: string;
-  name: string;
 };
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -74,13 +64,10 @@ export default function ProgramDetailPage({
     weekNumber: number;
     dayOfWeek: number;
   } | null>(null);
-
-  // Inline template creation state
-  const [pickerTab, setPickerTab] = useState<"existing" | "new">("existing");
-  const [newTemplateName, setNewTemplateName] = useState("");
-  const [newTemplateExercises, setNewTemplateExercises] = useState<NewTemplateExercise[]>([]);
-  const [exerciseSearchQuery, setExerciseSearchQuery] = useState("");
-  const [showExerciseSearch, setShowExerciseSearch] = useState(false);
+  const [showWorkoutBuilder, setShowWorkoutBuilder] = useState<{
+    weekNumber: number;
+    dayOfWeek: number;
+  } | null>(null);
 
   const programQuery = useProgram(id);
   const program = programQuery.data;
@@ -89,12 +76,6 @@ export default function ProgramDetailPage({
 
   const { data: templates } = useTemplates();
   const { clients } = useCoaching();
-
-  const { data: searchResults = [] } = useQuery<Exercise[]>({
-    queryKey: queryKeys.exercises.programSearch(exerciseSearchQuery),
-    queryFn: () => api.exercises.list({ search: exerciseSearchQuery }),
-    enabled: exerciseSearchQuery.length >= 2,
-  });
 
   const updateMutation = useMutation({
     mutationFn: () =>
@@ -109,7 +90,7 @@ export default function ProgramDetailPage({
           dayOfWeek: w.dayOfWeek,
           weekNumber: w.weekNumber,
           order: w.order,
-          templateId: w.templateId,
+          sourceWorkoutId: w.sourceWorkoutId,
         })),
       }),
     onSuccess: () => {
@@ -118,36 +99,6 @@ export default function ProgramDetailPage({
     },
   });
 
-  const createTemplateMutation = useMutation({
-    mutationFn: () =>
-      api.templates.create({
-        name: newTemplateName,
-        exercises: newTemplateExercises.map((ex, i) => ({
-          exerciseId: ex.exerciseId,
-          order: i,
-          targetSets: 3,
-        })),
-      }),
-    onSuccess: (template) => {
-      if (showTemplatePicker) {
-        addWorkout(showTemplatePicker.weekNumber, showTemplatePicker.dayOfWeek, {
-          id: template.id,
-          name: template.name,
-        });
-      }
-      queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
-      resetNewTemplateState();
-    },
-  });
-
-  function resetNewTemplateState() {
-    setNewTemplateName("");
-    setNewTemplateExercises([]);
-    setExerciseSearchQuery("");
-    setShowExerciseSearch(false);
-    setPickerTab("existing");
-  }
-
   function enterEditMode() {
     if (!program) return;
     setEditName(program.name);
@@ -155,6 +106,7 @@ export default function ProgramDetailPage({
     setEditStartDate(program.startDate.split("T")[0]);
     setEditWeeks(program.weeks);
     setEditClientId(program.client?.id || null);
+    const workoutSource = (w: ProgramWorkout) => w.sourceWorkout ?? w.template;
     setEditWorkouts(
       program.workouts.map((w) => ({
         uid: crypto.randomUUID(),
@@ -162,8 +114,8 @@ export default function ProgramDetailPage({
         dayOfWeek: w.dayOfWeek,
         weekNumber: w.weekNumber,
         order: w.order,
-        templateId: w.template.id,
-        templateName: w.template.name,
+        sourceWorkoutId: workoutSource(w)?.id ?? "",
+        templateName: workoutSource(w)?.name ?? w.name,
       }))
     );
     setExpandedWeek(1);
@@ -182,7 +134,7 @@ export default function ProgramDetailPage({
         dayOfWeek,
         weekNumber,
         order: existing.length,
-        templateId: template.id,
+        sourceWorkoutId: template.id,
         templateName: template.name,
       },
     ]);
@@ -198,13 +150,6 @@ export default function ProgramDetailPage({
       (w) => w.weekNumber === weekNumber && w.dayOfWeek === dayOfWeek
     );
   }
-
-  // Reset inline template state when modal closes
-  useEffect(() => {
-    if (!showTemplatePicker) {
-      resetNewTemplateState();
-    }
-  }, [showTemplatePicker]);
 
   if (isLoading) {
     return (
@@ -431,187 +376,74 @@ export default function ProgramDetailPage({
                 </button>
               </div>
 
-              {/* Tabs */}
-              <div className="mb-4 flex gap-1 rounded-xl bg-secondary p-1">
-                <button
-                  onClick={() => setPickerTab("existing")}
-                  className={cn(
-                    "flex flex-1 items-center justify-center rounded-lg py-2 text-sm font-medium transition-colors",
-                    pickerTab === "existing"
-                      ? "bg-card text-foreground shadow"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  From Template
-                </button>
-                <button
-                  onClick={() => setPickerTab("new")}
-                  className={cn(
-                    "flex flex-1 items-center justify-center rounded-lg py-2 text-sm font-medium transition-colors",
-                    pickerTab === "new"
-                      ? "bg-card text-foreground shadow"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Create New
-                </button>
-              </div>
-
-              {/* Tab 1: From Template */}
-              {pickerTab === "existing" && (
-                <>
-                  {templates.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-muted-foreground">
-                      No templates found. Use &quot;Create New&quot; to build one.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {templates.map((t) => (
-                        <button
-                          key={t.id}
-                          onClick={() =>
-                            addWorkout(
-                              showTemplatePicker.weekNumber,
-                              showTemplatePicker.dayOfWeek,
-                              t
-                            )
-                          }
-                          className="w-full rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/30 hover:bg-secondary"
-                        >
-                          <p className="font-medium">{t.name}</p>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {t.exercises.map((e) => e.exercise.name).join(", ")}
-                          </p>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Tab 2: Create New */}
-              {pickerTab === "new" && (
-                <div className="space-y-4">
-                  <div>
-                    <label className="mb-1 block text-sm font-medium">
-                      Template Name
-                    </label>
-                    <input
-                      type="text"
-                      value={newTemplateName}
-                      onChange={(e) => setNewTemplateName(e.target.value)}
-                      placeholder="e.g. Upper Body A"
-                      className="h-11 w-full rounded-xl border border-border bg-secondary px-4 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-sm font-medium">
-                      Exercises
-                    </label>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <input
-                        type="text"
-                        value={exerciseSearchQuery}
-                        onChange={(e) => {
-                          setExerciseSearchQuery(e.target.value);
-                          setShowExerciseSearch(true);
-                        }}
-                        onFocus={() => setShowExerciseSearch(true)}
-                        placeholder="Search exercises..."
-                        className="h-11 w-full rounded-xl border border-border bg-secondary pl-10 pr-4 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </div>
-
-                    {showExerciseSearch && exerciseSearchQuery.length >= 2 && searchResults.length > 0 && (
-                      <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-border bg-card">
-                        {searchResults
-                          .filter(
-                            (ex) =>
-                              !newTemplateExercises.some(
-                                (te) => te.exerciseId === ex.id
-                              )
-                          )
-                          .map((ex) => (
-                            <button
-                              key={ex.id}
-                              onClick={() => {
-                                setNewTemplateExercises((prev) => [
-                                  ...prev,
-                                  {
-                                    uid: crypto.randomUUID(),
-                                    exerciseId: ex.id,
-                                    name: ex.name,
-                                  },
-                                ]);
-                                setExerciseSearchQuery("");
-                                setShowExerciseSearch(false);
-                              }}
-                              className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-secondary"
-                            >
-                              <span>{ex.name}</span>
-                              <span className="text-xs text-muted-foreground">
-                                {ex.equipment}
-                              </span>
-                            </button>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {newTemplateExercises.length > 0 && (
-                    <div className="space-y-1.5">
-                      {newTemplateExercises.map((ex, i) => (
-                        <div
-                          key={ex.uid}
-                          className="flex items-center justify-between rounded-lg bg-secondary px-3 py-2"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">
-                              {i + 1}
-                            </span>
-                            <span className="text-sm font-medium">{ex.name}</span>
-                          </div>
-                          <button
-                            onClick={() =>
-                              setNewTemplateExercises((prev) =>
-                                prev.filter((e) => e.uid !== ex.uid)
-                              )
-                            }
-                            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:text-destructive"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                      <p className="text-xs text-muted-foreground">
-                        Each exercise gets 3 working sets by default
+              {templates && templates.length > 0 ? (
+                <div className="space-y-2">
+                  {templates.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() =>
+                        addWorkout(
+                          showTemplatePicker.weekNumber,
+                          showTemplatePicker.dayOfWeek,
+                          t
+                        )
+                      }
+                      className="w-full rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/30 hover:bg-secondary"
+                    >
+                      <p className="font-medium">{t.name}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {t.exercises.map((e) => e.exercise.name).join(", ")}
                       </p>
-                    </div>
-                  )}
-
-                  <button
-                    onClick={() => createTemplateMutation.mutate()}
-                    disabled={
-                      createTemplateMutation.isPending ||
-                      !newTemplateName.trim() ||
-                      newTemplateExercises.length === 0
-                    }
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-                  >
-                    <Save className="h-4 w-4" />
-                    {createTemplateMutation.isPending
-                      ? "Saving..."
-                      : "Save & Add to Day"}
-                  </button>
-                  {createTemplateMutation.isError && (
-                    <p className="text-center text-sm text-destructive">
-                      {(createTemplateMutation.error as Error).message}
-                    </p>
-                  )}
+                    </button>
+                  ))}
                 </div>
+              ) : (
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                  No templates yet.
+                </p>
               )}
+
+              <button
+                onClick={() => {
+                  const slot = showTemplatePicker;
+                  setShowTemplatePicker(null);
+                  setShowWorkoutBuilder(slot);
+                }}
+                className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/30 font-medium text-primary transition-colors hover:border-primary hover:bg-primary/5"
+              >
+                <Dumbbell className="h-4 w-4" />
+                Create New Workout
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* WorkoutBuilder modal */}
+        {showWorkoutBuilder && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6">
+            <div className="flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-background sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
+              <div className="flex items-center border-b border-border bg-primary/5 px-4 py-2.5">
+                <div className="flex items-center gap-2 text-sm">
+                  <CalendarDays className="h-4 w-4 text-primary" />
+                  <span className="text-muted-foreground">
+                    Adding to{" "}
+                    <span className="font-medium text-foreground">
+                      Week {showWorkoutBuilder.weekNumber}, {DAYS[showWorkoutBuilder.dayOfWeek]}
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                <WorkoutBuilder
+                  mode="template"
+                  onSave={(workout) => {
+                    addWorkout(showWorkoutBuilder.weekNumber, showWorkoutBuilder.dayOfWeek, workout);
+                    queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
+                    setShowWorkoutBuilder(null);
+                  }}
+                  onClose={() => setShowWorkoutBuilder(null)}
+                />
+              </div>
             </div>
           </div>
         )}

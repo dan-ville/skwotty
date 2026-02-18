@@ -3,6 +3,24 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { createProgramSchema } from "@/lib/validators";
 
+const programIncludes = {
+  coach: { select: { id: true, name: true, email: true } },
+  client: { select: { id: true, name: true, email: true } },
+  workouts: {
+    include: {
+      linkedWorkouts: {
+        select: { id: true, status: true, startedAt: true },
+        orderBy: { startedAt: "desc" as const },
+      },
+    },
+    orderBy: [
+      { weekNumber: "asc" as const },
+      { dayOfWeek: "asc" as const },
+      { order: "asc" as const },
+    ],
+  },
+};
+
 export async function GET() {
   try {
     const session = await auth();
@@ -11,38 +29,41 @@ export async function GET() {
     }
     const userId = session.user.id;
 
-    // Programs where user is coach or assigned client
     const programs = await prisma.program.findMany({
       where: {
         OR: [{ coachId: userId }, { clientId: userId }],
       },
-      include: {
-        coach: { select: { id: true, name: true, email: true } },
-        client: { select: { id: true, name: true, email: true } },
-        workouts: {
-          include: {
-            template: {
-              select: {
-                id: true,
-                name: true,
-                exercises: {
-                  include: { exercise: { select: { name: true } } },
-                  orderBy: { order: "asc" },
-                },
-              },
-            },
-            linkedWorkouts: {
-              select: { id: true, status: true, startedAt: true },
-              orderBy: { startedAt: "desc" },
-            },
-          },
-          orderBy: [{ weekNumber: "asc" }, { dayOfWeek: "asc" }, { order: "asc" }],
-        },
-      },
+      include: programIncludes,
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(programs);
+    // Enrich program workouts with sourceWorkout data where available
+    const enriched = await Promise.all(
+      programs.map(async (program) => ({
+        ...program,
+        workouts: await Promise.all(
+          program.workouts.map(async (pw) => {
+            if (pw.sourceWorkoutId) {
+              const sourceWorkout = await prisma.workout.findFirst({
+                where: { id: pw.sourceWorkoutId },
+                select: {
+                  id: true,
+                  name: true,
+                  exercises: {
+                    include: { exercise: { select: { name: true } } },
+                    orderBy: { order: "asc" },
+                  },
+                },
+              });
+              return { ...pw, sourceWorkout };
+            }
+            return { ...pw, sourceWorkout: null };
+          }),
+        ),
+      })),
+    );
+
+    return NextResponse.json(enriched);
   } catch (error) {
     console.error("GET /api/programs error:", error);
     return NextResponse.json(
@@ -71,7 +92,6 @@ export async function POST(req: NextRequest) {
 
     const { name, description, startDate, weeks, clientId, workouts } = parsed.data;
 
-    // If assigning to a client, verify coach-client relationship
     if (clientId) {
       const relationship = await prisma.coachClient.findFirst({
         where: { coachId, clientId, status: "accepted" },
@@ -84,21 +104,25 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Verify all templateIds belong to the coach
-    const templateIds = workouts.map((w) => w.templateId);
-    if (templateIds.length > 0) {
-      const uniqueIds = [...new Set(templateIds)];
-      const templates = await prisma.template.findMany({
-        where: { id: { in: uniqueIds }, userId: coachId },
+    // Verify all referenced workouts/templates exist
+    const sourceWorkoutIds = workouts
+      .map((w) => w.sourceWorkoutId)
+      .filter((id): id is string => !!id);
+
+    if (sourceWorkoutIds.length > 0) {
+      const uniqueIds = [...new Set(sourceWorkoutIds)];
+      const found = await prisma.workout.findMany({
+        where: { id: { in: uniqueIds }, userId: coachId, status: "template" },
         select: { id: true },
       });
-      if (templates.length !== uniqueIds.length) {
+      if (found.length !== uniqueIds.length) {
         return NextResponse.json(
-          { error: "One or more templates not found" },
+          { error: "One or more template workouts not found" },
           { status: 404 }
         );
       }
     }
+
 
     const program = await prisma.program.create({
       data: {
@@ -114,29 +138,11 @@ export async function POST(req: NextRequest) {
             dayOfWeek: w.dayOfWeek,
             weekNumber: w.weekNumber,
             order: w.order,
-            template: { connect: { id: w.templateId } },
+            sourceWorkoutId: w.sourceWorkoutId ?? undefined,
           })),
         },
       },
-      include: {
-        coach: { select: { id: true, name: true, email: true } },
-        client: { select: { id: true, name: true, email: true } },
-        workouts: {
-          include: {
-            template: {
-              select: {
-                id: true,
-                name: true,
-                exercises: {
-                  include: { exercise: { select: { name: true } } },
-                  orderBy: { order: "asc" },
-                },
-              },
-            },
-          },
-          orderBy: [{ weekNumber: "asc" }, { dayOfWeek: "asc" }, { order: "asc" }],
-        },
-      },
+      include: programIncludes,
     });
 
     return NextResponse.json(program, { status: 201 });

@@ -32,7 +32,9 @@
       "Bash(/c/Program Files/nodejs/npx next build)",
       "Bash(npx tsc:*)",
       "Bash(find:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(wc:*)",
+      "mcp__prisma-local__migrate-dev"
     ]
   },
   "enableAllProjectMcpServers": true,

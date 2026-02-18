@@ -1,7 +1,7 @@
 "use client";
 
-import { TemplateBuilder } from "@/components/workout/template-builder";
+import { WorkoutBuilder } from "@/components/workout/workout-builder";
 
 export default function NewTemplatePage() {
-  return <TemplateBuilder />;
+  return <WorkoutBuilder mode="template" />;
 }

@@ -133,7 +133,7 @@ function ProgramWeekStrip({
                         {pw.name}
                       </p>
                       <p className="text-[10px] text-muted-foreground">
-                        {pw.template.exercises.length} exercises
+                        {(pw.sourceWorkout ?? pw.template)?.exercises.length ?? 0} exercises
                       </p>
 
                       {status === "completed" ? (

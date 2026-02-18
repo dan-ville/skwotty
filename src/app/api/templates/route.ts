@@ -2,27 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
+const workoutIncludes = {
+  exercises: {
+    include: {
+      exercise: true,
+      sets: { orderBy: { setNumber: "asc" as const } },
+    },
+    orderBy: { order: "asc" as const },
+  },
+};
+
 export async function GET() {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const userId = session.user.id;
 
-    const templates = await prisma.template.findMany({
-      where: { userId },
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
+    const templates = await prisma.workout.findMany({
+      where: { userId: session.user.id, status: "template" },
+      include: workoutIncludes,
       orderBy: { name: "asc" },
-    })
+    });
 
     return NextResponse.json(templates);
   } catch (error) {
@@ -52,52 +53,45 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const template = await prisma.template.create({
+    const template = await prisma.workout.create({
       data: {
         name,
         description: description || "",
+        status: "template",
         user: { connect: { id: userId } },
         exercises: {
           create: (exercises || []).map(
             (
               ex: {
-                exerciseId: string
-                order: number
-                targetSets?: number
-                targetRepsMin?: number
-                targetRepsMax?: number
-                targetWeight?: number
-                restSeconds?: number
-                supersetGroup?: string
-                notes?: string
+                exerciseId: string;
+                order: number;
+                restSeconds?: number;
+                supersetGroup?: number | null;
+                notes?: string;
                 sets?: {
-                  setNumber: number
-                  setType?: string
-                  targetWeight?: number | null
-                  targetReps?: number | null
-                  targetRpe?: number | null
-                }[]
+                  setNumber: number;
+                  setType?: string;
+                  weight?: number | null;
+                  reps?: number | null;
+                  rpe?: number | null;
+                }[];
               },
               index: number,
             ) => {
               const setsData =
                 ex.sets && ex.sets.length > 0
                   ? ex.sets
-                  : Array.from({ length: ex.targetSets ?? 3 }, (_, i) => ({
+                  : Array.from({ length: 3 }, (_, i) => ({
                       setNumber: i + 1,
                       setType: "working" as const,
-                      targetWeight: ex.targetWeight ?? null,
-                      targetReps: null,
-                      targetRpe: null,
-                    }))
+                      weight: undefined as number | null | undefined,
+                      reps: undefined as number | null | undefined,
+                      rpe: undefined as number | null | undefined,
+                    }));
 
               return {
                 exercise: { connect: { id: ex.exerciseId } },
                 order: ex.order ?? index,
-                targetSets: ex.targetSets ?? setsData.length,
-                targetRepsMin: ex.targetRepsMin ?? undefined,
-                targetRepsMax: ex.targetRepsMax ?? undefined,
-                targetWeight: ex.targetWeight ?? undefined,
                 restSeconds: ex.restSeconds ?? undefined,
                 supersetGroup: ex.supersetGroup ?? undefined,
                 notes: ex.notes ?? "",
@@ -105,26 +99,19 @@ export async function POST(req: NextRequest) {
                   create: setsData.map((s) => ({
                     setNumber: s.setNumber,
                     setType: s.setType ?? "working",
-                    targetWeight: s.targetWeight ?? null,
-                    targetReps: s.targetReps ?? null,
-                    targetRpe: s.targetRpe ?? null,
+                    weight: s.weight ?? undefined,
+                    reps: s.reps ?? undefined,
+                    rpe: s.rpe ?? undefined,
+                    completed: false,
                   })),
                 },
-              }
+              };
             },
           ),
         },
       },
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
-    })
+      include: workoutIncludes,
+    });
 
     return NextResponse.json(template, { status: 201 });
   } catch (error) {

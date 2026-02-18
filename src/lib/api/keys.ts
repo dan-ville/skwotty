@@ -1,5 +1,4 @@
 // Query key factory — centralizes all TanStack Query keys.
-// Preserves existing key structures exactly to avoid cache key migration.
 
 export const queryKeys = {
   workouts: {
@@ -26,8 +25,8 @@ export const queryKeys = {
       ["exercises", "search", query] as const,
   },
   templates: {
-    all: ["templates"] as const,
-    detail: (id: string) => ["template", id] as const,
+    all: ["workouts", "template"] as const,
+    detail: (id: string) => ["workout", id] as const, // shares cache with workouts.detail
   },
   programs: {
     all: ["programs"] as const,

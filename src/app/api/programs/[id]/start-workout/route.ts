@@ -39,22 +39,9 @@ export async function POST(
       );
     }
 
-    // Get the program workout with its template
+    // Get the program workout
     const programWorkout = await prisma.programWorkout.findFirst({
       where: { id: programWorkoutId, programId },
-      include: {
-        template: {
-          include: {
-            exercises: {
-              include: {
-                exercise: true,
-                sets: { orderBy: { setNumber: "asc" } },
-              },
-              orderBy: { order: "asc" },
-            },
-          },
-        },
-      },
     });
 
     if (!programWorkout) {
@@ -64,37 +51,56 @@ export async function POST(
       );
     }
 
-    // Create a real workout from the template (cross-user copy)
+    if (!programWorkout.sourceWorkoutId) {
+      return NextResponse.json(
+        { error: "No source workout found for this program workout" },
+        { status: 404 }
+      );
+    }
+
+    const sourceWorkout = await prisma.workout.findFirst({
+      where: { id: programWorkout.sourceWorkoutId },
+      include: {
+        exercises: {
+          include: {
+            exercise: true,
+            sets: { orderBy: { setNumber: "asc" } },
+          },
+          orderBy: { order: "asc" },
+        },
+      },
+    });
+
+    if (!sourceWorkout) {
+      return NextResponse.json(
+        { error: "Source workout template not found" },
+        { status: 404 }
+      );
+    }
+
     const workout = await prisma.workout.create({
       data: {
         name: programWorkout.name,
         status: "in_progress",
         startedAt: new Date(),
+        sourceWorkoutId: programWorkout.sourceWorkoutId,
         user: { connect: { id: userId } },
         programWorkout: { connect: { id: programWorkoutId } },
         exercises: {
-          create: programWorkout.template.exercises.map((te) => ({
-            exercise: { connect: { id: te.exerciseId } },
-            order: te.order,
-            supersetGroup: te.supersetGroup,
-            notes: te.notes,
+          create: sourceWorkout.exercises.map((we) => ({
+            exercise: { connect: { id: we.exerciseId } },
+            order: we.order,
+            supersetGroup: we.supersetGroup,
+            notes: we.notes,
+            restSeconds: we.restSeconds,
             sets: {
-              create:
-                te.sets && te.sets.length > 0
-                  ? te.sets.map((ts) => ({
-                      setNumber: ts.setNumber,
-                      setType: ts.setType,
-                      weight: ts.targetWeight ?? undefined,
-                      completed: false,
-                      isBodyweight: te.exercise.isBodyweight,
-                    }))
-                  : Array.from({ length: te.targetSets || 3 }, (_, i) => ({
-                      setNumber: i + 1,
-                      setType: "working",
-                      weight: te.targetWeight ?? undefined,
-                      completed: false,
-                      isBodyweight: te.exercise.isBodyweight,
-                    })),
+              create: we.sets.map((ws) => ({
+                setNumber: ws.setNumber,
+                setType: ws.setType,
+                weight: ws.weight ?? undefined,
+                completed: false,
+                isBodyweight: ws.isBodyweight,
+              })),
             },
           })),
         },

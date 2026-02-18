@@ -14,8 +14,9 @@ import type {
 } from "../types";
 
 export class WorkoutClient extends BaseClient {
-  list() {
-    return this.get<WorkoutListItem[]>("/api/workouts");
+  list(status?: string) {
+    const params = status ? `?status=${status}` : "";
+    return this.get<WorkoutListItem[]>(`/api/workouts${params}`);
   }
 
   getById(id: string) {

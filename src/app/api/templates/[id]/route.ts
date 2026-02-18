@@ -4,26 +4,27 @@ import { prisma } from "@/lib/db";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
+const workoutIncludes = {
+  exercises: {
+    include: {
+      exercise: true,
+      sets: { orderBy: { setNumber: "asc" as const } },
+    },
+    orderBy: { order: "asc" as const },
+  },
+};
+
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const userId = session.user.id;
     const { id } = await params;
 
-    const template = await prisma.template.findFirst({
-      where: { id, userId },
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
+    const template = await prisma.workout.findFirst({
+      where: { id, userId: session.user.id, status: "template" },
+      include: workoutIncludes,
     });
 
     if (!template) {
@@ -52,8 +53,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     const userId = session.user.id;
     const { id } = await params;
 
-    const existing = await prisma.template.findFirst({
-      where: { id, userId },
+    const existing = await prisma.workout.findFirst({
+      where: { id, userId, status: "template" },
     });
 
     if (!existing) {
@@ -71,8 +72,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (description !== undefined) updateData.description = description;
 
     if (exercises !== undefined) {
-      await prisma.templateExercise.deleteMany({
-        where: { templateId: id },
+      await prisma.workoutExercise.deleteMany({
+        where: { workoutId: id },
       });
 
       updateData.exercises = {
@@ -81,40 +82,33 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
             ex: {
               exerciseId: string;
               order: number;
-              targetSets?: number;
-              targetRepsMin?: number;
-              targetRepsMax?: number;
-              targetWeight?: number;
               restSeconds?: number;
-              supersetGroup?: string;
+              supersetGroup?: number | null;
               notes?: string;
               sets?: {
                 setNumber: number;
                 setType?: string;
-                targetWeight?: number | null;
-                targetReps?: number | null;
-                targetRpe?: number | null;
+                weight?: number | null;
+                reps?: number | null;
+                rpe?: number | null;
               }[];
             },
-            index: number
+            index: number,
           ) => {
-            const setsData = ex.sets && ex.sets.length > 0
-              ? ex.sets
-              : Array.from({ length: ex.targetSets ?? 3 }, (_, i) => ({
-                  setNumber: i + 1,
-                  setType: "working" as const,
-                  targetWeight: ex.targetWeight ?? null,
-                  targetReps: null,
-                  targetRpe: null,
-                }));
+            const setsData =
+              ex.sets && ex.sets.length > 0
+                ? ex.sets
+                : Array.from({ length: 3 }, (_, i) => ({
+                    setNumber: i + 1,
+                    setType: "working" as const,
+                    weight: undefined as number | null | undefined,
+                    reps: undefined as number | null | undefined,
+                    rpe: undefined as number | null | undefined,
+                  }));
 
             return {
               exercise: { connect: { id: ex.exerciseId } },
               order: ex.order ?? index,
-              targetSets: ex.targetSets ?? setsData.length,
-              targetRepsMin: ex.targetRepsMin ?? undefined,
-              targetRepsMax: ex.targetRepsMax ?? undefined,
-              targetWeight: ex.targetWeight ?? undefined,
               restSeconds: ex.restSeconds ?? undefined,
               supersetGroup: ex.supersetGroup ?? undefined,
               notes: ex.notes ?? "",
@@ -122,29 +116,22 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                 create: setsData.map((s) => ({
                   setNumber: s.setNumber,
                   setType: s.setType ?? "working",
-                  targetWeight: s.targetWeight ?? null,
-                  targetReps: s.targetReps ?? null,
-                  targetRpe: s.targetRpe ?? null,
+                  weight: s.weight ?? undefined,
+                  reps: s.reps ?? undefined,
+                  rpe: s.rpe ?? undefined,
+                  completed: false,
                 })),
               },
             };
-          }
+          },
         ),
       };
     }
 
-    const template = await prisma.template.update({
+    const template = await prisma.workout.update({
       where: { id },
       data: updateData,
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
+      include: workoutIncludes,
     });
 
     return NextResponse.json(template);
@@ -163,11 +150,10 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const userId = session.user.id;
     const { id } = await params;
 
-    const existing = await prisma.template.findFirst({
-      where: { id, userId },
+    const existing = await prisma.workout.findFirst({
+      where: { id, userId: session.user.id, status: "template" },
     });
 
     if (!existing) {
@@ -177,7 +163,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    await prisma.template.delete({ where: { id } });
+    await prisma.workout.delete({ where: { id } });
 
     return NextResponse.json({ message: "Template deleted" });
   } catch (error) {

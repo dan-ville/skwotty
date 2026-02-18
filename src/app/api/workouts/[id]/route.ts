@@ -4,6 +4,16 @@ import { prisma } from "@/lib/db";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
+const workoutIncludes = {
+  exercises: {
+    include: {
+      exercise: true,
+      sets: { orderBy: { setNumber: "asc" as const } },
+    },
+    orderBy: { order: "asc" as const },
+  },
+};
+
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const session = await auth();
@@ -15,15 +25,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     const workout = await prisma.workout.findFirst({
       where: { id, userId },
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
+      include: workoutIncludes,
     });
 
     if (!workout) {
@@ -64,12 +66,62 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const { name, status, notes, bodyweight } = body;
+    const { name, description, status, notes, bodyweight, exercises } = body;
 
     const updateData: Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name;
+    if (description !== undefined) updateData.description = description;
     if (notes !== undefined) updateData.notes = notes;
     if (bodyweight !== undefined) updateData.bodyweight = bodyweight;
+
+    // Batch exercises update (for template/planned mode)
+    if (exercises !== undefined && (existing.status === "template" || existing.status === "planned")) {
+      // Delete all existing exercises (cascades to sets)
+      await prisma.workoutExercise.deleteMany({
+        where: { workoutId: id },
+      });
+
+      updateData.exercises = {
+        create: exercises.map(
+          (
+            ex: {
+              exerciseId: string;
+              order: number;
+              restSeconds?: number;
+              supersetGroup?: number | null;
+              notes?: string;
+              sets?: {
+                setNumber: number;
+                setType?: string;
+                weight?: number | null;
+                reps?: number | null;
+                rpe?: number | null;
+              }[];
+            },
+            index: number,
+          ) => ({
+            exercise: { connect: { id: ex.exerciseId } },
+            order: ex.order ?? index,
+            restSeconds: ex.restSeconds ?? undefined,
+            supersetGroup: ex.supersetGroup ?? undefined,
+            notes: ex.notes ?? "",
+            sets: {
+              create: (ex.sets && ex.sets.length > 0
+                ? ex.sets
+                : [{ setNumber: 1, setType: "working" }]
+              ).map((s) => ({
+                setNumber: s.setNumber,
+                setType: s.setType ?? "working",
+                weight: s.weight ?? undefined,
+                reps: s.reps ?? undefined,
+                rpe: s.rpe ?? undefined,
+                completed: false,
+              })),
+            },
+          }),
+        ),
+      };
+    }
 
     // Handle starting a planned workout
     if (status === "in_progress" && existing.status === "planned") {
@@ -126,7 +178,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
               });
             }
 
-            // Check max reps at weight PR (estimated 1RM using Epley formula)
+            // Check estimated 1RM (Epley formula)
             const estimated1RM =
               set.reps === 1
                 ? set.weight
@@ -153,7 +205,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
               });
             }
 
-            // Check max volume (weight * reps) PR
+            // Check max volume PR
             const volume = set.weight * set.reps;
             const existingVolumePR = await prisma.personalRecord.findFirst({
               where: {
@@ -185,15 +237,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     const workout = await prisma.workout.update({
       where: { id },
       data: updateData,
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
+      include: workoutIncludes,
     });
 
     return NextResponse.json(workout);

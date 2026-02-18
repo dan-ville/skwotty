@@ -79,14 +79,17 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(6, "New password must be at least 6 characters"),
 });
 
-export const templateSetSchema = z.object({
+export const builderSetSchema = z.object({
   uid: z.string(),
   setNumber: z.number().min(1),
   setType: z.enum(["warmup", "working", "drop", "amrap", "failure"]),
-  targetWeight: z.number().nullable(),
-  targetReps: z.number().min(1).nullable(),
-  targetRpe: z.number().min(1).max(10).nullable(),
+  weight: z.number().nullable(),
+  reps: z.number().min(1).nullable(),
+  rpe: z.number().min(1).max(10).nullable(),
 });
+
+// Alias for backwards compat during transition
+export const templateSetSchema = builderSetSchema;
 
 // Section-specific schemas for React Hook Form
 export const profileSchema = z.object({
@@ -118,8 +121,8 @@ export const securityFormSchema = z
     path: ["confirmPassword"],
   });
 
-export const templateFormSchema = z.object({
-  name: z.string().min(1, "Template name is required"),
+export const workoutBuilderFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
   description: z.string(),
   exercises: z
     .array(
@@ -133,11 +136,14 @@ export const templateFormSchema = z.object({
         restSeconds: z.number().min(0),
         supersetGroup: z.number().nullable(),
         notes: z.string(),
-        sets: z.array(templateSetSchema).min(1),
+        sets: z.array(builderSetSchema).min(1),
       })
     )
     .min(1, "Add at least one exercise"),
 });
+
+// Alias for backwards compat
+export const templateFormSchema = workoutBuilderFormSchema;
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -150,8 +156,11 @@ export type ProfileFormData = z.infer<typeof profileSchema>;
 export type UnitsDefaultsFormData = z.infer<typeof unitsDefaultsSchema>;
 export type TrackingFormData = z.infer<typeof trackingSchema>;
 export type SecurityFormData = z.infer<typeof securityFormSchema>;
-export type TemplateFormData = z.infer<typeof templateFormSchema>;
-export type TemplateSetFormData = z.infer<typeof templateSetSchema>;
+export type WorkoutBuilderFormData = z.infer<typeof workoutBuilderFormSchema>;
+export type BuilderSetFormData = z.infer<typeof builderSetSchema>;
+// Aliases
+export type TemplateFormData = WorkoutBuilderFormData;
+export type TemplateSetFormData = BuilderSetFormData;
 
 // Password reset schemas
 export const forgotPasswordSchema = z.object({
@@ -182,7 +191,7 @@ export const programWorkoutSchema = z.object({
   dayOfWeek: z.number().min(0).max(6),
   weekNumber: z.number().min(1),
   order: z.number().default(0),
-  templateId: z.string().min(1, "Template is required"),
+  sourceWorkoutId: z.string().optional(),
 });
 
 export const createProgramSchema = z.object({

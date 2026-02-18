@@ -11,13 +11,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { useTemplates, type Template, type TemplateExercise } from "@/lib/api";
+import { useTemplates, type WorkoutListItem } from "@/lib/api";
 
-function formatExerciseSets(ex: TemplateExercise) {
+type ExerciseEntry = WorkoutListItem["exercises"][number];
+
+function formatExerciseSets(ex: ExerciseEntry) {
   const sets = ex.sets;
   if (!sets || sets.length === 0) {
-    // Legacy: use aggregate fields
-    return `${ex.targetSets}\u00d7${ex.targetRepsMin}${ex.targetRepsMax !== ex.targetRepsMin ? `-${ex.targetRepsMax}` : ""}`;
+    return "0 sets";
   }
 
   const total = sets.length;

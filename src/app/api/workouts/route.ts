@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
+const workoutIncludes = {
+  exercises: {
+    include: {
+      exercise: true,
+      sets: { orderBy: { setNumber: "asc" as const } },
+    },
+    orderBy: { order: "asc" as const },
+  },
+};
+
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
@@ -19,6 +29,9 @@ export async function GET(req: NextRequest) {
 
     if (status) {
       where.status = status;
+    } else {
+      // By default, exclude templates from workout list
+      where.status = { not: "template" };
     }
 
     if (from || to) {
@@ -28,18 +41,14 @@ export async function GET(req: NextRequest) {
       where.startedAt = startedAt;
     }
 
+    const orderBy = status === "template"
+      ? { name: "asc" as const }
+      : { startedAt: "desc" as const };
+
     const workouts = await prisma.workout.findMany({
       where,
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
-      orderBy: { startedAt: "desc" },
+      include: workoutIncludes,
+      orderBy,
     });
 
     return NextResponse.json(workouts);
@@ -61,104 +70,151 @@ export async function POST(req: NextRequest) {
     const userId = session.user.id;
 
     const body = await req.json();
-    const { name, templateId, notes, bodyweight, status: requestedStatus } = body;
-    const isPlanned = requestedStatus === "planned";
-    const workoutStatus = isPlanned ? "planned" : "in_progress";
-    const workoutStartedAt = isPlanned ? undefined : new Date();
+    const {
+      name,
+      description,
+      sourceWorkoutId,
+      notes,
+      bodyweight,
+      status: requestedStatus,
+      exercises: exercisesInput,
+    } = body;
 
-    // If starting from a template, copy its exercises and create empty sets
-    if (templateId) {
-      const template = await prisma.template.findFirst({
-        where: { id: templateId, userId },
-        include: {
-          exercises: {
-            include: {
-              exercise: true,
-              sets: { orderBy: { setNumber: "asc" } },
-            },
-            orderBy: { order: "asc" },
-          },
-        },
+    const isTemplate = requestedStatus === "template";
+    const isPlanned = requestedStatus === "planned";
+    const workoutStatus = isTemplate
+      ? "template"
+      : isPlanned
+        ? "planned"
+        : "in_progress";
+    const workoutStartedAt =
+      isTemplate || isPlanned ? undefined : new Date();
+
+    // If starting from a source workout (template-workout), copy its exercises
+    if (sourceWorkoutId) {
+      const source = await prisma.workout.findFirst({
+        where: { id: sourceWorkoutId, userId },
+        include: workoutIncludes,
       });
 
-      if (!template) {
+      if (!source) {
         return NextResponse.json(
-          { error: "Template not found" },
+          { error: "Source workout not found" },
           { status: 404 }
         );
       }
 
       const workout = await prisma.workout.create({
         data: {
-          name: name || template.name,
+          name: name || source.name,
+          description: description ?? source.description ?? "",
           status: workoutStatus,
           startedAt: workoutStartedAt,
+          sourceWorkoutId,
           notes: notes || "",
           bodyweight: bodyweight ?? undefined,
           user: { connect: { id: userId } },
-          template: { connect: { id: templateId } },
           exercises: {
-            create: template.exercises.map((te) => ({
-              exercise: { connect: { id: te.exerciseId } },
-              order: te.order,
-              supersetGroup: te.supersetGroup,
-              notes: te.notes,
+            create: source.exercises.map((we) => ({
+              exercise: { connect: { id: we.exerciseId } },
+              order: we.order,
+              supersetGroup: we.supersetGroup,
+              notes: we.notes,
+              restSeconds: we.restSeconds,
               sets: {
-                create: te.sets && te.sets.length > 0
-                  ? te.sets.map((ts) => ({
-                      setNumber: ts.setNumber,
-                      setType: ts.setType,
-                      weight: ts.targetWeight ?? undefined,
-                      completed: false,
-                      isBodyweight: te.exercise.isBodyweight,
-                    }))
-                  : Array.from(
-                      { length: te.targetSets || 3 },
-                      (_, i) => ({
-                        setNumber: i + 1,
-                        setType: "working",
-                        weight: te.targetWeight ?? undefined,
-                        completed: false,
-                        isBodyweight: te.exercise.isBodyweight,
-                      })
-                    ),
+                create: we.sets.map((ws) => ({
+                  setNumber: ws.setNumber,
+                  setType: ws.setType,
+                  weight: ws.weight ?? undefined,
+                  completed: false,
+                  isBodyweight: ws.isBodyweight,
+                })),
               },
             })),
           },
         },
-        include: {
-          exercises: {
-            include: {
-              exercise: true,
-              sets: { orderBy: { setNumber: "asc" } },
-            },
-            orderBy: { order: "asc" },
-          },
-        },
+        include: workoutIncludes,
+      });
+
+      // Update lastUsedAt on the source
+      await prisma.workout.update({
+        where: { id: sourceWorkoutId },
+        data: { lastUsedAt: new Date() },
       });
 
       return NextResponse.json(workout, { status: 201 });
     }
 
-    // Empty workout (no template)
+    // Batch create with exercises array (for template/planned creation)
+    if (exercisesInput && Array.isArray(exercisesInput) && exercisesInput.length > 0) {
+      const workout = await prisma.workout.create({
+        data: {
+          name: name || (isTemplate ? "New Template" : "Workout"),
+          description: description || "",
+          status: workoutStatus,
+          startedAt: workoutStartedAt,
+          notes: notes || "",
+          bodyweight: bodyweight ?? undefined,
+          user: { connect: { id: userId } },
+          exercises: {
+            create: exercisesInput.map(
+              (
+                ex: {
+                  exerciseId: string;
+                  order: number;
+                  restSeconds?: number;
+                  supersetGroup?: number | null;
+                  notes?: string;
+                  sets?: {
+                    setNumber: number;
+                    setType?: string;
+                    weight?: number | null;
+                    reps?: number | null;
+                    rpe?: number | null;
+                  }[];
+                },
+                index: number,
+              ) => ({
+                exercise: { connect: { id: ex.exerciseId } },
+                order: ex.order ?? index,
+                restSeconds: ex.restSeconds ?? undefined,
+                supersetGroup: ex.supersetGroup ?? undefined,
+                notes: ex.notes ?? "",
+                sets: {
+                  create: (ex.sets && ex.sets.length > 0
+                    ? ex.sets
+                    : [{ setNumber: 1, setType: "working" }]
+                  ).map((s) => ({
+                    setNumber: s.setNumber,
+                    setType: s.setType ?? "working",
+                    weight: s.weight ?? undefined,
+                    reps: s.reps ?? undefined,
+                    rpe: s.rpe ?? undefined,
+                    completed: false,
+                  })),
+                },
+              }),
+            ),
+          },
+        },
+        include: workoutIncludes,
+      });
+
+      return NextResponse.json(workout, { status: 201 });
+    }
+
+    // Empty workout (no template, no exercises)
     const workout = await prisma.workout.create({
       data: {
         name: name || "Workout",
+        description: description || "",
         status: workoutStatus,
         startedAt: workoutStartedAt,
         notes: notes || "",
         bodyweight: bodyweight ?? undefined,
         user: { connect: { id: userId } },
       },
-      include: {
-        exercises: {
-          include: {
-            exercise: true,
-            sets: { orderBy: { setNumber: "asc" } },
-          },
-          orderBy: { order: "asc" },
-        },
-      },
+      include: workoutIncludes,
     });
 
     return NextResponse.json(workout, { status: 201 });

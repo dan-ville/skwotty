@@ -128,7 +128,7 @@ export default function NewWorkoutPage() {
                 </button>
                 <div className="mt-3 flex items-center gap-3 border-t border-border pt-3">
                   <button
-                    onClick={() => planEmpty.mutate({ name: template.name, templateId: template.id })}
+                    onClick={() => planEmpty.mutate({ name: template.name, sourceWorkoutId: template.id })}
                     disabled={planEmpty.isPending}
                     className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
                   >
