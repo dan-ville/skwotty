@@ -16,7 +16,8 @@ import {
   ChevronsUpDown,
   Users,
   CalendarDays,
-} from "lucide-react";
+  Pause,
+} from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { queryKeys } from "@/lib/api"
 
 type NavItem = {
   href: string;
@@ -226,32 +228,56 @@ export function AppSidebar({ user }: AppSidebarProps) {
 }
 
 export function BottomNav() {
-  const pathname = usePathname();
-  const navItems = useNavItems();
+  const pathname = usePathname()
+  const navItems = useNavItems()
+
+  // Check for an active (in-progress) workout
+  const { data: workouts } = useQuery<{ id: string; status: string }[]>({
+    queryKey: queryKeys.workouts.all,
+    queryFn: async () => {
+      const res = await fetch("/api/workouts")
+      if (!res.ok) return []
+      return res.json()
+    },
+    staleTime: 5_000,
+    refetchOnWindowFocus: true,
+  })
+  const activeWorkout = workouts?.find((w) => w.status === "in_progress")
+  const isOnLivePage = pathname?.includes("/live")
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-md md:hidden">
       <div className="flex items-center justify-around px-2 py-1">
         {navItems.map((item) => {
           const isActive =
-            pathname === item.href || pathname?.startsWith(item.href + "/");
-          const Icon = item.icon;
+            pathname === item.href || pathname?.startsWith(item.href + "/")
+          const Icon = item.icon
 
           if (item.isAction) {
+            const showPause = !!activeWorkout && !isOnLivePage
+            const actionHref = showPause
+              ? `/workout/${activeWorkout!.id}/live`
+              : item.href
+
             return (
               <Link
                 key={item.href}
-                href={item.href}
-                className="flex flex-col items-center justify-center -mt-5"
+                href={actionHref}
+                className={cn(
+                  "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors",
+                  showPause ? "text-warning" : "text-primary",
+                )}
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary shadow-lg shadow-primary/30">
-                  <Icon className="h-7 w-7 text-primary-foreground" />
-                </div>
-                <span className="mt-0.5 text-[10px] font-medium text-primary">
-                  {item.label}
+                {showPause ? (
+                  <Pause className="h-5 w-5" />
+                ) : (
+                  <Icon className="h-5 w-5" />
+                )}
+                <span className="mt-0.5 text-[10px] font-medium">
+                  {showPause ? "Resume" : item.label}
                 </span>
               </Link>
-            );
+            )
           }
 
           return (
@@ -262,7 +288,7 @@ export function BottomNav() {
                 "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors",
                 isActive
                   ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Icon className="h-5 w-5" />
@@ -270,11 +296,11 @@ export function BottomNav() {
                 {item.label}
               </span>
             </Link>
-          );
+          )
         })}
       </div>
     </nav>
-  );
+  )
 }
 
 export function TopBar() {

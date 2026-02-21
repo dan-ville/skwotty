@@ -471,7 +471,7 @@ export default function DashboardPage() {
             stats?.personalRecords?.reduce(
               (t: number, g: { records: unknown[] }) => t + g.records.length,
               0,
-            ) ?? 0
+            ) ?? 0,
           )}
           label="personal records"
         />
@@ -526,7 +526,8 @@ export default function DashboardPage() {
                 <div className="flex-1">
                   <h3 className="font-semibold">{pw.name}</h3>
                   <p className="text-xs text-muted-foreground">
-                    {pw.exercises.length} exercise{pw.exercises.length !== 1 ? "s" : ""}
+                    {pw.exercises.length} exercise
+                    {pw.exercises.length !== 1 ? "s" : ""}
                   </p>
                 </div>
                 <button

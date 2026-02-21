@@ -40,9 +40,11 @@ import {
   calculateVolume,
 } from "@/lib/utils"
 import { v4 as uuid } from "uuid"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal"
 import { workoutBuilderFormSchema } from "@/lib/validators"
 import { ExercisePickerModal } from "../exercise-picker-modal"
+import { MobileLiveWorkout } from "./mobile/mobile-live-workout"
 import { WorkoutHeader } from "../workout-header"
 import { StatCard } from "@/components/ui/stat-card"
 import { useToast } from "@/components/ui/toast"
@@ -100,6 +102,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   const [isEditMode, setIsEditMode] = useState(false)
   const [editName, setEditName] = useState("")
   const [showDelete, setShowDelete] = useState(false)
+
+  // ── Mobile detection ──
+  const isMobile = useIsMobile()
 
   // ── Batch mode state ──
   const [nextSupersetGroup, setNextSupersetGroup] = useState(1)
@@ -556,6 +561,78 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
       return null
     }
 
+    // ── Mobile wizard mode ──
+    if (isMobile) {
+      return (
+        <>
+          <MobileLiveWorkout
+            data={data}
+            workoutId={workoutId!}
+            timerSeconds={timerSeconds}
+            isResting={isResting}
+            restSeconds={restSeconds}
+            onStartRest={handleStartRest}
+            onSkipRest={skipRest}
+            onShowComplete={() => setShowComplete(true)}
+            onShowCancel={() => setShowCancel(true)}
+            onAddExercise={(isWarmup) => {
+              setIsWarmupPicker(isWarmup)
+              setShowExercisePicker(true)
+            }}
+            workout={workout}
+          />
+          <ExercisePickerModal
+            open={showExercisePicker}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            exercises={availableExercises}
+            onSelect={handleExerciseSelect}
+            onClose={() => {
+              setShowExercisePicker(false)
+              setSearchQuery("")
+            }}
+            onCreateNew={() => setShowCreateExercise(true)}
+          />
+          <FinishWorkoutModal
+            open={showComplete}
+            timerSeconds={timerSeconds}
+            completedSets={data.exercises.reduce(
+              (t, e) => t + e.sets.filter((s) => s.completed).length,
+              0,
+            )}
+            isPending={workout.complete.isPending}
+            onCancel={() => setShowComplete(false)}
+            onConfirm={() => workout.complete.mutate()}
+          />
+          <CancelWorkoutModal
+            open={showCancel}
+            isPending={workout.cancel.isPending}
+            onClose={() => setShowCancel(false)}
+            onConfirm={() => workout.cancel.mutate()}
+          />
+          <CreateExerciseModal
+            open={showCreateExercise}
+            onClose={() => setShowCreateExercise(false)}
+            initialName={searchQuery}
+            onCreated={(exercise) => {
+              workout.addExercise.mutate({
+                exerciseId: exercise.id,
+                isWarmup: isWarmupPicker,
+                exerciseInfo: {
+                  id: exercise.id,
+                  name: exercise.name,
+                  equipment: exercise.equipment ?? "barbell",
+                  isBodyweight: exercise.isBodyweight,
+                },
+              })
+              setShowCreateExercise(false)
+            }}
+          />
+        </>
+      )
+    }
+
+    // ── Desktop live mode ──
     const sortedExercises = [...data.exercises].sort(
       (a, b) => a.order - b.order,
     )

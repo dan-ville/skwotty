@@ -109,8 +109,8 @@ const ToastProvider = ({ children }: { children: React.ReactNode }) => {
         <div
           className={cn(
             "fixed z-50 flex flex-col gap-2 p-4",
-            "bottom-0 left-1/2 -translate-x-1/2",
-            "sm:bottom-4 sm:left-auto sm:right-4 sm:translate-x-0"
+            "bottom-20 left-1/2 -translate-x-1/2",
+            "sm:bottom-4 sm:left-auto sm:right-4 sm:translate-x-0",
           )}
           role="region"
           aria-label="Notifications"
@@ -121,7 +121,7 @@ const ToastProvider = ({ children }: { children: React.ReactNode }) => {
         </div>
       )}
     </ToastContext.Provider>
-  );
+  )
 };
 ToastProvider.displayName = "ToastProvider";
 

@@ -1,0 +1,166 @@
+"use client"
+
+import { X, Check, Timer, Plus, Dumbbell, Flame } from "lucide-react"
+import { formatDuration } from "@/lib/utils"
+import { useWorkout, type WorkoutData } from "@/lib/api"
+import { MobileExerciseView } from "./mobile-exercise-view"
+import { StickyRestTimer } from "./sticky-rest-timer"
+
+type MobileLiveWorkoutProps = {
+  data: WorkoutData
+  workoutId: string
+  timerSeconds: number
+  isResting: boolean
+  restSeconds: number
+  onStartRest: (restSeconds?: number | null) => void
+  onSkipRest: () => void
+  onShowComplete: () => void
+  onShowCancel: () => void
+  onAddExercise: (isWarmup: boolean) => void
+  workout: ReturnType<typeof useWorkout>
+}
+
+export function MobileLiveWorkout({
+  data,
+  workoutId,
+  timerSeconds,
+  isResting,
+  restSeconds,
+  onStartRest,
+  onSkipRest,
+  onShowComplete,
+  onShowCancel,
+  onAddExercise,
+  workout,
+}: MobileLiveWorkoutProps) {
+  const sortedExercises = [...data.exercises].sort((a, b) => a.order - b.order)
+  const warmupExercises = sortedExercises.filter((e) => e.isWarmup)
+  const workingExercises = sortedExercises.filter((e) => !e.isWarmup)
+
+  return (
+    <div>
+      {/* Sticky header */}
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background px-3 py-2.5">
+        <button
+          onClick={onShowCancel}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <div className="flex items-center gap-2 min-w-0 mx-2">
+          <h1 className="text-sm font-semibold truncate">{data.name}</h1>
+          <div className="flex items-center gap-1 text-muted-foreground shrink-0">
+            <Timer className="h-3.5 w-3.5" />
+            <span className="font-mono text-sm font-bold text-foreground">
+              {formatDuration(timerSeconds)}
+            </span>
+          </div>
+        </div>
+        <button
+          onClick={onShowComplete}
+          className="flex h-9 items-center gap-1.5 rounded-lg bg-success px-3 text-sm font-semibold text-white"
+        >
+          <Check className="h-4 w-4" />
+          Finish
+        </button>
+      </div>
+
+      {/* Rest timer — fixed above bottom nav */}
+      {isResting && (
+        <div className="fixed bottom-14 left-0 right-0 z-40">
+          <StickyRestTimer restSeconds={restSeconds} onSkip={onSkipRest} />
+        </div>
+      )}
+
+      {/* Exercise list */}
+      {sortedExercises.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-4 p-6 pt-20">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary">
+            <Dumbbell className="h-8 w-8 text-muted-foreground" />
+          </div>
+          <p className="text-center text-muted-foreground">
+            Add your first exercise to get started
+          </p>
+          <button
+            onClick={() => onAddExercise(false)}
+            className="flex h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-white"
+          >
+            <Plus className="h-5 w-5" />
+            Add Exercise
+          </button>
+        </div>
+      ) : (
+        <div className="pb-24">
+          {/* Warm-up section */}
+          {warmupExercises.length > 0 && (
+            <>
+              <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+                <Flame className="h-4 w-4 text-amber-500" />
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-500">
+                  Warm Up
+                </h2>
+              </div>
+              {warmupExercises.map((exercise) => (
+                <MobileExerciseView
+                  key={exercise.id}
+                  exercise={exercise}
+                  workoutId={workoutId}
+                  onRemove={() => {
+                    if (confirm(`Remove ${exercise.exercise.name}?`))
+                      workout.removeExercise.mutate(exercise.id)
+                  }}
+                  onStartRest={onStartRest}
+                />
+              ))}
+            </>
+          )}
+
+          {/* Add Warm Up button */}
+          <div className="px-4 py-2">
+            <button
+              onClick={() => onAddExercise(true)}
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
+            >
+              <Plus className="h-4 w-4" />
+              Add Warm Up
+            </button>
+          </div>
+
+          {/* Working sets section label */}
+          {workingExercises.length > 0 && warmupExercises.length > 0 && (
+            <div className="px-4 pt-2 pb-1">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Working Sets
+              </h2>
+            </div>
+          )}
+
+          {/* Working exercises */}
+          {workingExercises.map((exercise) => (
+            <MobileExerciseView
+              key={exercise.id}
+              exercise={exercise}
+              workoutId={workoutId}
+              onRemove={() => {
+                if (confirm(`Remove ${exercise.exercise.name}?`))
+                  workout.removeExercise.mutate(exercise.id)
+              }}
+              onStartRest={onStartRest}
+            />
+          ))}
+
+          {/* Add Exercise button */}
+          <div className="px-4 py-2">
+            <button
+              onClick={() => onAddExercise(false)}
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary text-lg font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              <Plus className="h-6 w-6" />
+              Add Exercise
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
