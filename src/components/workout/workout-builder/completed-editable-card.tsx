@@ -53,6 +53,7 @@ export function EditableExerciseCard({
           <span className="w-14 text-center">RPE</span>
           <span className="w-11" />
           <span className="w-8" />
+          <span className="w-8" />
         </div>
         <div className="relative space-y-1">
           {exercise.sets.map((set) => (
@@ -64,6 +65,17 @@ export function EditableExerciseCard({
               isBodyweight={exercise.exercise.isBodyweight}
               onDelete={() =>
                 deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })
+              }
+              onDuplicate={() =>
+                addSet.mutate({
+                  exerciseId: exercise.id,
+                  isBodyweight: exercise.exercise.isBodyweight,
+                  setCount: exercise.sets.length,
+                  weight: set.weight,
+                  reps: set.reps,
+                  rpe: set.rpe,
+                  setType: set.setType,
+                })
               }
             />
           ))}

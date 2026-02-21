@@ -4,7 +4,6 @@ import { useState } from "react"
 import { Check, Copy, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RpePickerCompact } from "../rpe-picker"
-import { SetTypeBadge } from "../set-type-badge"
 import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
@@ -61,15 +60,14 @@ export function LiveSetRow({
       className={cn(
         "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors",
         isBodyweight
-          ? "grid-cols-[2rem_2.5rem_1fr_3rem_2.5rem_2rem_2rem]"
-          : "grid-cols-[2rem_2.5rem_1fr_1fr_3rem_2.5rem_2rem_2rem]",
+          ? "grid-cols-[2rem_1fr_3rem_2.5rem_2rem_2rem]"
+          : "grid-cols-[2rem_1fr_1fr_3rem_2.5rem_2rem_2rem]",
         set.completed && "bg-success/5",
       )}
     >
       <span className="text-center text-xs font-mono text-muted-foreground">
         {set.setNumber}
       </span>
-      <SetTypeBadge setType={set.setType} variant="button" />
       {!isBodyweight && (
         <input
           type="number"

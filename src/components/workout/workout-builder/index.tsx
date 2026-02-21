@@ -70,7 +70,7 @@ import {
 
 // ── Types ──
 
-export type BuilderMode = "template" | "planned" | "live" | "completed"
+export type BuilderMode = "template" | "planned" | "log" | "live" | "completed"
 
 type WorkoutBuilderProps = {
   workoutId?: string
@@ -86,7 +86,7 @@ type WorkoutBuilderProps = {
 export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuilderProps) {
   const router = useRouter()
   const { toast } = useToast()
-  const isBatchMode = mode === "template" || mode === "planned"
+  const isBatchMode = mode === "template" || mode === "planned" || mode === "log"
 
   // ── Shared state ──
   const [showExercisePicker, setShowExercisePicker] = useState(false)
@@ -105,6 +105,12 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
 
   // ── Mobile detection ──
   const isMobile = useIsMobile()
+
+  // ── Log mode state ──
+  const [logDate, setLogDate] = useState(() => {
+    const now = new Date()
+    return now.toISOString().slice(0, 10)
+  })
 
   // ── Batch mode state ──
   const [nextSupersetGroup, setNextSupersetGroup] = useState(1)
@@ -220,24 +226,46 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   // ── Batch save mutation ──
   const saveMutation = useMutation({
     mutationFn: async (data: WorkoutBuilderFormData) => {
+      const exercises = data.exercises.map((e, i) => ({
+        exerciseId: e.exerciseId,
+        order: i,
+        restSeconds: e.restSeconds,
+        supersetGroup: e.supersetGroup,
+        notes: e.notes,
+        sets: e.sets.map((s, si) => ({
+          setNumber: si + 1,
+          setType: s.setType,
+          weight: s.weight,
+          reps: s.reps,
+          rpe: s.rpe,
+        })),
+      }))
+
+      if (mode === "log" && workoutId) {
+        // Log mode: send exercises + status: "completed" + dates in a single PUT
+        const logDateObj = new Date(logDate + "T12:00:00")
+        const body = {
+          name: data.name,
+          description: data.description,
+          status: "completed",
+          startedAt: logDateObj.toISOString(),
+          completedAt: logDateObj.toISOString(),
+          exercises,
+        }
+        const res = await fetch(`/api/workouts/${workoutId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error("Failed to save")
+        return res.json()
+      }
+
       const body = {
         name: data.name,
         description: data.description,
         status: mode === "template" ? "template" : "planned",
-        exercises: data.exercises.map((e, i) => ({
-          exerciseId: e.exerciseId,
-          order: i,
-          restSeconds: e.restSeconds,
-          supersetGroup: e.supersetGroup,
-          notes: e.notes,
-          sets: e.sets.map((s, si) => ({
-            setNumber: si + 1,
-            setType: s.setType,
-            weight: s.weight,
-            reps: s.reps,
-            rpe: s.rpe,
-          })),
-        })),
+        exercises,
       }
 
       const url = workoutId ? `/api/workouts/${workoutId}` : "/api/workouts"
@@ -253,6 +281,8 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
     onSuccess: (result) => {
       if (onSave) {
         onSave({ id: result.id, name: result.name })
+      } else if (mode === "log") {
+        router.push(`/workout/${result.id}`)
       } else if (mode === "template") {
         router.push("/templates")
       } else {
@@ -393,13 +423,15 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   // ══════════════════════════════════════════════
   if (isBatchMode) {
     const title =
-      mode === "template"
-        ? workoutId
-          ? "Edit Template"
-          : "New Template"
-        : workoutId
-          ? "Edit Planned Workout"
-          : "Plan Workout"
+      mode === "log"
+        ? "Log Workout"
+        : mode === "template"
+          ? workoutId
+            ? "Edit Template"
+            : "New Template"
+          : workoutId
+            ? "Edit Planned Workout"
+            : "Plan Workout"
 
     return (
       <FormProvider {...methods}>
@@ -441,6 +473,20 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                   {...register("description")}
                   className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
                   placeholder="Brief description"
+                />
+              </div>
+            )}
+
+            {mode === "log" && (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">
+                  Date Performed
+                </label>
+                <input
+                  type="date"
+                  value={logDate}
+                  onChange={(e) => setLogDate(e.target.value)}
+                  className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
                 />
               </div>
             )}
@@ -499,7 +545,12 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
               disabled={saveMutation.isPending}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
-              {mode === "template" ? (
+              {mode === "log" ? (
+                <>
+                  <Check className="h-5 w-5" />
+                  {saveMutation.isPending ? "Logging..." : "Log Workout"}
+                </>
+              ) : mode === "template" ? (
                 <>
                   <Save className="h-5 w-5" />
                   {saveMutation.isPending ? "Saving..." : "Save Template"}
@@ -511,6 +562,21 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                 </>
               )}
             </button>
+
+            {(mode === "planned" || mode === "log") && workoutId && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm("Discard this draft? This cannot be undone.")) {
+                    workout.remove.mutate()
+                  }
+                }}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl font-medium text-destructive transition-colors hover:bg-destructive/10"
+              >
+                <Trash2 className="h-5 w-5" />
+                Discard Draft
+              </button>
+            )}
           </form>
 
           <ExercisePickerModal

@@ -14,6 +14,98 @@ const workoutIncludes = {
   },
 };
 
+async function checkPersonalRecords(workoutId: string, userId: string) {
+  const workoutWithExercises = await prisma.workout.findFirst({
+    where: { id: workoutId },
+    include: {
+      exercises: {
+        include: {
+          exercise: true,
+          sets: true,
+        },
+      },
+    },
+  });
+
+  if (!workoutWithExercises) return;
+
+  for (const we of workoutWithExercises.exercises) {
+    for (const set of we.sets) {
+      if (!set.completed || set.weight == null || set.reps == null) continue;
+
+      // Check max weight PR
+      const existingWeightPR = await prisma.personalRecord.findFirst({
+        where: {
+          userId,
+          exerciseId: we.exerciseId,
+          recordType: "max_weight",
+        },
+        orderBy: { value: "desc" },
+      });
+
+      if (!existingWeightPR || set.weight > existingWeightPR.value) {
+        await prisma.personalRecord.create({
+          data: {
+            recordType: "max_weight",
+            value: set.weight,
+            achievedAt: new Date(),
+            user: { connect: { id: userId } },
+            exercise: { connect: { id: we.exerciseId } },
+          },
+        });
+      }
+
+      // Check estimated 1RM (Epley formula)
+      const estimated1RM =
+        set.reps === 1 ? set.weight : set.weight * (1 + set.reps / 30);
+
+      const existing1RMPR = await prisma.personalRecord.findFirst({
+        where: {
+          userId,
+          exerciseId: we.exerciseId,
+          recordType: "estimated_1rm",
+        },
+        orderBy: { value: "desc" },
+      });
+
+      if (!existing1RMPR || estimated1RM > existing1RMPR.value) {
+        await prisma.personalRecord.create({
+          data: {
+            recordType: "estimated_1rm",
+            value: estimated1RM,
+            achievedAt: new Date(),
+            user: { connect: { id: userId } },
+            exercise: { connect: { id: we.exerciseId } },
+          },
+        });
+      }
+
+      // Check max volume PR
+      const volume = set.weight * set.reps;
+      const existingVolumePR = await prisma.personalRecord.findFirst({
+        where: {
+          userId,
+          exerciseId: we.exerciseId,
+          recordType: "max_volume",
+        },
+        orderBy: { value: "desc" },
+      });
+
+      if (!existingVolumePR || volume > existingVolumePR.value) {
+        await prisma.personalRecord.create({
+          data: {
+            recordType: "max_volume",
+            value: volume,
+            achievedAt: new Date(),
+            user: { connect: { id: userId } },
+            exercise: { connect: { id: we.exerciseId } },
+          },
+        });
+      }
+    }
+  }
+}
+
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const session = await auth();
@@ -66,7 +158,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     const body = await req.json();
-    const { name, description, status, notes, bodyweight, exercises } = body;
+    const { name, description, status, notes, bodyweight, exercises, startedAt, completedAt } = body;
 
     const updateData: Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name;
@@ -74,7 +166,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (notes !== undefined) updateData.notes = notes;
     if (bodyweight !== undefined) updateData.bodyweight = bodyweight;
 
-    // Batch exercises update (for template/planned mode)
+    // Determine if this is a completion with batch exercises (log workout flow)
+    const isLogCompletion = exercises !== undefined && status === "completed" && existing.status === "planned";
+
+    // Batch exercises update (for template/planned mode, including log completion)
     if (exercises !== undefined && (existing.status === "template" || existing.status === "planned")) {
       // Delete all existing exercises (cascades to sets)
       await prisma.workoutExercise.deleteMany({
@@ -115,7 +210,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                 weight: s.weight ?? undefined,
                 reps: s.reps ?? undefined,
                 rpe: s.rpe ?? undefined,
-                completed: false,
+                completed: isLogCompletion ? (s.weight != null && s.reps != null) : false,
               })),
             },
           }),
@@ -129,106 +224,23 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       updateData.startedAt = new Date();
     } else if (status === "completed" && existing.status !== "completed") {
       updateData.status = "completed";
-      updateData.completedAt = new Date();
+      updateData.completedAt = completedAt ? new Date(completedAt) : new Date();
 
-      if (existing.startedAt) {
+      if (startedAt) {
+        updateData.startedAt = new Date(startedAt);
+      }
+
+      const effectiveStartedAt = startedAt ? new Date(startedAt) : existing.startedAt;
+      const effectiveCompletedAt = completedAt ? new Date(completedAt) : new Date();
+      if (effectiveStartedAt) {
         updateData.durationSec = Math.floor(
-          (Date.now() - new Date(existing.startedAt).getTime()) / 1000
+          (effectiveCompletedAt.getTime() - new Date(effectiveStartedAt).getTime()) / 1000
         );
       }
 
-      // Check for personal records after completing
-      const workoutWithExercises = await prisma.workout.findFirst({
-        where: { id },
-        include: {
-          exercises: {
-            include: {
-              exercise: true,
-              sets: true,
-            },
-          },
-        },
-      });
-
-      if (workoutWithExercises) {
-        for (const we of workoutWithExercises.exercises) {
-          for (const set of we.sets) {
-            if (!set.completed || set.weight == null || set.reps == null)
-              continue;
-
-            // Check max weight PR
-            const existingWeightPR = await prisma.personalRecord.findFirst({
-              where: {
-                userId,
-                exerciseId: we.exerciseId,
-                recordType: "max_weight",
-              },
-              orderBy: { value: "desc" },
-            });
-
-            if (!existingWeightPR || set.weight > existingWeightPR.value) {
-              await prisma.personalRecord.create({
-                data: {
-                  recordType: "max_weight",
-                  value: set.weight,
-                  achievedAt: new Date(),
-                  user: { connect: { id: userId } },
-                  exercise: { connect: { id: we.exerciseId } },
-                },
-              });
-            }
-
-            // Check estimated 1RM (Epley formula)
-            const estimated1RM =
-              set.reps === 1
-                ? set.weight
-                : set.weight * (1 + set.reps / 30);
-
-            const existing1RMPR = await prisma.personalRecord.findFirst({
-              where: {
-                userId,
-                exerciseId: we.exerciseId,
-                recordType: "estimated_1rm",
-              },
-              orderBy: { value: "desc" },
-            });
-
-            if (!existing1RMPR || estimated1RM > existing1RMPR.value) {
-              await prisma.personalRecord.create({
-                data: {
-                  recordType: "estimated_1rm",
-                  value: estimated1RM,
-                  achievedAt: new Date(),
-                  user: { connect: { id: userId } },
-                  exercise: { connect: { id: we.exerciseId } },
-                },
-              });
-            }
-
-            // Check max volume PR
-            const volume = set.weight * set.reps;
-            const existingVolumePR = await prisma.personalRecord.findFirst({
-              where: {
-                userId,
-                exerciseId: we.exerciseId,
-                recordType: "max_volume",
-              },
-              orderBy: { value: "desc" },
-            });
-
-            if (!existingVolumePR || volume > existingVolumePR.value) {
-              await prisma.personalRecord.create({
-                data: {
-                  recordType: "max_volume",
-                  value: volume,
-                  achievedAt: new Date(),
-                  user: { connect: { id: userId } },
-                  exercise: { connect: { id: we.exerciseId } },
-                },
-              });
-            }
-          }
-        }
+      // Check for personal records after completing (skip here for log completion — handled after update)
+      if (!isLogCompletion) {
+        await checkPersonalRecords(id, userId);
       }
     } else if (status !== undefined) {
       updateData.status = status;
@@ -239,6 +251,11 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       data: updateData,
       include: workoutIncludes,
     });
+
+    // For log completion, run PR detection after the update so new exercises exist
+    if (isLogCompletion) {
+      await checkPersonalRecords(id, userId);
+    }
 
     return NextResponse.json(workout);
   } catch (error) {

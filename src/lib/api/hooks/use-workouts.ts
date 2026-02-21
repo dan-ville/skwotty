@@ -37,6 +37,14 @@ export function useWorkouts() {
     },
   });
 
+  const log = useMutation({
+    mutationFn: (input: CreateWorkoutInput) =>
+      api.workouts.create({ ...input, status: "planned" }),
+    onSuccess: (workout) => {
+      router.push(`/workout/${workout.id}/log`);
+    },
+  });
+
   return {
     data: query.data ?? [],
     isLoading: query.isLoading,
@@ -44,5 +52,6 @@ export function useWorkouts() {
     create,
     plan,
     start,
+    log,
   };
 }

@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Plus, ClipboardList, Zap, CalendarClock, Pencil, Play } from "lucide-react";
+import { Plus, ClipboardList, Zap, CalendarClock, Pencil, Play, ClipboardPenLine } from "lucide-react";
 import { useWorkouts, useTemplates } from "@/lib/api";
 
 export default function NewWorkoutPage() {
   const router = useRouter();
 
   const { data: templates } = useTemplates();
-  const { data: workouts, create: startEmpty, plan: planEmpty, start } = useWorkouts();
+  const { data: workouts, create: startEmpty, plan: planEmpty, start, log: logEmpty } = useWorkouts();
   const { startWorkout: startFromTemplate } = useTemplates();
 
   const plannedWorkouts = workouts.filter((w) => w.status === "planned");
@@ -38,7 +38,7 @@ export default function NewWorkoutPage() {
       <button
         onClick={() => planEmpty.mutate({ name: "Planned Workout" })}
         disabled={planEmpty.isPending}
-        className="mb-6 flex w-full items-center gap-4 rounded-xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/30 disabled:opacity-50"
+        className="mb-3 flex w-full items-center gap-4 rounded-xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/30 disabled:opacity-50"
       >
         <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary">
           <CalendarClock className="h-6 w-6 text-muted-foreground" />
@@ -47,6 +47,23 @@ export default function NewWorkoutPage() {
           <h2 className="text-lg font-bold">Plan Workout</h2>
           <p className="text-sm text-muted-foreground">
             Build a workout now, start it later
+          </p>
+        </div>
+      </button>
+
+      {/* Log Workout */}
+      <button
+        onClick={() => logEmpty.mutate({ name: "Logged Workout" })}
+        disabled={logEmpty.isPending}
+        className="mb-6 flex w-full items-center gap-4 rounded-xl border border-border bg-card p-5 text-left transition-colors hover:border-primary/30 disabled:opacity-50"
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary">
+          <ClipboardPenLine className="h-6 w-6 text-muted-foreground" />
+        </div>
+        <div>
+          <h2 className="text-lg font-bold">Log Workout</h2>
+          <p className="text-sm text-muted-foreground">
+            Record a workout you already completed
           </p>
         </div>
       </button>

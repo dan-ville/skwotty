@@ -1,12 +1,10 @@
 "use client"
 
 import { useFormContext, useFieldArray } from "react-hook-form"
-import { Plus, X } from "lucide-react"
+import { Plus, Copy, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { v4 as uuid } from "uuid"
-import { SET_TYPES } from "../constants"
 import { RpePickerCompact } from "../rpe-picker"
-import { SetTypeBadge } from "../set-type-badge"
 import type { WorkoutBuilderFormData } from "./types"
 
 export function BatchSetRows({
@@ -17,47 +15,51 @@ export function BatchSetRows({
   isBodyweight: boolean
 }) {
   const { control, watch, setValue } = useFormContext<WorkoutBuilderFormData>()
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, insert } = useFieldArray({
     control,
     name: `exercises.${exerciseIndex}.sets`,
   })
 
   const sets = watch(`exercises.${exerciseIndex}.sets`)
 
-  function cycleSetType(setIndex: number) {
-    const current = sets[setIndex]?.setType ?? "working"
-    const currentIdx = SET_TYPES.indexOf(current as (typeof SET_TYPES)[number])
-    const next = SET_TYPES[(currentIdx + 1) % SET_TYPES.length]
-    setValue(`exercises.${exerciseIndex}.sets.${setIndex}.setType`, next, {
-      shouldDirty: true,
+  function duplicateSet(setIndex: number) {
+    const current = sets[setIndex]
+    if (!current) return
+    insert(setIndex + 1, {
+      uid: uuid(),
+      setNumber: setIndex + 2,
+      setType: current.setType,
+      weight: current.weight,
+      reps: current.reps,
+      rpe: current.rpe,
     })
   }
 
   return (
     <div className="mt-3">
-      <div className="grid grid-cols-[2rem_2.5rem_1fr_1fr_3rem_2rem] items-center gap-1.5 px-1 mb-1">
+      <div
+        className={cn(
+          "grid items-center gap-1.5 px-1 mb-1",
+          isBodyweight
+            ? "grid-cols-[2rem_1fr_3rem_2rem_2rem]"
+            : "grid-cols-[2rem_1fr_1fr_3rem_2rem_2rem]",
+        )}
+      >
         <span className="text-[10px] font-medium text-muted-foreground text-center">
           Set
-        </span>
-        <span className="text-[10px] font-medium text-muted-foreground text-center">
-          Type
         </span>
         {!isBodyweight && (
           <span className="text-[10px] font-medium text-muted-foreground text-center">
             Weight
           </span>
         )}
-        <span
-          className={cn(
-            "text-[10px] font-medium text-muted-foreground text-center",
-            isBodyweight && "col-span-2",
-          )}
-        >
+        <span className="text-[10px] font-medium text-muted-foreground text-center">
           Reps
         </span>
         <span className="text-[10px] font-medium text-muted-foreground text-center">
           RPE
         </span>
+        <span />
         <span />
       </div>
 
@@ -67,16 +69,16 @@ export function BatchSetRows({
         return (
           <div
             key={field.id}
-            className="grid grid-cols-[2rem_2.5rem_1fr_1fr_3rem_2rem] items-center gap-1.5 px-1 py-1"
+            className={cn(
+              "grid items-center gap-1.5 px-1 py-1",
+              isBodyweight
+                ? "grid-cols-[2rem_1fr_3rem_2rem_2rem]"
+                : "grid-cols-[2rem_1fr_1fr_3rem_2rem_2rem]",
+            )}
           >
             <span className="text-center text-xs font-mono text-muted-foreground">
               {setIndex + 1}
             </span>
-            <SetTypeBadge
-              setType={set.setType}
-              variant="button"
-              onClick={() => cycleSetType(setIndex)}
-            />
             {!isBodyweight && (
               <input
                 type="number"
@@ -108,10 +110,7 @@ export function BatchSetRows({
                   { shouldDirty: true },
                 )
               }}
-              className={cn(
-                "h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
-                isBodyweight && "col-span-2",
-              )}
+              className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
               placeholder="—"
               min={1}
             />
@@ -125,6 +124,14 @@ export function BatchSetRows({
                 )
               }}
             />
+            <button
+              type="button"
+              onClick={() => duplicateSet(setIndex)}
+              className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground/50 transition-colors hover:text-primary"
+              title="Duplicate set"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
             <button
               type="button"
               onClick={() => remove(setIndex)}

@@ -123,15 +123,12 @@ export function LiveExerciseCard({
             className={cn(
               "grid items-center gap-1.5 px-1 py-2",
               exercise.exercise.isBodyweight
-                ? "grid-cols-[2rem_2.5rem_1fr_3rem_2.5rem_2rem_2rem]"
-                : "grid-cols-[2rem_2.5rem_1fr_1fr_3rem_2.5rem_2rem_2rem]",
+                ? "grid-cols-[2rem_1fr_3rem_2.5rem_2rem_2rem]"
+                : "grid-cols-[2rem_1fr_1fr_3rem_2.5rem_2rem_2rem]",
             )}
           >
             <span className="text-[10px] font-medium text-muted-foreground text-center">
               Set
-            </span>
-            <span className="text-[10px] font-medium text-muted-foreground text-center">
-              Type
             </span>
             {!exercise.exercise.isBodyweight && (
               <span className="text-[10px] font-medium text-muted-foreground text-center">

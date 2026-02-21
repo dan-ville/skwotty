@@ -1,10 +1,9 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Check, Trash2 } from "lucide-react"
+import { Check, Copy, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RpePicker } from "../rpe-picker"
-import { SetTypeBadge } from "../set-type-badge"
 import { useToast } from "@/components/ui/toast"
 import { useWorkout, type SetData } from "@/lib/api"
 
@@ -14,12 +13,14 @@ export function EditableSetRowInline({
   workoutId,
   isBodyweight,
   onDelete,
+  onDuplicate,
 }: {
   set: SetData
   exerciseId: string
   workoutId: string
   isBodyweight: boolean
   onDelete: () => void
+  onDuplicate: () => void
 }) {
   const { toast } = useToast()
   const { updateSet } = useWorkout(workoutId, {
@@ -42,7 +43,9 @@ export function EditableSetRowInline({
         set.completed && "bg-success/5",
       )}
     >
-      <SetTypeBadge setType={set.setType} setNumber={set.setNumber} />
+      <span className="flex h-8 w-8 items-center justify-center text-xs font-mono text-muted-foreground">
+        {set.setNumber}
+      </span>
       {!isBodyweight && (
         <input
           type="number"
@@ -102,6 +105,13 @@ export function EditableSetRowInline({
         )}
       >
         <Check className="h-5 w-5" />
+      </button>
+      <button
+        onClick={onDuplicate}
+        className="flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:text-primary"
+        title="Duplicate set"
+      >
+        <Copy className="h-3.5 w-3.5" />
       </button>
       <button
         onClick={onDelete}
