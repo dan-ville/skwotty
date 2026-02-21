@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  EXERCISE_CATEGORIES,
+  EQUIPMENT_TYPES,
+  SET_TYPES,
+  UNIT_SYSTEMS,
+  PROGRAM_STATUSES,
+} from "@/lib/constants";
 
 export const registerSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -13,19 +20,10 @@ export const loginSchema = z.object({
 
 export const exerciseSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  category: z.enum(["compound", "isolation", "cardio", "bodyweight"]),
+  category: z.enum(EXERCISE_CATEGORIES),
   primaryMuscles: z.array(z.string()).min(1, "Select at least one muscle group"),
   secondaryMuscles: z.array(z.string()).default([]),
-  equipment: z.enum([
-    "barbell",
-    "dumbbell",
-    "machine",
-    "cable",
-    "bodyweight",
-    "band",
-    "kettlebell",
-    "other",
-  ]),
+  equipment: z.enum(EQUIPMENT_TYPES),
   instructions: z.string().default(""),
   isBodyweight: z.boolean().default(false),
 });
@@ -50,7 +48,7 @@ export const templateSchema = z.object({
 
 export const workoutSetSchema = z.object({
   setNumber: z.number(),
-  setType: z.enum(["warmup", "working", "drop", "amrap", "failure"]).default("working"),
+  setType: z.enum(SET_TYPES).default("working"),
   weight: z.number().nullable().default(null),
   reps: z.number().nullable().default(null),
   rpe: z.number().min(1).max(10).nullable().default(null),
@@ -63,7 +61,7 @@ export const workoutSetSchema = z.object({
 
 export const userSettingsSchema = z.object({
   name: z.string().min(1, "Name is required").optional(),
-  unitSystem: z.enum(["imperial", "metric"]).optional(),
+  unitSystem: z.enum(UNIT_SYSTEMS).optional(),
   defaultRestSec: z.number().min(0).max(600).optional(),
   showRpe: z.boolean().optional(),
   showRir: z.boolean().optional(),
@@ -82,7 +80,7 @@ export const changePasswordSchema = z.object({
 export const builderSetSchema = z.object({
   uid: z.string(),
   setNumber: z.number().min(1),
-  setType: z.enum(["warmup", "working", "drop", "amrap", "failure"]),
+  setType: z.enum(SET_TYPES),
   weight: z.number().nullable(),
   reps: z.number().min(1).nullable(),
   rpe: z.number().min(1).max(10).nullable(),
@@ -97,7 +95,7 @@ export const profileSchema = z.object({
 });
 
 export const unitsDefaultsSchema = z.object({
-  unitSystem: z.enum(["imperial", "metric"]),
+  unitSystem: z.enum(UNIT_SYSTEMS),
   defaultRestSec: z.number().min(0, "Must be 0 or more").max(600, "Max 600 seconds"),
   defaultSets: z.number().min(1, "At least 1 set").max(20, "Max 20 sets"),
   defaultRepsMin: z.number().min(1, "At least 1 rep").max(100, "Max 100 reps"),
@@ -204,7 +202,7 @@ export const createProgramSchema = z.object({
 });
 
 export const updateProgramSchema = createProgramSchema.partial().extend({
-  status: z.enum(["draft", "active", "completed"]).optional(),
+  status: z.enum(PROGRAM_STATUSES).optional(),
 });
 
 export type InviteClientInput = z.infer<typeof inviteClientSchema>;

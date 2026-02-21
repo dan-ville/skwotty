@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROGRAM_STATUSES } from "@/lib/constants";
 
 const programWorkoutSchema = z.object({
   name: z.string().min(1),
@@ -24,7 +25,7 @@ export const updateProgramDto = z.object({
   description: z.string().optional(),
   startDate: z.string().optional(),
   weeks: z.number().min(1).max(52).optional(),
-  status: z.enum(["draft", "active", "completed"]).optional(),
+  status: z.enum(PROGRAM_STATUSES).optional(),
   clientId: z.string().nullable().optional(),
   workouts: z.array(programWorkoutSchema).optional(),
 });

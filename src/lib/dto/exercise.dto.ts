@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EXERCISE_CATEGORIES, EQUIPMENT_TYPES } from "@/lib/constants";
 
 export const listExercisesQuery = z.object({
   category: z.string().optional(),
@@ -11,13 +12,10 @@ export type ListExercisesQuery = z.infer<typeof listExercisesQuery>;
 
 export const createExerciseDto = z.object({
   name: z.string().min(1, "Name is required"),
-  category: z.enum(["compound", "isolation", "cardio", "bodyweight"]),
+  category: z.enum(EXERCISE_CATEGORIES),
   primaryMuscles: z.array(z.string()).default([]),
   secondaryMuscles: z.array(z.string()).default([]),
-  equipment: z.enum([
-    "barbell", "dumbbell", "machine", "cable",
-    "bodyweight", "band", "kettlebell", "other",
-  ]).default("other"),
+  equipment: z.enum(EQUIPMENT_TYPES).default("other"),
   instructions: z.string().default(""),
   isBodyweight: z.boolean().default(false),
 });
@@ -26,13 +24,10 @@ export type CreateExerciseDto = z.infer<typeof createExerciseDto>;
 
 export const updateExerciseDto = z.object({
   name: z.string().min(1).optional(),
-  category: z.enum(["compound", "isolation", "cardio", "bodyweight"]).optional(),
+  category: z.enum(EXERCISE_CATEGORIES).optional(),
   primaryMuscles: z.array(z.string()).optional(),
   secondaryMuscles: z.array(z.string()).optional(),
-  equipment: z.enum([
-    "barbell", "dumbbell", "machine", "cable",
-    "bodyweight", "band", "kettlebell", "other",
-  ]).optional(),
+  equipment: z.enum(EQUIPMENT_TYPES).optional(),
   instructions: z.string().optional(),
   isBodyweight: z.boolean().optional(),
 });

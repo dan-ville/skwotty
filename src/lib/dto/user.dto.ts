@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { UNIT_SYSTEMS } from "@/lib/constants";
 
 export const updateSettingsDto = z.object({
   name: z.string().min(1, "Name is required").optional(),
-  unitSystem: z.enum(["imperial", "metric"]).optional(),
+  unitSystem: z.enum(UNIT_SYSTEMS).optional(),
   defaultRestSec: z.number().min(0).max(600).optional(),
   showRpe: z.boolean().optional(),
   showRir: z.boolean().optional(),

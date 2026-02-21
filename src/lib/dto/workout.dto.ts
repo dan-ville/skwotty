@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { WORKOUT_STATUSES, SET_TYPES } from "@/lib/constants";
 
 // ── Shared sub-schemas ──
 
 const setInputSchema = z.object({
   setNumber: z.number(),
-  setType: z.string().default("working"),
+  setType: z.enum(SET_TYPES).default("working"),
   weight: z.number().nullable().optional(),
   reps: z.number().nullable().optional(),
   rpe: z.number().min(1).max(10).nullable().optional(),
@@ -31,7 +32,7 @@ export const createWorkoutDto = z.object({
   sourceWorkoutId: z.string().optional(),
   notes: z.string().optional(),
   bodyweight: z.number().nullable().optional(),
-  status: z.enum(["in_progress", "template", "planned"]).optional(),
+  status: z.enum(WORKOUT_STATUSES).optional(),
   exercises: z.array(exerciseInputSchema).optional(),
 });
 
@@ -40,7 +41,7 @@ export type CreateWorkoutDto = z.infer<typeof createWorkoutDto>;
 export const updateWorkoutDto = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
-  status: z.enum(["in_progress", "completed", "template", "planned"]).optional(),
+  status: z.enum(WORKOUT_STATUSES).optional(),
   notes: z.string().optional(),
   bodyweight: z.number().nullable().optional(),
   startedAt: z.string().optional(),
@@ -88,7 +89,7 @@ export type ReorderExercisesDto = z.infer<typeof reorderExercisesDto>;
 
 export const addSetDto = z.object({
   setNumber: z.number().optional(),
-  setType: z.string().optional(),
+  setType: z.enum(SET_TYPES).optional(),
   weight: z.number().nullable().optional(),
   reps: z.number().nullable().optional(),
   rpe: z.number().min(1).max(10).nullable().optional(),
@@ -101,7 +102,7 @@ export const addSetDto = z.object({
 export type AddSetDto = z.infer<typeof addSetDto>;
 
 export const updateSetDto = z.object({
-  setType: z.string().optional(),
+  setType: z.enum(SET_TYPES).optional(),
   weight: z.number().nullable().optional(),
   reps: z.number().nullable().optional(),
   rpe: z.number().min(1).max(10).nullable().optional(),
