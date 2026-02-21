@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Plus, ClipboardList, Zap, CalendarClock, Pencil, Play, ClipboardPenLine } from "lucide-react";
+import { Plus, ClipboardList, Zap, CalendarClock, Pencil, Play, ClipboardPenLine, RotateCcw } from "lucide-react";
 import { useWorkouts, useTemplates } from "@/lib/api";
 
 export default function NewWorkoutPage() {
@@ -12,27 +12,45 @@ export default function NewWorkoutPage() {
   const { startWorkout: startFromTemplate } = useTemplates();
 
   const plannedWorkouts = workouts.filter((w) => w.status === "planned");
+  const activeWorkout = workouts.find((w) => w.status === "in_progress");
 
   return (
     <div className="mx-auto max-w-2xl p-4 md:p-6">
       <h1 className="mb-6 text-2xl font-bold">Start Workout</h1>
 
-      {/* Quick Start */}
-      <button
-        onClick={() => startEmpty.mutate({ name: "Quick Workout" })}
-        disabled={startEmpty.isPending}
-        className="mb-3 flex w-full items-center gap-4 rounded-xl bg-primary p-5 text-left transition-colors hover:bg-primary/90 disabled:opacity-50"
-      >
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20">
-          <Zap className="h-6 w-6 text-white" />
-        </div>
-        <div>
-          <h2 className="text-lg font-bold text-white">Empty Workout</h2>
-          <p className="text-sm text-white/70">
-            Start from scratch and add exercises as you go
-          </p>
-        </div>
-      </button>
+      {/* Resume / Quick Start */}
+      {activeWorkout ? (
+        <button
+          onClick={() => router.push(`/workout/${activeWorkout.id}/live`)}
+          className="mb-3 flex w-full items-center gap-4 rounded-xl bg-amber-500 p-5 text-left transition-colors hover:bg-amber-400"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20">
+            <RotateCcw className="h-6 w-6 text-white" />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-lg font-bold text-white">Resume Workout</h2>
+            <p className="text-sm text-white/70">
+              {activeWorkout.name} — {activeWorkout.exercises.length} exercise{activeWorkout.exercises.length !== 1 ? "s" : ""}
+            </p>
+          </div>
+        </button>
+      ) : (
+        <button
+          onClick={() => startEmpty.mutate({ name: "Quick Workout" })}
+          disabled={startEmpty.isPending}
+          className="mb-3 flex w-full items-center gap-4 rounded-xl bg-primary p-5 text-left transition-colors hover:bg-primary/90 disabled:opacity-50"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20">
+            <Zap className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-white">Empty Workout</h2>
+            <p className="text-sm text-white/70">
+              Start from scratch and add exercises as you go
+            </p>
+          </div>
+        </button>
+      )}
 
       {/* Plan Workout */}
       <button
