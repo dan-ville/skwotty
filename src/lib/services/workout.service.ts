@@ -484,7 +484,7 @@ export async function reorderExercises(
 
 // ── Set sub-resource operations ──
 
-async function verifyWorkoutExercise(
+async function verifyWorkoutOwnership(
   userId: string,
   workoutId: string,
   exerciseId: string,
@@ -497,7 +497,6 @@ async function verifyWorkoutExercise(
 
   const workoutExercise = await prisma.workoutExercise.findFirst({
     where: { id: exerciseId, workoutId },
-    include: { sets: true },
   });
 
   if (!workoutExercise) throw new NotFoundError("Workout exercise");
@@ -511,7 +510,16 @@ export async function addSet(
   exerciseId: string,
   input: AddSetDto,
 ) {
-  const workoutExercise = await verifyWorkoutExercise(userId, workoutId, exerciseId);
+  const workout = await prisma.workout.findFirst({
+    where: { id: workoutId, userId },
+  });
+  if (!workout) throw new NotFoundError("Workout");
+
+  const workoutExercise = await prisma.workoutExercise.findFirst({
+    where: { id: exerciseId, workoutId },
+    include: { sets: true },
+  });
+  if (!workoutExercise) throw new NotFoundError("Workout exercise");
 
   const maxSetNumber = workoutExercise.sets.reduce(
     (max, s) => Math.max(max, s.setNumber),
@@ -542,7 +550,7 @@ export async function updateSet(
   setId: string,
   input: UpdateSetDto,
 ) {
-  await verifyWorkoutExercise(userId, workoutId, exerciseId);
+  await verifyWorkoutOwnership(userId, workoutId, exerciseId);
 
   const existingSet = await prisma.workoutSet.findFirst({
     where: { id: setId, workoutExerciseId: exerciseId },
@@ -577,7 +585,7 @@ export async function batchUpdateSets(
   exerciseId: string,
   input: BatchUpdateSetsDto,
 ) {
-  await verifyWorkoutExercise(userId, workoutId, exerciseId);
+  await verifyWorkoutOwnership(userId, workoutId, exerciseId);
 
   return Promise.all(
     input.sets.map((set) =>
@@ -609,7 +617,7 @@ export async function deleteSet(
   exerciseId: string,
   setId: string,
 ) {
-  await verifyWorkoutExercise(userId, workoutId, exerciseId);
+  await verifyWorkoutOwnership(userId, workoutId, exerciseId);
 
   const existingSet = await prisma.workoutSet.findFirst({
     where: { id: setId, workoutExerciseId: exerciseId },

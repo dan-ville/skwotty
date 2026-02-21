@@ -87,6 +87,7 @@ export const reorderExercisesDto = z.object({
 export type ReorderExercisesDto = z.infer<typeof reorderExercisesDto>;
 
 export const addSetDto = z.object({
+  setNumber: z.number().optional(),
   setType: z.string().optional(),
   weight: z.number().nullable().optional(),
   reps: z.number().nullable().optional(),
