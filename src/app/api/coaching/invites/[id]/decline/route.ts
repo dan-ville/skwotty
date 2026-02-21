@@ -1,43 +1,24 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { unauthorized, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
+import * as coachingService from "@/lib/services/coaching.service";
 
 export async function POST(
   _req: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
+  const session = await auth();
+  if (!session?.user?.id) return unauthorized();
+
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { id } = await params;
-
-    const invite = await prisma.coachClient.findUnique({ where: { id } });
-
-    if (!invite || invite.clientId !== session.user.id) {
-      return NextResponse.json({ error: "Invite not found" }, { status: 404 });
-    }
-
-    if (invite.status !== "pending") {
-      return NextResponse.json(
-        { error: "Invite already responded to" },
-        { status: 400 }
-      );
-    }
-
-    const updated = await prisma.coachClient.update({
-      where: { id },
-      data: { status: "declined" },
-    });
-
-    return NextResponse.json(updated);
+    const result = await coachingService.declineInvite(session.user.id, id);
+    return NextResponse.json(result);
   } catch (error) {
-    console.error("POST /api/coaching/invites/[id]/decline error:", error);
-    return NextResponse.json(
-      { error: "Failed to decline invite" },
-      { status: 500 }
-    );
+    if (error instanceof NotFoundError) return notFound("Invite");
+    if (error instanceof Error && error.message === "Invite already responded to") {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return serverError("POST /api/coaching/invites/[id]/decline", error);
   }
 }

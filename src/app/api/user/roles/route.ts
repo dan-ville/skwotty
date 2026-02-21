@@ -1,38 +1,16 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { unauthorized, serverError } from "@/lib/api-helpers";
+import * as userService from "@/lib/services/user.service";
 
 export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) return unauthorized();
+
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    const userId = session.user.id;
-
-    const [user, clientCount, pendingInvites] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { isCoach: true },
-      }),
-      prisma.coachClient.count({
-        where: { clientId: userId, status: "accepted" },
-      }),
-      prisma.coachClient.count({
-        where: { clientId: userId, status: "pending" },
-      }),
-    ]);
-
-    return NextResponse.json({
-      isCoach: user?.isCoach ?? false,
-      isClient: clientCount > 0,
-      pendingInvites,
-    });
+    const roles = await userService.getRoles(session.user.id);
+    return NextResponse.json(roles);
   } catch (error) {
-    console.error("GET /api/user/roles error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch roles" },
-      { status: 500 }
-    );
+    return serverError("GET /api/user/roles", error);
   }
 }

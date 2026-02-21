@@ -1,28 +1,16 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { unauthorized, serverError } from "@/lib/api-helpers";
+import * as coachingService from "@/lib/services/coaching.service";
 
 export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) return unauthorized();
+
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const clients = await prisma.coachClient.findMany({
-      where: { coachId: session.user.id, status: "accepted" },
-      include: {
-        client: { select: { id: true, name: true, email: true } },
-      },
-      orderBy: { acceptedAt: "desc" },
-    });
-
+    const clients = await coachingService.listClients(session.user.id);
     return NextResponse.json(clients);
   } catch (error) {
-    console.error("GET /api/coaching/clients error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch clients" },
-      { status: 500 }
-    );
+    return serverError("GET /api/coaching/clients", error);
   }
 }
