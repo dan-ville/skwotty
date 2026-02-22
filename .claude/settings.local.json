@@ -34,7 +34,13 @@
       "Bash(find:*)",
       "Bash(ls:*)",
       "Bash(wc:*)",
-      "mcp__prisma-local__migrate-dev"
+      "mcp__prisma-local__migrate-dev",
+      "Bash(cd:*)",
+      "WebFetch(domain:tanstack.com)",
+      "WebFetch(domain:bundlephobia.com)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:betterstack.com)",
+      "WebFetch(domain:frontendmasters.com)"
     ]
   },
   "enableAllProjectMcpServers": true,
