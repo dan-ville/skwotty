@@ -9,38 +9,363 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RegisterRouteImport } from './routes/register'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppTemplatesRouteImport } from './routes/_app/templates'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppProgramRouteImport } from './routes/_app/program'
+import { Route as AppExercisesRouteImport } from './routes/_app/exercises'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppCoachingRouteImport } from './routes/_app/coaching'
+import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
+import { Route as AppCoachingIndexRouteImport } from './routes/_app/coaching/index'
+import { Route as AppWorkoutNewRouteImport } from './routes/_app/workout.new'
+import { Route as AppWorkoutIdRouteImport } from './routes/_app/workout.$id'
+import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new'
+import { Route as AppProgramNewRouteImport } from './routes/_app/program.new'
+import { Route as AppProgramIdRouteImport } from './routes/_app/program.$id'
+import { Route as AppWorkoutIdLogRouteImport } from './routes/_app/workout.$id.log'
+import { Route as AppWorkoutIdLiveRouteImport } from './routes/_app/workout.$id.live'
+import { Route as AppWorkoutIdEditRouteImport } from './routes/_app/workout.$id.edit'
+import { Route as AppTemplatesIdEditRouteImport } from './routes/_app/templates.$id.edit'
+import { Route as AppCoachingProgramsNewRouteImport } from './routes/_app/coaching/programs.new'
+import { Route as AppCoachingProgramsIdRouteImport } from './routes/_app/coaching/programs.$id'
 
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppTemplatesRoute = AppTemplatesRouteImport.update({
+  id: '/templates',
+  path: '/templates',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProgramRoute = AppProgramRouteImport.update({
+  id: '/program',
+  path: '/program',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExercisesRoute = AppExercisesRouteImport.update({
+  id: '/exercises',
+  path: '/exercises',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCoachingRoute = AppCoachingRouteImport.update({
+  id: '/coaching',
+  path: '/coaching',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCoachingIndexRoute = AppCoachingIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCoachingRoute,
+} as any)
+const AppWorkoutNewRoute = AppWorkoutNewRouteImport.update({
+  id: '/workout/new',
+  path: '/workout/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWorkoutIdRoute = AppWorkoutIdRouteImport.update({
+  id: '/workout/$id',
+  path: '/workout/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTemplatesNewRoute = AppTemplatesNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppTemplatesRoute,
+} as any)
+const AppProgramNewRoute = AppProgramNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppProgramRoute,
+} as any)
+const AppProgramIdRoute = AppProgramIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppProgramRoute,
+} as any)
+const AppWorkoutIdLogRoute = AppWorkoutIdLogRouteImport.update({
+  id: '/log',
+  path: '/log',
+  getParentRoute: () => AppWorkoutIdRoute,
+} as any)
+const AppWorkoutIdLiveRoute = AppWorkoutIdLiveRouteImport.update({
+  id: '/live',
+  path: '/live',
+  getParentRoute: () => AppWorkoutIdRoute,
+} as any)
+const AppWorkoutIdEditRoute = AppWorkoutIdEditRouteImport.update({
+  id: '/edit',
+  path: '/edit',
+  getParentRoute: () => AppWorkoutIdRoute,
+} as any)
+const AppTemplatesIdEditRoute = AppTemplatesIdEditRouteImport.update({
+  id: '/$id/edit',
+  path: '/$id/edit',
+  getParentRoute: () => AppTemplatesRoute,
+} as any)
+const AppCoachingProgramsNewRoute = AppCoachingProgramsNewRouteImport.update({
+  id: '/programs/new',
+  path: '/programs/new',
+  getParentRoute: () => AppCoachingRoute,
+} as any)
+const AppCoachingProgramsIdRoute = AppCoachingProgramsIdRouteImport.update({
+  id: '/programs/$id',
+  path: '/programs/$id',
+  getParentRoute: () => AppCoachingRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/analytics': typeof AppAnalyticsRoute
+  '/coaching': typeof AppCoachingRouteWithChildren
+  '/dashboard': typeof AppDashboardRoute
+  '/exercises': typeof AppExercisesRoute
+  '/program': typeof AppProgramRouteWithChildren
+  '/settings': typeof AppSettingsRoute
+  '/templates': typeof AppTemplatesRouteWithChildren
+  '/program/$id': typeof AppProgramIdRoute
+  '/program/new': typeof AppProgramNewRoute
+  '/templates/new': typeof AppTemplatesNewRoute
+  '/workout/$id': typeof AppWorkoutIdRouteWithChildren
+  '/workout/new': typeof AppWorkoutNewRoute
+  '/coaching/': typeof AppCoachingIndexRoute
+  '/coaching/programs/$id': typeof AppCoachingProgramsIdRoute
+  '/coaching/programs/new': typeof AppCoachingProgramsNewRoute
+  '/templates/$id/edit': typeof AppTemplatesIdEditRoute
+  '/workout/$id/edit': typeof AppWorkoutIdEditRoute
+  '/workout/$id/live': typeof AppWorkoutIdLiveRoute
+  '/workout/$id/log': typeof AppWorkoutIdLogRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/analytics': typeof AppAnalyticsRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/exercises': typeof AppExercisesRoute
+  '/program': typeof AppProgramRouteWithChildren
+  '/settings': typeof AppSettingsRoute
+  '/templates': typeof AppTemplatesRouteWithChildren
+  '/program/$id': typeof AppProgramIdRoute
+  '/program/new': typeof AppProgramNewRoute
+  '/templates/new': typeof AppTemplatesNewRoute
+  '/workout/$id': typeof AppWorkoutIdRouteWithChildren
+  '/workout/new': typeof AppWorkoutNewRoute
+  '/coaching': typeof AppCoachingIndexRoute
+  '/coaching/programs/$id': typeof AppCoachingProgramsIdRoute
+  '/coaching/programs/new': typeof AppCoachingProgramsNewRoute
+  '/templates/$id/edit': typeof AppTemplatesIdEditRoute
+  '/workout/$id/edit': typeof AppWorkoutIdEditRoute
+  '/workout/$id/live': typeof AppWorkoutIdLiveRoute
+  '/workout/$id/log': typeof AppWorkoutIdLogRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/login': typeof LoginRoute
+  '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/_app/analytics': typeof AppAnalyticsRoute
+  '/_app/coaching': typeof AppCoachingRouteWithChildren
+  '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/exercises': typeof AppExercisesRoute
+  '/_app/program': typeof AppProgramRouteWithChildren
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/templates': typeof AppTemplatesRouteWithChildren
+  '/_app/program/$id': typeof AppProgramIdRoute
+  '/_app/program/new': typeof AppProgramNewRoute
+  '/_app/templates/new': typeof AppTemplatesNewRoute
+  '/_app/workout/$id': typeof AppWorkoutIdRouteWithChildren
+  '/_app/workout/new': typeof AppWorkoutNewRoute
+  '/_app/coaching/': typeof AppCoachingIndexRoute
+  '/_app/coaching/programs/$id': typeof AppCoachingProgramsIdRoute
+  '/_app/coaching/programs/new': typeof AppCoachingProgramsNewRoute
+  '/_app/templates/$id/edit': typeof AppTemplatesIdEditRoute
+  '/_app/workout/$id/edit': typeof AppWorkoutIdEditRoute
+  '/_app/workout/$id/live': typeof AppWorkoutIdLiveRoute
+  '/_app/workout/$id/log': typeof AppWorkoutIdLogRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/forgot-password'
+    | '/login'
+    | '/register'
+    | '/reset-password'
+    | '/analytics'
+    | '/coaching'
+    | '/dashboard'
+    | '/exercises'
+    | '/program'
+    | '/settings'
+    | '/templates'
+    | '/program/$id'
+    | '/program/new'
+    | '/templates/new'
+    | '/workout/$id'
+    | '/workout/new'
+    | '/coaching/'
+    | '/coaching/programs/$id'
+    | '/coaching/programs/new'
+    | '/templates/$id/edit'
+    | '/workout/$id/edit'
+    | '/workout/$id/live'
+    | '/workout/$id/log'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/forgot-password'
+    | '/login'
+    | '/register'
+    | '/reset-password'
+    | '/analytics'
+    | '/dashboard'
+    | '/exercises'
+    | '/program'
+    | '/settings'
+    | '/templates'
+    | '/program/$id'
+    | '/program/new'
+    | '/templates/new'
+    | '/workout/$id'
+    | '/workout/new'
+    | '/coaching'
+    | '/coaching/programs/$id'
+    | '/coaching/programs/new'
+    | '/templates/$id/edit'
+    | '/workout/$id/edit'
+    | '/workout/$id/live'
+    | '/workout/$id/log'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/forgot-password'
+    | '/login'
+    | '/register'
+    | '/reset-password'
+    | '/_app/analytics'
+    | '/_app/coaching'
+    | '/_app/dashboard'
+    | '/_app/exercises'
+    | '/_app/program'
+    | '/_app/settings'
+    | '/_app/templates'
+    | '/_app/program/$id'
+    | '/_app/program/new'
+    | '/_app/templates/new'
+    | '/_app/workout/$id'
+    | '/_app/workout/new'
+    | '/_app/coaching/'
+    | '/_app/coaching/programs/$id'
+    | '/_app/coaching/programs/new'
+    | '/_app/templates/$id/edit'
+    | '/_app/workout/$id/edit'
+    | '/_app/workout/$id/live'
+    | '/_app/workout/$id/log'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
+  LoginRoute: typeof LoginRoute
+  RegisterRoute: typeof RegisterRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,11 +373,235 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/templates': {
+      id: '/_app/templates'
+      path: '/templates'
+      fullPath: '/templates'
+      preLoaderRoute: typeof AppTemplatesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/program': {
+      id: '/_app/program'
+      path: '/program'
+      fullPath: '/program'
+      preLoaderRoute: typeof AppProgramRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/exercises': {
+      id: '/_app/exercises'
+      path: '/exercises'
+      fullPath: '/exercises'
+      preLoaderRoute: typeof AppExercisesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/coaching': {
+      id: '/_app/coaching'
+      path: '/coaching'
+      fullPath: '/coaching'
+      preLoaderRoute: typeof AppCoachingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/analytics': {
+      id: '/_app/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AppAnalyticsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/coaching/': {
+      id: '/_app/coaching/'
+      path: '/'
+      fullPath: '/coaching/'
+      preLoaderRoute: typeof AppCoachingIndexRouteImport
+      parentRoute: typeof AppCoachingRoute
+    }
+    '/_app/workout/new': {
+      id: '/_app/workout/new'
+      path: '/workout/new'
+      fullPath: '/workout/new'
+      preLoaderRoute: typeof AppWorkoutNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/workout/$id': {
+      id: '/_app/workout/$id'
+      path: '/workout/$id'
+      fullPath: '/workout/$id'
+      preLoaderRoute: typeof AppWorkoutIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/templates/new': {
+      id: '/_app/templates/new'
+      path: '/new'
+      fullPath: '/templates/new'
+      preLoaderRoute: typeof AppTemplatesNewRouteImport
+      parentRoute: typeof AppTemplatesRoute
+    }
+    '/_app/program/new': {
+      id: '/_app/program/new'
+      path: '/new'
+      fullPath: '/program/new'
+      preLoaderRoute: typeof AppProgramNewRouteImport
+      parentRoute: typeof AppProgramRoute
+    }
+    '/_app/program/$id': {
+      id: '/_app/program/$id'
+      path: '/$id'
+      fullPath: '/program/$id'
+      preLoaderRoute: typeof AppProgramIdRouteImport
+      parentRoute: typeof AppProgramRoute
+    }
+    '/_app/workout/$id/log': {
+      id: '/_app/workout/$id/log'
+      path: '/log'
+      fullPath: '/workout/$id/log'
+      preLoaderRoute: typeof AppWorkoutIdLogRouteImport
+      parentRoute: typeof AppWorkoutIdRoute
+    }
+    '/_app/workout/$id/live': {
+      id: '/_app/workout/$id/live'
+      path: '/live'
+      fullPath: '/workout/$id/live'
+      preLoaderRoute: typeof AppWorkoutIdLiveRouteImport
+      parentRoute: typeof AppWorkoutIdRoute
+    }
+    '/_app/workout/$id/edit': {
+      id: '/_app/workout/$id/edit'
+      path: '/edit'
+      fullPath: '/workout/$id/edit'
+      preLoaderRoute: typeof AppWorkoutIdEditRouteImport
+      parentRoute: typeof AppWorkoutIdRoute
+    }
+    '/_app/templates/$id/edit': {
+      id: '/_app/templates/$id/edit'
+      path: '/$id/edit'
+      fullPath: '/templates/$id/edit'
+      preLoaderRoute: typeof AppTemplatesIdEditRouteImport
+      parentRoute: typeof AppTemplatesRoute
+    }
+    '/_app/coaching/programs/new': {
+      id: '/_app/coaching/programs/new'
+      path: '/programs/new'
+      fullPath: '/coaching/programs/new'
+      preLoaderRoute: typeof AppCoachingProgramsNewRouteImport
+      parentRoute: typeof AppCoachingRoute
+    }
+    '/_app/coaching/programs/$id': {
+      id: '/_app/coaching/programs/$id'
+      path: '/programs/$id'
+      fullPath: '/coaching/programs/$id'
+      preLoaderRoute: typeof AppCoachingProgramsIdRouteImport
+      parentRoute: typeof AppCoachingRoute
+    }
   }
 }
 
+interface AppCoachingRouteChildren {
+  AppCoachingIndexRoute: typeof AppCoachingIndexRoute
+  AppCoachingProgramsIdRoute: typeof AppCoachingProgramsIdRoute
+  AppCoachingProgramsNewRoute: typeof AppCoachingProgramsNewRoute
+}
+
+const AppCoachingRouteChildren: AppCoachingRouteChildren = {
+  AppCoachingIndexRoute: AppCoachingIndexRoute,
+  AppCoachingProgramsIdRoute: AppCoachingProgramsIdRoute,
+  AppCoachingProgramsNewRoute: AppCoachingProgramsNewRoute,
+}
+
+const AppCoachingRouteWithChildren = AppCoachingRoute._addFileChildren(
+  AppCoachingRouteChildren,
+)
+
+interface AppProgramRouteChildren {
+  AppProgramIdRoute: typeof AppProgramIdRoute
+  AppProgramNewRoute: typeof AppProgramNewRoute
+}
+
+const AppProgramRouteChildren: AppProgramRouteChildren = {
+  AppProgramIdRoute: AppProgramIdRoute,
+  AppProgramNewRoute: AppProgramNewRoute,
+}
+
+const AppProgramRouteWithChildren = AppProgramRoute._addFileChildren(
+  AppProgramRouteChildren,
+)
+
+interface AppTemplatesRouteChildren {
+  AppTemplatesNewRoute: typeof AppTemplatesNewRoute
+  AppTemplatesIdEditRoute: typeof AppTemplatesIdEditRoute
+}
+
+const AppTemplatesRouteChildren: AppTemplatesRouteChildren = {
+  AppTemplatesNewRoute: AppTemplatesNewRoute,
+  AppTemplatesIdEditRoute: AppTemplatesIdEditRoute,
+}
+
+const AppTemplatesRouteWithChildren = AppTemplatesRoute._addFileChildren(
+  AppTemplatesRouteChildren,
+)
+
+interface AppWorkoutIdRouteChildren {
+  AppWorkoutIdEditRoute: typeof AppWorkoutIdEditRoute
+  AppWorkoutIdLiveRoute: typeof AppWorkoutIdLiveRoute
+  AppWorkoutIdLogRoute: typeof AppWorkoutIdLogRoute
+}
+
+const AppWorkoutIdRouteChildren: AppWorkoutIdRouteChildren = {
+  AppWorkoutIdEditRoute: AppWorkoutIdEditRoute,
+  AppWorkoutIdLiveRoute: AppWorkoutIdLiveRoute,
+  AppWorkoutIdLogRoute: AppWorkoutIdLogRoute,
+}
+
+const AppWorkoutIdRouteWithChildren = AppWorkoutIdRoute._addFileChildren(
+  AppWorkoutIdRouteChildren,
+)
+
+interface AppRouteChildren {
+  AppAnalyticsRoute: typeof AppAnalyticsRoute
+  AppCoachingRoute: typeof AppCoachingRouteWithChildren
+  AppDashboardRoute: typeof AppDashboardRoute
+  AppExercisesRoute: typeof AppExercisesRoute
+  AppProgramRoute: typeof AppProgramRouteWithChildren
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppTemplatesRoute: typeof AppTemplatesRouteWithChildren
+  AppWorkoutIdRoute: typeof AppWorkoutIdRouteWithChildren
+  AppWorkoutNewRoute: typeof AppWorkoutNewRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAnalyticsRoute: AppAnalyticsRoute,
+  AppCoachingRoute: AppCoachingRouteWithChildren,
+  AppDashboardRoute: AppDashboardRoute,
+  AppExercisesRoute: AppExercisesRoute,
+  AppProgramRoute: AppProgramRouteWithChildren,
+  AppSettingsRoute: AppSettingsRoute,
+  AppTemplatesRoute: AppTemplatesRouteWithChildren,
+  AppWorkoutIdRoute: AppWorkoutIdRouteWithChildren,
+  AppWorkoutNewRoute: AppWorkoutNewRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
+  LoginRoute: LoginRoute,
+  RegisterRoute: RegisterRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
