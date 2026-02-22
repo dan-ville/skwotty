@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, validationError, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
-import { updateSettingsDto } from "@/lib/dto/user.dto";
-import * as userService from "@/lib/services/user.service";
+import { unauthorized, validationError, notFound, serverError } from "@/lib/api-helpers";
+import { updateSettingsDto, createUserService, NotFoundError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+import { compare, hash } from "bcryptjs";
+
+const userService = createUserService(prisma, { compare, hash });
 
 export async function GET() {
   const session = await auth();

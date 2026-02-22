@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, validationError, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
-import { addSetDto, batchUpdateSetsDto } from "@/lib/dto/workout.dto";
-import * as workoutService from "@/lib/services/workout.service";
+import { unauthorized, validationError, notFound, serverError } from "@/lib/api-helpers";
+import { addSetDto, batchUpdateSetsDto, createWorkoutService, NotFoundError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const workoutService = createWorkoutService(prisma);
 
 type RouteParams = { params: Promise<{ id: string; exerciseId: string }> };
 

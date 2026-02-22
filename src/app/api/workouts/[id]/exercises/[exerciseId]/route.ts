@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, validationError, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
-import { updateExerciseDto } from "@/lib/dto/workout.dto";
-import * as workoutService from "@/lib/services/workout.service";
+import { unauthorized, validationError, notFound, serverError } from "@/lib/api-helpers";
+import { updateWorkoutExerciseDto, createWorkoutService, NotFoundError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const workoutService = createWorkoutService(prisma);
 
 type RouteParams = { params: Promise<{ id: string; exerciseId: string }> };
 
@@ -11,7 +13,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   if (!session?.user?.id) return unauthorized();
 
   const body = await req.json();
-  const parsed = updateExerciseDto.safeParse(body);
+  const parsed = updateWorkoutExerciseDto.safeParse(body);
   if (!parsed.success) return validationError(parsed.error);
 
   try {

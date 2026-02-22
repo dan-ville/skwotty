@@ -1,21 +1,8 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 
-// ── Typed errors for service layer ──
-
-export class NotFoundError extends Error {
-  constructor(resource: string) {
-    super(`${resource} not found`);
-    this.name = "NotFoundError";
-  }
-}
-
-export class ForbiddenError extends Error {
-  constructor(message = "Forbidden") {
-    super(message);
-    this.name = "ForbiddenError";
-  }
-}
+// Re-export error classes from core for backwards compatibility
+export { NotFoundError, ForbiddenError } from "@skwotty/core";
 
 // ── HTTP response factories ──
 

@@ -5,7 +5,7 @@ import {
   SET_TYPES,
   UNIT_SYSTEMS,
   PROGRAM_STATUSES,
-} from "@/lib/constants";
+} from "@skwotty/core";
 
 export const registerSchema = z.object({
   name: z.string().min(1, "Name is required"),

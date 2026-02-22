@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { unauthorized, serverError } from "@/lib/api-helpers";
-import * as coachingService from "@/lib/services/coaching.service";
+import { createCoachingService } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+import { sendCoachingInviteEmail } from "@/lib/email";
+
+const coachingService = createCoachingService(prisma, { sendCoachingInviteEmail });
 
 export async function GET() {
   const session = await auth();

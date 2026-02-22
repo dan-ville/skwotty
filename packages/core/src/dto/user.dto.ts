@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { UNIT_SYSTEMS } from "@/lib/constants";
+import { UNIT_SYSTEMS } from "../constants";
 
 export const updateSettingsDto = z.object({
   name: z.string().min(1, "Name is required").optional(),

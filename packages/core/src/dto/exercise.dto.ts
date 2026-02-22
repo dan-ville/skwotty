@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EXERCISE_CATEGORIES, EQUIPMENT_TYPES } from "@/lib/constants";
+import { EXERCISE_CATEGORIES, EQUIPMENT_TYPES } from "../constants";
 
 export const listExercisesQuery = z.object({
   category: z.string().optional(),

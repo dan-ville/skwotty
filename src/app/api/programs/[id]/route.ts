@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, validationError, notFound, serverError, NotFoundError, ForbiddenError } from "@/lib/api-helpers";
-import { updateProgramDto } from "@/lib/dto/program.dto";
-import * as programService from "@/lib/services/program.service";
+import { unauthorized, validationError, notFound, serverError } from "@/lib/api-helpers";
+import { updateProgramDto, createProgramService, NotFoundError, ForbiddenError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const programService = createProgramService(prisma);
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -12,7 +14,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const program = await programService.getProgram(session.user.id, id);
+    const program = await programService.getById(session.user.id, id);
     return NextResponse.json(program);
   } catch (error) {
     if (error instanceof NotFoundError) return notFound("Program");
@@ -30,7 +32,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const program = await programService.updateProgram(session.user.id, id, parsed.data);
+    const program = await programService.update(session.user.id, id, parsed.data);
     return NextResponse.json(program);
   } catch (error) {
     if (error instanceof NotFoundError) return notFound(error.message.replace(" not found", ""));
@@ -47,7 +49,7 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    await programService.deleteProgram(session.user.id, id);
+    await programService.delete(session.user.id, id);
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof NotFoundError) return notFound("Program");

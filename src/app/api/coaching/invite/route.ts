@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { unauthorized, validationError, serverError } from "@/lib/api-helpers";
-import { inviteClientDto } from "@/lib/dto/coaching.dto";
-import * as coachingService from "@/lib/services/coaching.service";
+import { inviteClientDto, createCoachingService } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+import { sendCoachingInviteEmail } from "@/lib/email";
+
+const coachingService = createCoachingService(prisma, { sendCoachingInviteEmail });
 
 export async function POST(req: NextRequest) {
   const session = await auth();

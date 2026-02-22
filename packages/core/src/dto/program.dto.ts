@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PROGRAM_STATUSES } from "@/lib/constants";
+import { PROGRAM_STATUSES } from "../constants";
 
 const programWorkoutSchema = z.object({
   name: z.string().min(1),

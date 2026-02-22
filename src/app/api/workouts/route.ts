@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, validationError, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
-import { createWorkoutDto, listWorkoutsQuery } from "@/lib/dto/workout.dto";
-import * as workoutService from "@/lib/services/workout.service";
+import { unauthorized, validationError, notFound, serverError } from "@/lib/api-helpers";
+import { createWorkoutDto, listWorkoutsQuery, createWorkoutService, NotFoundError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const workoutService = createWorkoutService(prisma);
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -17,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const workouts = await workoutService.listWorkouts(session.user.id, parsed.data);
+    const workouts = await workoutService.list(session.user.id, parsed.data);
     return NextResponse.json(workouts);
   } catch (error) {
     return serverError("GET /api/workouts", error);
@@ -33,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const workout = await workoutService.createWorkout(session.user.id, parsed.data);
+    const workout = await workoutService.create(session.user.id, parsed.data);
     return NextResponse.json(workout, { status: 201 });
   } catch (error) {
     if (error instanceof NotFoundError) return notFound("Source workout");

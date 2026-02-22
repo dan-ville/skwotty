@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { unauthorized, serverError } from "@/lib/api-helpers";
-import * as analyticsService from "@/lib/services/analytics.service";
+import { createAnalyticsService } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const analyticsService = createAnalyticsService(prisma);
 
 export async function GET() {
   const session = await auth();

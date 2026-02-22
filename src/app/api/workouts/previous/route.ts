@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { unauthorized, validationError, serverError } from "@/lib/api-helpers";
-import { previousSetsQuery } from "@/lib/dto/workout.dto";
-import * as workoutService from "@/lib/services/workout.service";
+import { previousSetsQuery, createWorkoutService } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const workoutService = createWorkoutService(prisma);
 
 export async function GET(req: NextRequest) {
   const session = await auth();

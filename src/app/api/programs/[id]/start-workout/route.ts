@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, validationError, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
-import { startWorkoutDto } from "@/lib/dto/program.dto";
-import * as programService from "@/lib/services/program.service";
+import { unauthorized, validationError, notFound, serverError } from "@/lib/api-helpers";
+import { startWorkoutDto, createProgramService, NotFoundError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const programService = createProgramService(prisma);
 
 export async function POST(
   req: NextRequest,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WORKOUT_STATUSES, SET_TYPES } from "@/lib/constants";
+import { WORKOUT_STATUSES, SET_TYPES } from "../constants";
 
 // ── Shared sub-schemas ──
 

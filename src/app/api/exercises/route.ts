@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { unauthorized, validationError, serverError } from "@/lib/api-helpers";
-import { listExercisesQuery, createExerciseDto } from "@/lib/dto/exercise.dto";
-import * as exerciseService from "@/lib/services/exercise.service";
+import { listExercisesQuery, createExerciseDto, createExerciseService } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const exerciseService = createExerciseService(prisma);
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -18,7 +20,7 @@ export async function GET(req: NextRequest) {
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const exercises = await exerciseService.listExercises(session.user.id, parsed.data);
+    const exercises = await exerciseService.list(session.user.id, parsed.data);
     return NextResponse.json(exercises);
   } catch (error) {
     return serverError("GET /api/exercises", error);
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const exercise = await exerciseService.createExercise(session.user.id, parsed.data);
+    const exercise = await exerciseService.create(session.user.id, parsed.data);
     return NextResponse.json(exercise, { status: 201 });
   } catch (error) {
     return serverError("POST /api/exercises", error);

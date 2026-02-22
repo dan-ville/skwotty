@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
-import * as coachingService from "@/lib/services/coaching.service";
+import { unauthorized, notFound, serverError } from "@/lib/api-helpers";
+import { createCoachingService, NotFoundError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+import { sendCoachingInviteEmail } from "@/lib/email";
+
+const coachingService = createCoachingService(prisma, { sendCoachingInviteEmail });
 
 export async function POST(
   _req: Request,

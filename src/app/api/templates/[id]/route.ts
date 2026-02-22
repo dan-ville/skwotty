@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { unauthorized, validationError, notFound, serverError, NotFoundError } from "@/lib/api-helpers";
-import { updateTemplateDto } from "@/lib/dto/template.dto";
-import * as templateService from "@/lib/services/template.service";
+import { unauthorized, validationError, notFound, serverError } from "@/lib/api-helpers";
+import { updateTemplateDto, createTemplateService, NotFoundError } from "@skwotty/core";
+import { prisma } from "@/lib/db";
+
+const templateService = createTemplateService(prisma);
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -12,7 +14,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const template = await templateService.getTemplate(session.user.id, id);
+    const template = await templateService.getById(session.user.id, id);
     return NextResponse.json(template);
   } catch (error) {
     if (error instanceof NotFoundError) return notFound("Template");
@@ -30,7 +32,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const template = await templateService.updateTemplate(session.user.id, id, parsed.data);
+    const template = await templateService.update(session.user.id, id, parsed.data);
     return NextResponse.json(template);
   } catch (error) {
     if (error instanceof NotFoundError) return notFound("Template");
@@ -44,7 +46,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    await templateService.deleteTemplate(session.user.id, id);
+    await templateService.delete(session.user.id, id);
     return NextResponse.json({ message: "Template deleted" });
   } catch (error) {
     if (error instanceof NotFoundError) return notFound("Template");
