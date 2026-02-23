@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import { queryKeys } from "@/lib/api"
+import { queryKeys, api } from "@/lib/api"
 
 type NavItem = {
   href: string;
@@ -59,11 +59,10 @@ function useUserRoles() {
   return useQuery<{ isCoach: boolean; isClient: boolean; pendingInvites: number }>({
     queryKey: ["user", "roles"],
     queryFn: async () => {
-      const res = await fetch("/api/user/roles");
-      if (!res.ok) throw new Error("Failed");
-      return res.json();
+      // Local-first: no coaching/program roles for now
+      return { isCoach: false, isClient: false, pendingInvites: 0 };
     },
-    staleTime: 60_000,
+    staleTime: Infinity,
   });
 }
 
@@ -233,11 +232,7 @@ export function BottomNav() {
   // Check for an active (in-progress) workout
   const { data: workouts } = useQuery<{ id: string; status: string }[]>({
     queryKey: queryKeys.workouts.all,
-    queryFn: async () => {
-      const res = await fetch("/api/workouts")
-      if (!res.ok) return []
-      return res.json()
-    },
+    queryFn: () => api.workouts.list(),
     staleTime: 5_000,
     refetchOnWindowFocus: true,
   })
