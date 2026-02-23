@@ -19,16 +19,10 @@ export function useUser() {
     },
   });
 
-  const changePassword = useMutation({
-    mutationFn: (data: { currentPassword: string; newPassword: string }) =>
-      api.user.changePassword(data),
-  });
-
   return {
     data: query.data,
     isLoading: query.isLoading,
     error: query.error,
     updateSettings,
-    changePassword,
   };
 }

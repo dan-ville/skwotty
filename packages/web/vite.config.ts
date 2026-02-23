@@ -14,4 +14,7 @@ export default defineConfig({
       "@": "/src",
     },
   },
+  worker: {
+    format: "es",
+  },
 })

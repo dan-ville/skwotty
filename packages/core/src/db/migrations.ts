@@ -1,23 +1,7 @@
-import { readFileSync } from "fs"
-import { join, dirname } from "path"
-import { fileURLToPath } from "url"
-
 export interface Migration {
   version: number
   description: string
   up: string
-}
-
-// Load schema.sql at module load time (works in Node environments)
-// For browser/WASM contexts, the schema is also exported as a string constant
-function loadSchemaSQL(): string {
-  try {
-    const __dirname = dirname(fileURLToPath(import.meta.url))
-    return readFileSync(join(__dirname, "schema.sql"), "utf-8")
-  } catch {
-    // Fallback for bundled environments — the SQL is embedded in SCHEMA_V1
-    return SCHEMA_V1
-  }
 }
 
 export const SCHEMA_V1 = `-- Schema version: 1
