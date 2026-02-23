@@ -1,0 +1,1064 @@
+import { useState, useEffect } from "react"
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query"
+import { useRouter } from "@tanstack/react-router"
+import {
+  useForm,
+  useFieldArray,
+  FormProvider,
+} from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import {
+  Plus,
+  X,
+  Save,
+  Check,
+  Timer,
+  Flame,
+  Clock,
+  Dumbbell,
+  Weight,
+  Pencil,
+  Trash2,
+} from "lucide-react"
+import {
+  cn,
+  formatDuration,
+  calculateVolume,
+} from "@/lib/utils"
+import { v4 as uuid } from "uuid"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { CreateExerciseModal } from "@/components/exercises/create-exercise-modal"
+import { workoutBuilderFormSchema } from "@/lib/validators"
+import { ExercisePickerModal } from "../exercise-picker-modal"
+import { MobileLiveWorkout } from "./mobile/mobile-live-workout"
+import { WorkoutHeader } from "../workout-header"
+import { StatCard } from "@/components/ui/stat-card"
+import { useToast } from "@/components/ui/toast"
+import { useTimer, useRestTimer } from "@/lib/hooks"
+import {
+  useWorkout,
+  useExercises,
+  useUser,
+  type Exercise,
+  type WorkoutExerciseData,
+} from "@/lib/api"
+import { makeDefaultSets, type WorkoutBuilderFormData } from "./types"
+import { BatchExerciseCard } from "./batch-exercise-card"
+import { LiveExerciseCard } from "./live-exercise-card"
+import { ReadOnlyExerciseCard } from "./completed-read-only-card"
+import { EditableExerciseCard } from "./completed-editable-card"
+import {
+  FinishWorkoutModal,
+  CancelWorkoutModal,
+  DeleteWorkoutModal,
+  RestTimerBanner,
+} from "./modals"
+
+// ── Types ──
+
+export type BuilderMode = "template" | "planned" | "log" | "live" | "completed"
+
+type WorkoutBuilderProps = {
+  workoutId?: string
+  mode: BuilderMode
+  onSave?: (workout: { id: string; name: string }) => void
+  onClose?: () => void
+}
+
+// ══════════════════════════════════════════════
+// ── MAIN COMPONENT ──
+// ══════════════════════════════════════════════
+
+export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuilderProps) {
+  const router = useRouter()
+  const { toast } = useToast()
+  const isBatchMode = mode === "template" || mode === "planned" || mode === "log"
+
+  // ── Shared state ──
+  const [showExercisePicker, setShowExercisePicker] = useState(false)
+  const [isWarmupPicker, setIsWarmupPicker] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [showCreateExercise, setShowCreateExercise] = useState(false)
+
+  // ── Live mode state ──
+  const [showComplete, setShowComplete] = useState(false)
+  const [showCancel, setShowCancel] = useState(false)
+
+  // ── Completed mode state ──
+  const [isEditMode, setIsEditMode] = useState(false)
+  const [editName, setEditName] = useState("")
+  const [showDelete, setShowDelete] = useState(false)
+
+  // ── Mobile detection ──
+  const isMobile = useIsMobile()
+
+  // ── Log mode state ──
+  const [logDate, setLogDate] = useState(() => {
+    const now = new Date()
+    return now.toISOString().slice(0, 10)
+  })
+
+  // ── Batch mode state ──
+  const [nextSupersetGroup, setNextSupersetGroup] = useState(1)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+  )
+
+  // ── Data hooks (live/completed modes) ──
+  const { data: userSettings } = useUser()
+
+  const workout = useWorkout(workoutId ?? "", {
+    onComplete: () => router.navigate({ to: `/workout/${workoutId}` }),
+    onCancel: () => onClose ? onClose() : router.navigate({ to: "/dashboard" }),
+    onDelete: () =>
+      onClose
+        ? onClose()
+        : mode === "template"
+          ? router.navigate({ to: "/templates" })
+          : router.navigate({ to: "/dashboard" }),
+    onError: (action) => toast(`Failed to ${action}`, "error"),
+  })
+
+  const { data: availableExercises } = useExercises({
+    search: searchQuery,
+    enabled: showExercisePicker,
+  })
+
+  // ── Timer (live mode) ──
+  const isActive = mode === "live" && workout.data?.status === "in_progress"
+  const startTime = workout.data?.startedAt
+    ? new Date(workout.data.startedAt).getTime()
+    : Date.now()
+  const elapsed = isActive ? Math.floor((Date.now() - startTime) / 1000) : 0
+  const { seconds: timerSeconds } = useTimer(isActive, elapsed)
+  const { restSeconds, isResting, startRest, skipRest } = useRestTimer(
+    userSettings?.defaultRestSec ?? 90,
+  )
+
+  // ── Batch mode form ──
+  const methods = useForm<WorkoutBuilderFormData>({
+    resolver: zodResolver(workoutBuilderFormSchema),
+    defaultValues: { name: "", description: "", exercises: [] },
+  })
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = methods
+  const { fields, append, remove, move, insert } = useFieldArray({
+    control,
+    name: "exercises",
+  })
+
+  // Load existing workout into form (batch mode)
+  const { data: existingData } = useQuery({
+    queryKey: ["workout", workoutId],
+    queryFn: async () => {
+      if (!workoutId) return null
+      const res = await fetch(`/api/workouts/${workoutId}`)
+      if (!res.ok) throw new Error("Failed to fetch")
+      return res.json()
+    },
+    enabled: !!workoutId && isBatchMode,
+  })
+
+  useEffect(() => {
+    if (existingData && isBatchMode) {
+      reset({
+        name: existingData.name,
+        description: existingData.description || "",
+        exercises: existingData.exercises.map((e: WorkoutExerciseData) => ({
+          uid: e.id,
+          exerciseId: e.exercise.id,
+          exerciseName: e.exercise.name,
+          equipment: e.exercise.equipment,
+          isBodyweight: e.exercise.isBodyweight ?? false,
+          order: e.order,
+          restSeconds: e.restSeconds ?? 90,
+          supersetGroup: e.supersetGroup,
+          notes: e.notes ?? "",
+          sets:
+            e.sets.length > 0
+              ? e.sets.map((s) => ({
+                  uid: s.id,
+                  setNumber: s.setNumber,
+                  setType: s.setType as
+                    | "warmup"
+                    | "working"
+                    | "drop"
+                    | "amrap"
+                    | "failure",
+                  weight: s.weight,
+                  reps: s.reps,
+                  rpe: s.rpe,
+                }))
+              : makeDefaultSets(3),
+        })),
+      })
+    }
+  }, [existingData, isBatchMode, reset])
+
+  // Completed mode: sync edit name
+  useEffect(() => {
+    if (workout.data) setEditName(workout.data.name)
+  }, [workout.data])
+
+  // ── Batch save mutation ──
+  const saveMutation = useMutation({
+    mutationFn: async (data: WorkoutBuilderFormData) => {
+      const exercises = data.exercises.map((e, i) => ({
+        exerciseId: e.exerciseId,
+        order: i,
+        restSeconds: e.restSeconds,
+        supersetGroup: e.supersetGroup,
+        notes: e.notes,
+        sets: e.sets.map((s, si) => ({
+          setNumber: si + 1,
+          setType: s.setType,
+          weight: s.weight,
+          reps: s.reps,
+          rpe: s.rpe,
+        })),
+      }))
+
+      if (mode === "log" && workoutId) {
+        // Log mode: send exercises + status: "completed" + dates in a single PUT
+        const logDateObj = new Date(logDate + "T12:00:00")
+        const body = {
+          name: data.name,
+          description: data.description,
+          status: "completed",
+          startedAt: logDateObj.toISOString(),
+          completedAt: logDateObj.toISOString(),
+          exercises,
+        }
+        const res = await fetch(`/api/workouts/${workoutId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error("Failed to save")
+        return res.json()
+      }
+
+      const body = {
+        name: data.name,
+        description: data.description,
+        status: mode === "template" ? "template" : "planned",
+        exercises,
+      }
+
+      const url = workoutId ? `/api/workouts/${workoutId}` : "/api/workouts"
+      const method = workoutId ? "PUT" : "POST"
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) throw new Error("Failed to save")
+      return res.json()
+    },
+    onSuccess: (result) => {
+      if (onSave) {
+        onSave({ id: result.id, name: result.name })
+      } else if (mode === "log") {
+        router.navigate({ to: `/workout/${result.id}` })
+      } else if (mode === "template") {
+        router.navigate({ to: "/templates" })
+      } else {
+        router.navigate({ to: "/dashboard" })
+      }
+    },
+  })
+
+  // ── Batch mode handlers ──
+  function addExercise(exercise: Exercise) {
+    append({
+      uid: uuid(),
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      equipment: exercise.equipment,
+      isBodyweight: exercise.isBodyweight ?? false,
+      order: fields.length,
+      restSeconds: 90,
+      supersetGroup: null,
+      notes: "",
+      sets: makeDefaultSets(3),
+    })
+    setShowExercisePicker(false)
+    setSearchQuery("")
+  }
+
+  function handleBatchDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (over && active.id !== over.id) {
+      const oldIndex = fields.findIndex((f) => f.uid === active.id)
+      const newIndex = fields.findIndex((f) => f.uid === over.id)
+      move(oldIndex, newIndex)
+    }
+  }
+
+  function duplicateExercise(index: number) {
+    const current = watch(`exercises.${index}`)
+    insert(index + 1, {
+      ...current,
+      uid: uuid(),
+      sets: current.sets.map((s) => ({ ...s, uid: uuid() })),
+    })
+  }
+
+  function toggleSuperset(index: number) {
+    const current = watch(`exercises.${index}`)
+    if (current.supersetGroup !== null) {
+      setValue(`exercises.${index}.supersetGroup`, null, { shouldDirty: true })
+    } else {
+      setValue(`exercises.${index}.supersetGroup`, nextSupersetGroup, {
+        shouldDirty: true,
+      })
+      setNextSupersetGroup((g) => g + 1)
+    }
+  }
+
+  const watchedExercises = watch("exercises")
+
+  // ── Live mode handlers ──
+  function handleStartRest(exerciseRestSeconds?: number | null) {
+    startRest(exerciseRestSeconds ?? userSettings?.defaultRestSec ?? 90)
+  }
+
+  function handleLiveDragEnd(event: DragEndEvent) {
+    if (!workout.data) return
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+
+    const allExercises = [...workout.data.exercises].sort(
+      (a, b) => a.order - b.order,
+    )
+    const activeEx = allExercises.find((e) => e.id === active.id)
+    if (!activeEx) return
+
+    const sectionExercises = allExercises.filter(
+      (e) => e.isWarmup === activeEx.isWarmup,
+    )
+    const otherExercises = allExercises.filter(
+      (e) => e.isWarmup !== activeEx.isWarmup,
+    )
+    const oldIndex = sectionExercises.findIndex((e) => e.id === active.id)
+    const newIndex = sectionExercises.findIndex((e) => e.id === over.id)
+    if (oldIndex === -1 || newIndex === -1) return
+
+    const reordered = [...sectionExercises]
+    const [moved] = reordered.splice(oldIndex, 1)
+    reordered.splice(newIndex, 0, moved)
+
+    const combined = activeEx.isWarmup
+      ? [...reordered, ...otherExercises]
+      : [...otherExercises, ...reordered]
+    workout.reorderExercises.mutate(combined.map((e) => e.id))
+  }
+
+  function handleExerciseSelect(ex: {
+    id: string
+    name: string
+    equipment: string
+    isBodyweight: boolean
+  }) {
+    if (isBatchMode) {
+      addExercise(ex as Exercise)
+    } else {
+      workout.addExercise.mutate(
+        {
+          exerciseId: ex.id,
+          isWarmup: isWarmupPicker,
+          exerciseInfo: {
+            id: ex.id,
+            name: ex.name,
+            equipment: ex.equipment,
+            isBodyweight: ex.isBodyweight,
+          },
+        },
+        {
+          onSuccess: () => {
+            setShowExercisePicker(false)
+            setSearchQuery("")
+          },
+        },
+      )
+    }
+  }
+
+  // ── Loading ──
+  if (workoutId && !isBatchMode && workout.isLoading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    )
+  }
+
+  if (workoutId && !isBatchMode && !workout.data) return null
+
+  // ══════════════════════════════════════════════
+  // ── BATCH MODE RENDER (template / planned) ──
+  // ══════════════════════════════════════════════
+  if (isBatchMode) {
+    const title =
+      mode === "log"
+        ? "Log Workout"
+        : mode === "template"
+          ? workoutId
+            ? "Edit Template"
+            : "New Template"
+          : workoutId
+            ? "Edit Planned Workout"
+            : "Plan Workout"
+
+    return (
+      <FormProvider {...methods}>
+        <div className="mx-auto max-w-3xl p-4 md:p-6">
+          <WorkoutHeader title={title} onBack={() => onClose ? onClose() : router.history.back()} />
+
+          <form
+            onSubmit={handleSubmit((data) => saveMutation.mutate(data))}
+            className="space-y-4"
+          >
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">
+                {mode === "template" ? "Template Name" : "Workout Name"}
+              </label>
+              <input
+                type="text"
+                {...register("name")}
+                className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
+                placeholder={
+                  mode === "template"
+                    ? "e.g. Push Day, Upper Body A"
+                    : "e.g. Monday Workout"
+                }
+              />
+              {errors.name && (
+                <p className="text-xs text-destructive mt-1">
+                  {errors.name.message}
+                </p>
+              )}
+            </div>
+
+            {mode === "template" && (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">
+                  Description (optional)
+                </label>
+                <input
+                  type="text"
+                  {...register("description")}
+                  className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
+                  placeholder="Brief description"
+                />
+              </div>
+            )}
+
+            {mode === "log" && (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium">
+                  Date Performed
+                </label>
+                <input
+                  type="date"
+                  value={logDate}
+                  onChange={(e) => setLogDate(e.target.value)}
+                  className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                Exercises
+              </label>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleBatchDragEnd}
+              >
+                <SortableContext
+                  items={fields.map((f) => f.uid)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-3">
+                    {fields.map((field, index) => (
+                      <BatchExerciseCard
+                        key={field.id}
+                        index={index}
+                        item={watchedExercises[index] ?? field}
+                        onRemove={() => remove(index)}
+                        onDuplicate={() => duplicateExercise(index)}
+                        onToggleSuperset={() => toggleSuperset(index)}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
+
+              {errors.exercises?.root && (
+                <p className="text-xs text-destructive mt-1">
+                  {errors.exercises.root.message}
+                </p>
+              )}
+              {errors.exercises?.message && (
+                <p className="text-xs text-destructive mt-1">
+                  {errors.exercises.message}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowExercisePicker(true)}
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+              >
+                <Plus className="h-5 w-5" />
+                Add Exercise
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={saveMutation.isPending}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            >
+              {mode === "log" ? (
+                <>
+                  <Check className="h-5 w-5" />
+                  {saveMutation.isPending ? "Logging..." : "Log Workout"}
+                </>
+              ) : mode === "template" ? (
+                <>
+                  <Save className="h-5 w-5" />
+                  {saveMutation.isPending ? "Saving..." : "Save Template"}
+                </>
+              ) : (
+                <>
+                  <Save className="h-5 w-5" />
+                  {saveMutation.isPending ? "Saving..." : "Save Workout"}
+                </>
+              )}
+            </button>
+
+            {(mode === "planned" || mode === "log") && workoutId && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm("Discard this draft? This cannot be undone.")) {
+                    workout.remove.mutate()
+                  }
+                }}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl font-medium text-destructive transition-colors hover:bg-destructive/10"
+              >
+                <Trash2 className="h-5 w-5" />
+                Discard Draft
+              </button>
+            )}
+          </form>
+
+          <ExercisePickerModal
+            open={showExercisePicker}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            exercises={availableExercises}
+            onSelect={handleExerciseSelect}
+            onClose={() => {
+              setShowExercisePicker(false)
+              setSearchQuery("")
+            }}
+            onCreateNew={() => setShowCreateExercise(true)}
+          />
+          <CreateExerciseModal
+            open={showCreateExercise}
+            onClose={() => setShowCreateExercise(false)}
+            initialName={searchQuery}
+            onCreated={(exercise) => {
+              addExercise({
+                id: exercise.id,
+                name: exercise.name,
+                category: exercise.category,
+                primaryMuscles: exercise.primaryMuscles,
+                equipment: exercise.equipment,
+                isBodyweight: exercise.isBodyweight,
+                secondaryMuscles: "",
+                instructions: "",
+                isCustom: true,
+              })
+              setShowCreateExercise(false)
+            }}
+          />
+        </div>
+      </FormProvider>
+    )
+  }
+
+  // ══════════════════════════════════════════════
+  // ── LIVE MODE RENDER ──
+  // ══════════════════════════════════════════════
+  if (mode === "live") {
+    const data = workout.data!
+
+    // Redirect if wrong status
+    if (data.status === "planned") {
+      router.navigate({ to: `/workout/${workoutId}/edit`, replace: true })
+      return null
+    }
+
+    // ── Mobile wizard mode ──
+    if (isMobile) {
+      return (
+        <>
+          <MobileLiveWorkout
+            data={data}
+            workoutId={workoutId!}
+            timerSeconds={timerSeconds}
+            isResting={isResting}
+            restSeconds={restSeconds}
+            onStartRest={handleStartRest}
+            onSkipRest={skipRest}
+            onShowComplete={() => setShowComplete(true)}
+            onShowCancel={() => setShowCancel(true)}
+            onAddExercise={(isWarmup) => {
+              setIsWarmupPicker(isWarmup)
+              setShowExercisePicker(true)
+            }}
+            workout={workout}
+          />
+          <ExercisePickerModal
+            open={showExercisePicker}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            exercises={availableExercises}
+            onSelect={handleExerciseSelect}
+            onClose={() => {
+              setShowExercisePicker(false)
+              setSearchQuery("")
+            }}
+            onCreateNew={() => setShowCreateExercise(true)}
+          />
+          <FinishWorkoutModal
+            open={showComplete}
+            timerSeconds={timerSeconds}
+            completedSets={data.exercises.reduce(
+              (t, e) => t + e.sets.filter((s) => s.completed).length,
+              0,
+            )}
+            isPending={workout.complete.isPending}
+            onCancel={() => setShowComplete(false)}
+            onConfirm={() => workout.complete.mutate()}
+          />
+          <CancelWorkoutModal
+            open={showCancel}
+            isPending={workout.cancel.isPending}
+            onClose={() => setShowCancel(false)}
+            onConfirm={() => workout.cancel.mutate()}
+          />
+          <CreateExerciseModal
+            open={showCreateExercise}
+            onClose={() => setShowCreateExercise(false)}
+            initialName={searchQuery}
+            onCreated={(exercise) => {
+              workout.addExercise.mutate({
+                exerciseId: exercise.id,
+                isWarmup: isWarmupPicker,
+                exerciseInfo: {
+                  id: exercise.id,
+                  name: exercise.name,
+                  equipment: exercise.equipment ?? "barbell",
+                  isBodyweight: exercise.isBodyweight,
+                },
+              })
+              setShowCreateExercise(false)
+            }}
+          />
+        </>
+      )
+    }
+
+    // ── Desktop live mode ──
+    const sortedExercises = [...data.exercises].sort(
+      (a, b) => a.order - b.order,
+    )
+    const warmupExercises = sortedExercises.filter((e) => e.isWarmup)
+    const workingExercises = sortedExercises.filter((e) => !e.isWarmup)
+    const completedSets = data.exercises.reduce(
+      (t, e) => t + e.sets.filter((s) => s.completed).length,
+      0,
+    )
+
+    return (
+      <div className="mx-auto max-w-3xl p-4 pb-32 md:p-6">
+        <div className="mb-4 rounded-xl bg-card border border-border p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-lg font-bold">{data.name}</h1>
+              <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                <Timer className="h-4 w-4" />
+                <span className="font-mono text-lg font-bold text-foreground">
+                  {formatDuration(timerSeconds)}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowCancel(true)}
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
+                title="Cancel workout"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <button
+                onClick={() => setShowComplete(true)}
+                className="flex h-11 items-center gap-2 rounded-xl bg-success px-4 font-semibold text-white transition-colors hover:bg-success/90"
+              >
+                <Check className="h-5 w-5" />
+                Finish
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {isResting && (
+          <RestTimerBanner restSeconds={restSeconds} onSkip={skipRest} />
+        )}
+
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleLiveDragEnd}
+        >
+          {warmupExercises.length > 0 && (
+            <div className="mb-4">
+              <div className="mb-2 flex items-center gap-2">
+                <Flame className="h-4 w-4 text-amber-500" />
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-500">
+                  Warm Up
+                </h2>
+              </div>
+              <SortableContext
+                items={warmupExercises.map((e) => e.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="space-y-4">
+                  {warmupExercises.map((exercise) => (
+                    <LiveExerciseCard
+                      key={exercise.id}
+                      exercise={exercise}
+                      workoutId={workoutId!}
+                      isWarmupCard
+                      onRemove={() => {
+                        if (confirm(`Remove ${exercise.exercise.name}?`))
+                          workout.removeExercise.mutate(exercise.id)
+                      }}
+                      onStartRest={handleStartRest}
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </div>
+          )}
+
+          <button
+            onClick={() => {
+              setIsWarmupPicker(true)
+              setShowExercisePicker(true)
+            }}
+            className="mb-6 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
+          >
+            <Plus className="h-4 w-4" />
+            Add Warm Up
+          </button>
+
+          {workingExercises.length > 0 && warmupExercises.length > 0 && (
+            <div className="mb-2 flex items-center gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Working Sets
+              </h2>
+            </div>
+          )}
+
+          <SortableContext
+            items={workingExercises.map((e) => e.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="space-y-4">
+              {workingExercises.map((exercise) => (
+                <LiveExerciseCard
+                  key={exercise.id}
+                  exercise={exercise}
+                  workoutId={workoutId!}
+                  onRemove={() => {
+                    if (confirm(`Remove ${exercise.exercise.name}?`))
+                      workout.removeExercise.mutate(exercise.id)
+                  }}
+                  onStartRest={handleStartRest}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+
+        <button
+          onClick={() => {
+            setIsWarmupPicker(false)
+            setShowExercisePicker(true)
+          }}
+          className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border text-lg font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+        >
+          <Plus className="h-6 w-6" />
+          Add Exercise
+        </button>
+
+        <ExercisePickerModal
+          open={showExercisePicker}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          exercises={availableExercises}
+          onSelect={handleExerciseSelect}
+          onClose={() => {
+            setShowExercisePicker(false)
+            setSearchQuery("")
+          }}
+          onCreateNew={() => setShowCreateExercise(true)}
+        />
+        <FinishWorkoutModal
+          open={showComplete}
+          timerSeconds={timerSeconds}
+          completedSets={completedSets}
+          isPending={workout.complete.isPending}
+          onCancel={() => setShowComplete(false)}
+          onConfirm={() => workout.complete.mutate()}
+        />
+        <CancelWorkoutModal
+          open={showCancel}
+          isPending={workout.cancel.isPending}
+          onClose={() => setShowCancel(false)}
+          onConfirm={() => workout.cancel.mutate()}
+        />
+        <CreateExerciseModal
+          open={showCreateExercise}
+          onClose={() => setShowCreateExercise(false)}
+          initialName={searchQuery}
+          onCreated={(exercise) => {
+            workout.addExercise.mutate({
+              exerciseId: exercise.id,
+              isWarmup: isWarmupPicker,
+              exerciseInfo: {
+                id: exercise.id,
+                name: exercise.name,
+                equipment: exercise.equipment ?? "barbell",
+                isBodyweight: exercise.isBodyweight,
+              },
+            })
+            setShowCreateExercise(false)
+          }}
+        />
+      </div>
+    )
+  }
+
+  // ══════════════════════════════════════════════
+  // ── COMPLETED MODE RENDER ──
+  // ══════════════════════════════════════════════
+  const data = workout.data!
+
+  // Redirect if wrong status
+  if (data.status === "in_progress") {
+    router.navigate({ to: `/workout/${workoutId}/live`, replace: true })
+    return null
+  }
+  if (data.status === "planned") {
+    router.navigate({ to: `/workout/${workoutId}/edit`, replace: true })
+    return null
+  }
+
+  const totalVolume = data.exercises.reduce(
+    (total, ex) => total + calculateVolume(ex.sets),
+    0,
+  )
+  const totalSets = data.exercises.reduce(
+    (t, e) => t + e.sets.filter((s) => s.completed).length,
+    0,
+  )
+
+  return (
+    <div className="mx-auto max-w-3xl p-4 md:p-6">
+      <WorkoutHeader
+        title={isEditMode ? "" : data.name}
+        subtitle={
+          <>
+            {isEditMode && (
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                onBlur={() => {
+                  if (editName.trim() && editName !== data.name)
+                    workout.updateSet
+                  /* use update name directly */ fetch(
+                    `/api/workouts/${workoutId}`,
+                    {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ name: editName.trim() }),
+                    },
+                  )
+                }}
+                className="w-full rounded-lg border border-border bg-secondary px-3 py-1.5 text-xl font-bold outline-none focus:border-primary"
+              />
+            )}
+            {!isEditMode && data.startedAt && (
+              <p className="text-sm text-muted-foreground">
+                {new Date(data.startedAt).toLocaleDateString("en-US", {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </p>
+            )}
+          </>
+        }
+        onBack={() => router.navigate({ to: "/dashboard" })}
+        rightAction={
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setShowDelete(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+              title="Delete workout"
+            >
+              <Trash2 className="h-5 w-5" />
+            </button>
+            <button
+              onClick={() => setIsEditMode(!isEditMode)}
+              className={cn(
+                "flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
+                isEditMode
+                  ? "bg-primary text-white"
+                  : "text-muted-foreground hover:bg-secondary",
+              )}
+              title={isEditMode ? "Done editing" : "Edit workout"}
+            >
+              {isEditMode ? (
+                <Check className="h-5 w-5" />
+              ) : (
+                <Pencil className="h-5 w-5" />
+              )}
+            </button>
+          </div>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-3 gap-3">
+        <StatCard
+          icon={<Clock className="h-5 w-5 text-blue-500" />}
+          value={
+            data.startedAt &&
+            (data as { durationSec?: number | null }).durationSec
+              ? formatDuration((data as { durationSec: number }).durationSec)
+              : "—"
+          }
+          label="Duration"
+        />
+        <StatCard
+          icon={<Weight className="h-5 w-5 text-green-500" />}
+          value={totalVolume > 0 ? `${(totalVolume / 1000).toFixed(1)}k` : "—"}
+          label="Volume (lbs)"
+        />
+        <StatCard
+          icon={<Dumbbell className="h-5 w-5 text-purple-500" />}
+          value={String(totalSets)}
+          label="Sets"
+        />
+      </div>
+
+      <div className="space-y-4">
+        {data.exercises
+          .sort((a, b) => a.order - b.order)
+          .map((ex) =>
+            isEditMode ? (
+              <EditableExerciseCard
+                key={ex.id}
+                exercise={ex}
+                workoutId={workoutId!}
+                onRemove={() => {
+                  if (confirm(`Remove ${ex.exercise.name}?`))
+                    workout.removeExercise.mutate(ex.id)
+                }}
+              />
+            ) : (
+              <ReadOnlyExerciseCard key={ex.id} exercise={ex} />
+            ),
+          )}
+      </div>
+
+      {isEditMode && (
+        <button
+          onClick={() => setShowExercisePicker(true)}
+          className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border text-lg font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+        >
+          <Plus className="h-6 w-6" />
+          Add Exercise
+        </button>
+      )}
+
+      <ExercisePickerModal
+        open={showExercisePicker}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        exercises={availableExercises}
+        onSelect={handleExerciseSelect}
+        onClose={() => {
+          setShowExercisePicker(false)
+          setSearchQuery("")
+        }}
+        onCreateNew={() => setShowCreateExercise(true)}
+      />
+      <CreateExerciseModal
+        open={showCreateExercise}
+        onClose={() => setShowCreateExercise(false)}
+        initialName={searchQuery}
+        onCreated={(exercise) => {
+          workout.addExercise.mutate({
+            exerciseId: exercise.id,
+            isWarmup: false,
+            exerciseInfo: {
+              id: exercise.id,
+              name: exercise.name,
+              equipment: exercise.equipment ?? "barbell",
+              isBodyweight: exercise.isBodyweight,
+            },
+          })
+          setShowCreateExercise(false)
+        }}
+      />
+      <DeleteWorkoutModal
+        open={showDelete}
+        isPending={workout.remove.isPending}
+        onClose={() => setShowDelete(false)}
+        onConfirm={() => workout.remove.mutate()}
+      />
+    </div>
+  )
+}
