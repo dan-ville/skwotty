@@ -43,3 +43,6 @@ export * from "./constants";
 
 // Errors
 export * from "./errors";
+
+// Database (local SQLite)
+export * from "./db";
