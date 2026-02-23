@@ -1,6 +1,6 @@
 export type * from "./types";
 export { queryKeys } from "./keys";
-export { api, ApiError, initApi } from "./client";
+export { api, initApi } from "./client";
 export {
   useWorkout,
   useWorkouts,
