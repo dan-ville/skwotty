@@ -3,9 +3,11 @@ import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
 import { VitePWA } from "vite-plugin-pwa"
+import sqlocal from "sqlocal/vite"
 
 export default defineConfig({
   plugins: [
+    sqlocal(),
     TanStackRouterVite(),
     react(),
     tailwindcss(),
