@@ -167,7 +167,22 @@ export const migrations: Migration[] = [
     description: "Initial schema",
     up: SCHEMA_V1,
   },
-  // Future migrations added here — always additive
+  {
+    version: 2,
+    description: "Add media table",
+    up: `CREATE TABLE IF NOT EXISTS media (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL DEFAULT 'photo',
+  filename TEXT NOT NULL,
+  path TEXT NOT NULL,
+  thumbnail_path TEXT,
+  mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+  entity_type TEXT,
+  entity_id TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);\nCREATE INDEX IF NOT EXISTS idx_media_user_id ON media(user_id);\nCREATE INDEX IF NOT EXISTS idx_media_entity ON media(entity_type, entity_id)`,
+  },
 ]
 
 export interface SqliteDatabase {

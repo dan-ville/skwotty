@@ -74,6 +74,25 @@ async function initDatabaseManually(sq: SQLocal, deviceUserId: string): Promise<
     console.log("Applied migration v1: Initial schema")
   }
 
+  if (currentVersion < 2) {
+    await sq.exec(`CREATE TABLE IF NOT EXISTS media (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type TEXT NOT NULL DEFAULT 'photo',
+      filename TEXT NOT NULL,
+      path TEXT NOT NULL,
+      thumbnail_path TEXT,
+      mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+      entity_type TEXT,
+      entity_id TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`)
+    await sq.exec(`CREATE INDEX IF NOT EXISTS idx_media_user_id ON media(user_id)`)
+    await sq.exec(`CREATE INDEX IF NOT EXISTS idx_media_entity ON media(entity_type, entity_id)`)
+    await sq.sql`INSERT INTO _schema_version (version) VALUES (2)`
+    console.log("Applied migration v2: Media table")
+  }
+
   // Create device user if doesn't exist
   const existingUser = await sq.sql`SELECT id FROM users WHERE id = ${deviceUserId}`
   if (existingUser.length === 0) {

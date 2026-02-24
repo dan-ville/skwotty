@@ -35,7 +35,7 @@ describe("runMigrations", () => {
     const row = db.get<{ version: number }>(
       "SELECT MAX(version) as version FROM _schema_version"
     )
-    expect(row?.version).toBe(1)
+    expect(row?.version).toBe(2)
   })
 
   it("creates all expected tables", async () => {
@@ -55,6 +55,7 @@ describe("runMigrations", () => {
     expect(tableNames).toContain("program_workouts")
     expect(tableNames).toContain("coaching_invites")
     expect(tableNames).toContain("coach_clients")
+    expect(tableNames).toContain("media")
   })
 
   it("is idempotent — running twice does not fail", async () => {
@@ -63,7 +64,7 @@ describe("runMigrations", () => {
     const row = db.get<{ version: number }>(
       "SELECT MAX(version) as version FROM _schema_version"
     )
-    expect(row?.version).toBe(1)
+    expect(row?.version).toBe(2)
   })
 
   it("creates indexes", async () => {
