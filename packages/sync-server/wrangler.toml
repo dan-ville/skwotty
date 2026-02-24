@@ -1,0 +1,12 @@
+name = "skwotty-sync"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "skwotty-sync"
+database_id = "TODO_CREATE_VIA_WRANGLER_D1_CREATE"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "skwotty-media"
