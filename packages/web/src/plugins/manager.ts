@@ -113,6 +113,14 @@ export class PluginManager {
     return Array.from(this.plugins.values()).map((p) => p.manifest)
   }
 
+  listPlugins(): { id: string; manifest: PluginManifest; enabled: boolean }[] {
+    return Array.from(this.plugins.entries()).map(([id, p]) => ({
+      id,
+      manifest: p.manifest,
+      enabled: p.enabled,
+    }))
+  }
+
   getRegisteredViews(): ViewRegistration[] {
     return [...this.registrations.views]
   }
