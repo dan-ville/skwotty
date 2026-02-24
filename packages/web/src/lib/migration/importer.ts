@@ -1,0 +1,315 @@
+/**
+ * Migration Importer — parses export JSON and inserts into local SQLite.
+ * Runs all inserts in a logical sequence to respect foreign key constraints.
+ */
+import type { SQLocal } from "sqlocal"
+
+export interface MigrationData {
+  version: number
+  exportedAt: string
+  user: {
+    email: string
+    name: string | null
+    settings: {
+      unitSystem: string
+      defaultRestSec: number
+      showRpe: boolean
+      showRir: boolean
+      bodyweight: number | null
+      defaultRepsMin: number
+      defaultRepsMax: number
+      defaultSets: number
+      isCoach: boolean
+    }
+  }
+  exercises: Array<{
+    id: string
+    name: string
+    category: string
+    primaryMuscles: string
+    secondaryMuscles: string
+    equipment: string
+    instructions: string
+    isCustom: boolean
+    isBodyweight: boolean
+  }>
+  workouts: Array<{
+    id: string
+    name: string
+    description: string
+    status: string
+    startedAt: string | null
+    completedAt: string | null
+    durationSec: number | null
+    notes: string
+    bodyweight: number | null
+    exercises: Array<{
+      id: string
+      exerciseId: string
+      order: number
+      supersetGroup: number | null
+      notes: string
+      isWarmup: boolean
+      restSeconds: number | null
+      weightUnit: string
+      sets: Array<{
+        id: string
+        setNumber: number
+        setType: string
+        weight: number | null
+        reps: number | null
+        rpe: number | null
+        rir: number | null
+        completed: boolean
+        isBodyweight: boolean
+      }>
+    }>
+  }>
+  templates: Array<{
+    id: string
+    name: string
+    description: string
+    exercises: Array<{
+      id: string
+      exerciseId: string
+      order: number
+      supersetGroup: number | null
+      notes: string
+      restSeconds: number | null
+      weightUnit: string
+      sets: Array<{
+        setNumber: number
+        setType: string
+        weight: number | null
+        reps: number | null
+        rpe: number | null
+      }>
+    }>
+  }>
+  personalRecords: Array<{
+    id: string
+    exerciseId: string
+    recordType: string
+    value: number
+    achievedAt: string
+  }>
+  programs: Array<{
+    id: string
+    name: string
+    description: string
+    startDate: string
+    weeks: number
+    status: string
+    workouts: Array<{
+      id: string
+      name: string
+      dayOfWeek: number
+      weekNumber: number
+      order: number
+      sourceWorkoutId: string | null
+    }>
+  }>
+  coaching: {
+    relationships: Array<{
+      id: string
+      coachId: string
+      clientId: string
+      status: string
+    }>
+    invites: Array<{
+      id: string
+      email: string
+      token: string
+      claimedAt: string | null
+    }>
+  }
+}
+
+function esc(s: string): string {
+  return s.replace(/'/g, "''")
+}
+
+function sqlVal(v: unknown): string {
+  if (v === null || v === undefined) return "NULL"
+  if (typeof v === "number") return String(v)
+  if (typeof v === "boolean") return v ? "1" : "0"
+  return `'${esc(String(v))}'`
+}
+
+export interface ImportSummary {
+  exercises: number
+  workouts: number
+  templates: number
+  personalRecords: number
+  programs: number
+}
+
+/** Parse and validate the export JSON */
+export function parseExportData(json: string): MigrationData {
+  const data = JSON.parse(json)
+  if (!data.version || !data.user || !data.exercises) {
+    throw new Error("Invalid export format")
+  }
+  return data as MigrationData
+}
+
+/** Get a summary of what will be imported */
+export function getImportSummary(data: MigrationData): ImportSummary {
+  return {
+    exercises: data.exercises.length,
+    workouts: data.workouts.length,
+    templates: data.templates.length,
+    personalRecords: data.personalRecords.length,
+    programs: data.programs.length,
+  }
+}
+
+/** Import all data into local SQLite */
+export async function importData(
+  sq: SQLocal,
+  userId: string,
+  data: MigrationData,
+  onProgress?: (step: string, current: number, total: number) => void,
+): Promise<ImportSummary> {
+  const total =
+    data.exercises.length +
+    data.workouts.length +
+    data.templates.length +
+    data.personalRecords.length +
+    data.programs.length
+  let current = 0
+
+  // 1. Update user settings
+  const s = data.user.settings
+  await sq.exec(
+    `UPDATE users SET
+      name = ${sqlVal(data.user.name)},
+      unit_system = ${sqlVal(s.unitSystem)},
+      default_rest_sec = ${s.defaultRestSec},
+      show_rpe = ${s.showRpe ? 1 : 0},
+      show_rir = ${s.showRir ? 1 : 0},
+      bodyweight = ${sqlVal(s.bodyweight)},
+      default_reps_min = ${s.defaultRepsMin},
+      default_reps_max = ${s.defaultRepsMax},
+      default_sets = ${s.defaultSets},
+      is_coach = ${s.isCoach ? 1 : 0}
+    WHERE id = '${userId}'`,
+  )
+
+  // 2. Import custom exercises
+  // Build a map from old exercise IDs to check if they need new IDs
+  const exerciseIdMap = new Map<string, string>()
+
+  for (const ex of data.exercises) {
+    const newId = crypto.randomUUID()
+    exerciseIdMap.set(ex.id, newId)
+
+    await sq.exec(
+      `INSERT OR IGNORE INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
+       VALUES ('${newId}', '${userId}', ${sqlVal(ex.name)}, ${sqlVal(ex.category)}, ${sqlVal(ex.primaryMuscles)}, ${sqlVal(ex.secondaryMuscles)}, ${sqlVal(ex.equipment)}, ${sqlVal(ex.instructions)}, 1, ${ex.isBodyweight ? 1 : 0})`,
+    )
+    current++
+    onProgress?.("Importing exercises", current, total)
+  }
+
+  // For exercises that existed in the seed library, map old IDs to existing exercises by name
+  const existingExercises = (await sq.exec(`SELECT id, name FROM exercises WHERE is_custom = 0`)) as any[]
+  const nameToId = new Map(existingExercises.map((e: any) => [e.name.toLowerCase(), e.id]))
+
+  function resolveExerciseId(oldId: string, exerciseName?: string): string {
+    // Check if we created a new ID for this custom exercise
+    if (exerciseIdMap.has(oldId)) return exerciseIdMap.get(oldId)!
+    // Try to find by name in seed library
+    if (exerciseName) {
+      const found = nameToId.get(exerciseName.toLowerCase())
+      if (found) return found
+    }
+    // Fallback: use old ID (may not exist, but better than crashing)
+    return oldId
+  }
+
+  // 3. Import workouts
+  for (const w of data.workouts) {
+    const wId = crypto.randomUUID()
+    await sq.exec(
+      `INSERT INTO workouts (id, user_id, name, description, status, started_at, completed_at, duration_sec, notes, bodyweight)
+       VALUES ('${wId}', '${userId}', ${sqlVal(w.name)}, ${sqlVal(w.description)}, ${sqlVal(w.status)}, ${sqlVal(w.startedAt)}, ${sqlVal(w.completedAt)}, ${sqlVal(w.durationSec)}, ${sqlVal(w.notes)}, ${sqlVal(w.bodyweight)})`,
+    )
+
+    for (const we of w.exercises) {
+      const weId = crypto.randomUUID()
+      const exId = resolveExerciseId(we.exerciseId)
+      await sq.exec(
+        `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, is_warmup, rest_seconds, weight_unit)
+         VALUES ('${weId}', '${wId}', '${exId}', ${we.order}, ${sqlVal(we.supersetGroup)}, ${sqlVal(we.notes)}, ${we.isWarmup ? 1 : 0}, ${sqlVal(we.restSeconds)}, ${sqlVal(we.weightUnit)})`,
+      )
+
+      for (const s of we.sets) {
+        await sq.exec(
+          `INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe, rir, completed, is_bodyweight)
+           VALUES ('${crypto.randomUUID()}', '${weId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)}, ${sqlVal(s.rir)}, ${s.completed ? 1 : 0}, ${s.isBodyweight ? 1 : 0})`,
+        )
+      }
+    }
+    current++
+    onProgress?.("Importing workouts", current, total)
+  }
+
+  // 4. Import templates
+  for (const t of data.templates) {
+    const tId = crypto.randomUUID()
+    await sq.exec(
+      `INSERT INTO workouts (id, user_id, name, description, status)
+       VALUES ('${tId}', '${userId}', ${sqlVal(t.name)}, ${sqlVal(t.description)}, 'template')`,
+    )
+
+    for (const te of t.exercises) {
+      const teId = crypto.randomUUID()
+      const exId = resolveExerciseId(te.exerciseId)
+      await sq.exec(
+        `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, rest_seconds, weight_unit)
+         VALUES ('${teId}', '${tId}', '${exId}', ${te.order}, ${sqlVal(te.supersetGroup)}, ${sqlVal(te.notes)}, ${sqlVal(te.restSeconds)}, ${sqlVal(te.weightUnit)})`,
+      )
+
+      for (const s of te.sets) {
+        await sq.exec(
+          `INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe)
+           VALUES ('${crypto.randomUUID()}', '${teId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)})`,
+        )
+      }
+    }
+    current++
+    onProgress?.("Importing templates", current, total)
+  }
+
+  // 5. Import personal records
+  for (const pr of data.personalRecords) {
+    const exId = resolveExerciseId(pr.exerciseId)
+    await sq.exec(
+      `INSERT OR IGNORE INTO personal_records (id, user_id, exercise_id, record_type, value, achieved_at)
+       VALUES ('${crypto.randomUUID()}', '${userId}', '${exId}', ${sqlVal(pr.recordType)}, ${pr.value}, ${sqlVal(pr.achievedAt)})`,
+    )
+    current++
+    onProgress?.("Importing personal records", current, total)
+  }
+
+  // 6. Import programs
+  for (const p of data.programs) {
+    const pId = crypto.randomUUID()
+    await sq.exec(
+      `INSERT INTO programs (id, coach_id, name, description, start_date, weeks, status)
+       VALUES ('${pId}', '${userId}', ${sqlVal(p.name)}, ${sqlVal(p.description)}, ${sqlVal(p.startDate)}, ${p.weeks}, ${sqlVal(p.status)})`,
+    )
+
+    for (const pw of p.workouts) {
+      await sq.exec(
+        `INSERT INTO program_workouts (id, program_id, name, day_of_week, week_number, "order", source_workout_id)
+         VALUES ('${crypto.randomUUID()}', '${pId}', ${sqlVal(pw.name)}, ${pw.dayOfWeek}, ${pw.weekNumber}, ${pw.order}, ${sqlVal(pw.sourceWorkoutId)})`,
+      )
+    }
+    current++
+    onProgress?.("Importing programs", current, total)
+  }
+
+  return getImportSummary(data)
+}
