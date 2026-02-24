@@ -1,0 +1,22 @@
+{
+  "name": "@skwotty/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "cap sync",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android",
+    "build": "cd ../web && pnpm build && cd ../mobile && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.2.0",
+    "@capacitor/filesystem": "^7.0.2",
+    "@capacitor/camera": "^7.0.2",
+    "@capacitor/haptics": "^7.0.2",
+    "@capacitor/share": "^7.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.2.0"
+  }
+}
