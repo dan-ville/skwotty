@@ -2,12 +2,21 @@ import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
+import { VitePWA } from "vite-plugin-pwa"
 
 export default defineConfig({
   plugins: [
     TanStackRouterVite(),
     react(),
     tailwindcss(),
+    VitePWA({
+      registerType: "autoUpdate",
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,wasm}"],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB for wasm
+      },
+      manifest: false, // use public/manifest.json
+    }),
   ],
   resolve: {
     alias: {
