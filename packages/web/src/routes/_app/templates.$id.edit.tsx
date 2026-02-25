@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { WorkoutBuilder } from "../../components/workout/workout-builder"
 
 export const Route = createFileRoute("/_app/templates/$id/edit")({
   component: TemplateEditPage,
@@ -6,5 +7,5 @@ export const Route = createFileRoute("/_app/templates/$id/edit")({
 
 function TemplateEditPage() {
   const { id } = Route.useParams()
-  return <div>Edit Template {id} — placeholder</div>
+  return <WorkoutBuilder mode="template" workoutId={id} />
 }

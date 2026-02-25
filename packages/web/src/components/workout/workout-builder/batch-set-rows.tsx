@@ -9,9 +9,11 @@ import type { WorkoutBuilderFormData } from "./types"
 export function BatchSetRows({
   exerciseIndex,
   isBodyweight,
+  weightUnit = "lbs",
 }: {
   exerciseIndex: number
   isBodyweight: boolean
+  weightUnit?: string
 }) {
   const { control, watch, setValue } = useFormContext<WorkoutBuilderFormData>()
   const { fields, append, remove, insert } = useFieldArray({
@@ -49,7 +51,7 @@ export function BatchSetRows({
         </span>
         {!isBodyweight && (
           <span className="text-[10px] font-medium text-muted-foreground text-center">
-            Weight
+            {weightUnit === "kg" ? "kg" : "lbs"}
           </span>
         )}
         <span className="text-[10px] font-medium text-muted-foreground text-center">
@@ -94,7 +96,7 @@ export function BatchSetRows({
                 className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
                 placeholder="—"
                 min={0}
-                step={2.5}
+                step={0.5}
               />
             )}
             <input

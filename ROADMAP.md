@@ -17,6 +17,8 @@ This document captures the strategic vision for evolving Skwotty from a Next.js 
 7. [Backend Architecture](#7-backend-architecture)
 8. [Monorepo Structure](#8-monorepo-structure)
 9. [Risk Mitigation: Data Integrity & Plugin Safety](#9-risk-mitigation-data-integrity--plugin-safety)
+10. [Existing User Migration](#10-existing-user-migration)
+11. [Infrastructure & Pricing Strategy](#11-infrastructure--pricing-strategy)
 
 ---
 
@@ -516,11 +518,9 @@ The existing service layer (~1500+ lines) moves from the Next.js server into the
 | **Plugin registry** | List plugins, host downloads, metadata | Like Obsidian's community plugin list |
 | **Coaching relay** | Connect coaches to clients, share encrypted data | Social feature that inherently needs a server |
 
-**Server stack options:**
-- **Hono** — lightweight, runs on Cloudflare Workers, Deno, Node, Bun. Ideal for a thin API. Low operational cost.
-- **Fastify** — Node.js, fast, mature. Good if staying in the Node ecosystem.
+**Server stack: Hono on Cloudflare Workers + D1 + R2**
 
-Either works. The server is simple enough that the framework choice barely matters.
+See [Infrastructure & Pricing Strategy](#11-infrastructure--pricing-strategy) for the full evaluation of hosting options. The selected stack is Cloudflare's platform with Hono as the API framework.
 
 **Account-optional architecture:**
 
@@ -541,13 +541,12 @@ The app works with zero account. No sign-up wall, no email verification, no pass
 
 This is the Obsidian model. Millions of Obsidian users have never created an account. The conversion funnel becomes: **use for free forever → love it → want sync → create account and pay.** By the time someone pays, they're deeply invested. No friction at the top of the funnel.
 
-The current `User` model and auth system (NextAuth, credentials provider, sessions) get removed from the core app entirely. The local app has no concept of "user" — there's just "the data on this device." The sync server introduces accounts only when a user opts into server-dependent features.
+In the new architecture, the local app has no concept of "user" — there's just "the data on this device." The sync server introduces accounts only when a user opts into server-dependent features.
+
+**Migration for existing users:** Current users and their data are not abandoned. The transition includes a migration path where existing account data is exported into the user's local database, and their accounts carry over to the sync server — effectively making them "users who already have an account with sync enabled." No data loss, no re-registration. New users get the frictionless account-free experience from day one.
 
 **Auth for the sync server (when needed):**
-- **Lucia** — lightweight, framework-agnostic auth library
-- **Oslo** — crypto/token utilities from the Lucia team
-- **Custom JWT** — the sync server is simple enough that hand-rolled JWT + bcrypt is reasonable
-- **OAuth providers** — add Google/GitHub login alongside credentials for easy sign-up
+Self-hosted auth via Lucia (lightweight, framework-agnostic, runs on Cloudflare Workers) with OAuth providers (Google/GitHub) for easy sign-up. Supabase Auth was considered but costs $0.00325/MAU — at 1M users that's ~$3K/month just for auth. Lucia is free and open-source.
 
 **Why this approach:**
 - Zero friction onboarding — download, open, log a set in 30 seconds
@@ -705,6 +704,214 @@ async emit(event: string, data: any) {
 
 ---
 
+## 10. Existing User Migration
+
+### The Commitment
+
+No existing user loses data, loses access, or is forced to re-register. The transition from the current Next.js server-backed app to the new local-first architecture must be invisible to users — or at worst, a one-time guided migration that takes seconds.
+
+### What Existing Users Have Today
+
+In the current architecture, all user data lives on the server in a centralized database:
+
+- User account (email, hashed password, settings, preferences)
+- Workout history (workouts, exercises, sets, with full completion data)
+- Exercise library (seeded exercises + custom user-created exercises)
+- Templates and programs
+- Personal records
+- Coaching relationships and invites
+
+Users access this via the Next.js web app. There is no offline capability — if the server is down, the app doesn't work.
+
+### Migration Strategy: Server-Side Export → Client-Side Import
+
+The migration happens in phases to avoid a hard cutover that could break things.
+
+**Phase 1: Run both systems in parallel**
+
+The new local-first app launches alongside the existing app. Existing users see a migration prompt when they open the new version. The old app stays live until migration is complete.
+
+- Old app continues to work at the existing URL
+- New app is available as a separate download/URL
+- No data is deleted from the server during this phase
+
+**Phase 2: One-click data migration**
+
+When an existing user opens the new app, they see a migration flow:
+
+1. "Welcome to the new Skwotty. Sign in to migrate your data." → User enters existing credentials
+2. App authenticates against the server and downloads all their data as a structured export (JSON or SQLite dump)
+3. Data is imported into the user's local SQLite database on-device
+4. App verifies the migration: "We found 47 workouts, 12 custom exercises, 3 templates, and 8 personal records. Everything look right?"
+5. User confirms → local app is fully functional with all their history
+6. Their account is automatically registered on the new sync server with sync enabled — so they continue to have cross-device access without re-registering
+
+**What gets migrated:**
+
+| Data | Migration Path | Notes |
+|------|---------------|-------|
+| **User account** | Credentials migrate to sync server | Same email/password, no re-registration |
+| **User settings** | Written to local database | Unit system, default rest time, RPE/RIR preferences, etc. |
+| **Workouts** | Full history exported to local DB | All workout exercises, sets, completion timestamps, duration, notes |
+| **Exercises** | Seeded + custom exercises to local DB | Custom exercises flagged as user-created |
+| **Templates** | Exported to local DB | With all template exercises and template sets |
+| **Programs** | Exported to local DB | Including program workout schedules |
+| **Personal records** | Exported to local DB | All PR types (max_weight, estimated_1rm, max_volume) |
+| **Coaching relationships** | Migrated to sync server | Both coach and client must migrate for the relationship to carry over |
+
+**Phase 3: Server data retention and sunset**
+
+- Server retains all data for a generous window (6-12 months) after migration launches
+- Users who haven't migrated get periodic email reminders with clear instructions
+- A data export endpoint stays live indefinitely — even after the old app is sunset, users can download their data
+- The old server is eventually decommissioned, but never before every active user has had ample opportunity to migrate
+
+### Edge Cases
+
+**User has multiple devices:**
+Migration on one device creates the local database. When they sign into sync on the new app on their second device, sync pulls the data down automatically. They only do the migration flow once.
+
+**User doesn't migrate:**
+The old app stays live during the parallel period. Email reminders nudge them. A final "last chance" email with a direct export download link ensures nobody's data disappears even if they never open the new app.
+
+**Coaching relationships where only one side migrates:**
+If a coach migrates but a client hasn't (or vice versa), the coaching relationship is preserved on the sync server in a pending state. When both sides have migrated, it activates automatically.
+
+**Data created in old app after migration:**
+If a user migrates, then goes back to the old app and logs a workout, that data exists only on the server. The migration flow should be re-runnable — "Sync any new data from your old account" — to catch stragglers. Alternatively, disable writes on the old app after migration and redirect to the new one.
+
+### The Migration API
+
+The server needs a single new endpoint to support this:
+
+```
+GET /api/migration/export
+Authorization: Bearer <jwt>
+Response: {
+  user: { settings, preferences },
+  exercises: [...],
+  workouts: [{ ...workout, exercises: [{ ...exercise, sets: [...] }] }],
+  templates: [...],
+  programs: [...],
+  personalRecords: [...],
+  coaching: { relationships: [...], invites: [...] }
+}
+```
+
+This is a complete snapshot of the user's data. The local app imports it into SQLite in a single transaction — either everything succeeds or nothing changes.
+
+### Principles
+
+- **No data left behind** — every record the user created must survive the migration
+- **No forced re-registration** — existing credentials carry over to the sync server
+- **No hard cutover** — old and new apps run in parallel until migration is complete
+- **Reversible** — if the migration somehow fails, the user's data is still on the old server, untouched
+- **Re-runnable** — users can run the migration multiple times to catch data created between runs
+
+---
+
+## 11. Infrastructure & Pricing Strategy
+
+### The Requirement
+
+Start free or near-free for an MVP with a small set of users, then scale to hundreds of thousands or millions without re-architecting or hitting pricing cliffs.
+
+### Services Evaluated
+
+Five platforms were evaluated for the thin sync server infrastructure. Here's how they compare at scale:
+
+| Scale | Cloudflare (Workers+D1+R2) | Supabase (Pro) | PowerSync Cloud | Turso | ElectricSQL |
+|-------|---------------------------|----------------|-----------------|-------|-------------|
+| 1K users | ~$5/mo | Free-$25/mo | Free-$49/mo | Free-$5/mo | Free (beta) |
+| 10K users | ~$10-20/mo | ~$27/mo | ~$49-100/mo | ~$25/mo | Free (beta) |
+| 100K users | ~$30-50/mo | ~$35/mo | $599+/mo | ~$25-50/mo | TBA |
+| 500K users | ~$100-200/mo | **~$1,325/mo** | Enterprise | ~$200-400/mo | TBA |
+| 1M users | ~$300/mo | **~$2,950/mo** | Enterprise | **~$25K/mo** | TBA |
+
+**Why the costs explode:**
+
+- **Supabase** charges $0.00325 per auth MAU. At 1M users, auth alone is ~$3K/month. Storage egress is $0.09/GB on top of that.
+- **Turso's** "database per user" model (for local-first embedded replicas) means 1M active databases at $0.025 each = $25K/month just for the active DB fee.
+- **PowerSync Cloud** prices by concurrent connections. Past 10K connections (Team plan at $599/mo), you need Enterprise with no published pricing. If 10% of 1M users are concurrent, that's 100K connections.
+- **ElectricSQL** is free during beta, but has no published pricing for GA. Read-path sync only (Postgres → client). Writes are your responsibility. Too risky to bet on for production planning.
+
+### Selected: Cloudflare Platform (Workers + D1 + R2)
+
+### Technical Breakdown
+
+**The stack:**
+
+| Layer | Service | Free Tier | Paid Pricing |
+|-------|---------|-----------|--------------|
+| **API / Compute** | Cloudflare Workers + Hono | 100K requests/day | $5/mo base, then $0.30/M requests |
+| **Database** | Cloudflare D1 (SQLite) | 5M rows read/day, 100K rows written/day, 5 GB storage | $0.001/M reads, $1.00/M writes, $0.75/GB storage |
+| **Media Storage** | Cloudflare R2 | 10 GB storage, 1M writes/mo, 10M reads/mo | $0.015/GB storage, **$0 egress** |
+| **Auth** | Lucia (self-hosted on Workers) | Free (open-source) | $0 — runs on Workers compute |
+| **Sync Engine** | PowerSync self-hosted or custom | Free (open-source edition) | VPS cost (~$5-20/mo) or built into Workers |
+| **Real-time (future)** | Cloudflare Durable Objects | — | $0.15/M requests, $0.50/GB storage |
+
+**Why Hono on Cloudflare Workers:**
+- Hono benchmarks at 402,820 ops/sec. Bundle size under 14 KB.
+- Used in production by Cloudflare internally and by companies like Upstash.
+- Zero cold starts (unlike AWS Lambda).
+- Built on Web Standards (Request/Response) — portable to Deno, Bun, or Node if you ever want to leave Cloudflare.
+- First-class Cloudflare integration with official documentation and templates.
+
+**Why R2 for media (the killer feature):**
+- Zero egress fees. This is the single biggest cost advantage.
+- 1M users with 1 GB of photos/videos each = 1 TB = $15/month storage.
+- The same 1 TB on S3 with active access could cost $100+/month in egress alone.
+- On Supabase storage with egress at $0.09/GB, costs would be dramatically higher.
+
+**Why D1 for the sync database:**
+- SQLite-based, which aligns with the local-first SQLite-everywhere architecture.
+- 5M rows read/day free — generous for a sync relay that mostly stores and forwards changesets.
+- At scale, reads are $0.001/M (essentially free). Writes are $1/M which is the main cost driver.
+- Important: D1 is the *server-side* database for sync metadata and user accounts. It is NOT the user's local database — that's a separate on-device SQLite instance.
+
+**Why self-hosted auth instead of Supabase Auth:**
+- Supabase Auth at $0.00325/MAU = $3K/month at 1M users.
+- Lucia is free, open-source, and runs directly on Cloudflare Workers.
+- For an account-optional app where most users never create an account, paying per-MAU makes no sense.
+- OAuth (Google, GitHub, Apple) can be added via Lucia for frictionless sign-up when users do want sync.
+
+**Sync engine decision:**
+This is the most complex infrastructure choice and can be deferred. Options:
+
+- **PowerSync self-hosted (open edition):** Free, purpose-built for SQLite sync, handles conflict resolution. Run on a small VPS ($5-20/mo). Best if you want battle-tested sync without building it yourself.
+- **Custom sync on Workers:** Build a simpler sync protocol tailored to Skwotty's data model. Changesets stored in D1, relayed via Workers. More work upfront, but no external dependency and runs entirely on Cloudflare's free/cheap infrastructure.
+- **CR-SQLite:** CRDT-enabled SQLite extension that handles conflict resolution at the database level. Experimental but architecturally elegant — each client's SQLite instance merges changes automatically.
+
+Recommendation: Start with PowerSync self-hosted for proven sync semantics. Evaluate custom sync or CR-SQLite later if PowerSync becomes a bottleneck or constraint.
+
+### Cost Projections
+
+These assume an account-optional app where ~10% of total users create accounts for sync:
+
+| Total Users | Sync Users (~10%) | Estimated Monthly Cost | Breakdown |
+|-------------|-------------------|----------------------|-----------|
+| 1,000 | 100 | **$0-5** | Within free tiers |
+| 10,000 | 1,000 | **$5-15** | Workers base ($5) + minimal D1/R2 overages |
+| 100,000 | 10,000 | **$15-40** | Workers ($5) + D1 reads/writes ($5-15) + R2 storage ($5-20) |
+| 500,000 | 50,000 | **$50-150** | Workers ($5 + $15 requests) + D1 ($20-40) + R2 ($30-80) |
+| 1,000,000 | 100,000 | **$100-300** | Workers ($5 + $30 requests) + D1 ($40-80) + R2 ($50-150) + PowerSync VPS ($20) |
+
+Add ~$5-20/month for a VPS running PowerSync self-hosted (if not using a custom sync on Workers).
+
+These numbers are dramatically lower than any alternative because:
+1. Most users never hit the server (local-first = no API calls for core functionality)
+2. R2 egress is free (media sync doesn't cost per-download)
+3. Auth is self-hosted (no per-MAU charges)
+4. The server does almost nothing — it's a relay, not an application
+
+### Migration from Supabase
+
+The current Supabase setup can stay live during the transition period (see [Existing User Migration](#10-existing-user-migration)). The new Cloudflare infrastructure runs alongside it. Once all users have migrated, Supabase is decommissioned.
+
+No data lives in Supabase in the new architecture — it's all on-device or in Cloudflare. The migration is a clean break, not a gradual shift.
+
+---
+
 ## Summary
 
 | Domain | Selected Approach | Key Principle |
@@ -717,4 +924,6 @@ async emit(event: string, data: any) {
 | **Integrations** | Integrations are just plugins. Official plugins ship pre-installed | Community builds the long tail |
 | **Backend** | Thin sync server + fat client. Business logic runs on-device | Server is a relay, not the brain |
 | **Accounts** | Account-optional. No sign-up required. Accounts only for sync, coaching, publishing | Zero friction onboarding — download, open, lift |
+| **Migration** | Parallel rollout, one-click data migration, no hard cutover | No data left behind, no forced re-registration, reversible and re-runnable |
+| **Infrastructure** | Cloudflare Workers + D1 + R2 + Hono + Lucia | $0-5/mo at MVP, ~$300/mo at 1M users. Zero egress on media. Self-hosted auth |
 | **Open source** | Fully open-source. Community contributes to core and plugins | Open-handed beats closed-fist |

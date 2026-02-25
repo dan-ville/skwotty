@@ -9,21 +9,26 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as MigrateRouteImport } from './routes/migrate'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SharedTokenRouteImport } from './routes/shared.$token'
 import { Route as AppTemplatesRouteImport } from './routes/_app/templates'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppProgramRouteImport } from './routes/_app/program'
+import { Route as AppPluginsRouteImport } from './routes/_app/plugins'
 import { Route as AppExercisesRouteImport } from './routes/_app/exercises'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppCoachingRouteImport } from './routes/_app/coaching'
 import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
+import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppCoachingIndexRouteImport } from './routes/_app/coaching/index'
 import { Route as AppWorkoutNewRouteImport } from './routes/_app/workout.new'
 import { Route as AppWorkoutIdRouteImport } from './routes/_app/workout.$id'
 import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new'
 import { Route as AppProgramNewRouteImport } from './routes/_app/program.new'
 import { Route as AppProgramIdRouteImport } from './routes/_app/program.$id'
+import { Route as AppPluginsIdRouteImport } from './routes/_app/plugins.$id'
 import { Route as AppWorkoutIdLogRouteImport } from './routes/_app/workout.$id.log'
 import { Route as AppWorkoutIdLiveRouteImport } from './routes/_app/workout.$id.live'
 import { Route as AppWorkoutIdEditRouteImport } from './routes/_app/workout.$id.edit'
@@ -31,6 +36,11 @@ import { Route as AppTemplatesIdEditRouteImport } from './routes/_app/templates.
 import { Route as AppCoachingProgramsNewRouteImport } from './routes/_app/coaching/programs.new'
 import { Route as AppCoachingProgramsIdRouteImport } from './routes/_app/coaching/programs.$id'
 
+const MigrateRoute = MigrateRouteImport.update({
+  id: '/migrate',
+  path: '/migrate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
@@ -38,6 +48,11 @@ const AppRoute = AppRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SharedTokenRoute = SharedTokenRouteImport.update({
+  id: '/shared/$token',
+  path: '/shared/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppTemplatesRoute = AppTemplatesRouteImport.update({
@@ -53,6 +68,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
 const AppProgramRoute = AppProgramRouteImport.update({
   id: '/program',
   path: '/program',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPluginsRoute = AppPluginsRouteImport.update({
+  id: '/plugins',
+  path: '/plugins',
   getParentRoute: () => AppRoute,
 } as any)
 const AppExercisesRoute = AppExercisesRouteImport.update({
@@ -73,6 +93,11 @@ const AppCoachingRoute = AppCoachingRouteImport.update({
 const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountRoute = AppAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCoachingIndexRoute = AppCoachingIndexRouteImport.update({
@@ -104,6 +129,11 @@ const AppProgramIdRoute = AppProgramIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => AppProgramRoute,
+} as any)
+const AppPluginsIdRoute = AppPluginsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppPluginsRoute,
 } as any)
 const AppWorkoutIdLogRoute = AppWorkoutIdLogRouteImport.update({
   id: '/log',
@@ -138,13 +168,18 @@ const AppCoachingProgramsIdRoute = AppCoachingProgramsIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/migrate': typeof MigrateRoute
+  '/account': typeof AppAccountRoute
   '/analytics': typeof AppAnalyticsRoute
   '/coaching': typeof AppCoachingRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
   '/exercises': typeof AppExercisesRoute
+  '/plugins': typeof AppPluginsRouteWithChildren
   '/program': typeof AppProgramRouteWithChildren
   '/settings': typeof AppSettingsRoute
   '/templates': typeof AppTemplatesRouteWithChildren
+  '/shared/$token': typeof SharedTokenRoute
+  '/plugins/$id': typeof AppPluginsIdRoute
   '/program/$id': typeof AppProgramIdRoute
   '/program/new': typeof AppProgramNewRoute
   '/templates/new': typeof AppTemplatesNewRoute
@@ -160,12 +195,17 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/migrate': typeof MigrateRoute
+  '/account': typeof AppAccountRoute
   '/analytics': typeof AppAnalyticsRoute
   '/dashboard': typeof AppDashboardRoute
   '/exercises': typeof AppExercisesRoute
+  '/plugins': typeof AppPluginsRouteWithChildren
   '/program': typeof AppProgramRouteWithChildren
   '/settings': typeof AppSettingsRoute
   '/templates': typeof AppTemplatesRouteWithChildren
+  '/shared/$token': typeof SharedTokenRoute
+  '/plugins/$id': typeof AppPluginsIdRoute
   '/program/$id': typeof AppProgramIdRoute
   '/program/new': typeof AppProgramNewRoute
   '/templates/new': typeof AppTemplatesNewRoute
@@ -183,13 +223,18 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/migrate': typeof MigrateRoute
+  '/_app/account': typeof AppAccountRoute
   '/_app/analytics': typeof AppAnalyticsRoute
   '/_app/coaching': typeof AppCoachingRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/exercises': typeof AppExercisesRoute
+  '/_app/plugins': typeof AppPluginsRouteWithChildren
   '/_app/program': typeof AppProgramRouteWithChildren
   '/_app/settings': typeof AppSettingsRoute
   '/_app/templates': typeof AppTemplatesRouteWithChildren
+  '/shared/$token': typeof SharedTokenRoute
+  '/_app/plugins/$id': typeof AppPluginsIdRoute
   '/_app/program/$id': typeof AppProgramIdRoute
   '/_app/program/new': typeof AppProgramNewRoute
   '/_app/templates/new': typeof AppTemplatesNewRoute
@@ -207,13 +252,18 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/migrate'
+    | '/account'
     | '/analytics'
     | '/coaching'
     | '/dashboard'
     | '/exercises'
+    | '/plugins'
     | '/program'
     | '/settings'
     | '/templates'
+    | '/shared/$token'
+    | '/plugins/$id'
     | '/program/$id'
     | '/program/new'
     | '/templates/new'
@@ -229,12 +279,17 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/migrate'
+    | '/account'
     | '/analytics'
     | '/dashboard'
     | '/exercises'
+    | '/plugins'
     | '/program'
     | '/settings'
     | '/templates'
+    | '/shared/$token'
+    | '/plugins/$id'
     | '/program/$id'
     | '/program/new'
     | '/templates/new'
@@ -251,13 +306,18 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_app'
+    | '/migrate'
+    | '/_app/account'
     | '/_app/analytics'
     | '/_app/coaching'
     | '/_app/dashboard'
     | '/_app/exercises'
+    | '/_app/plugins'
     | '/_app/program'
     | '/_app/settings'
     | '/_app/templates'
+    | '/shared/$token'
+    | '/_app/plugins/$id'
     | '/_app/program/$id'
     | '/_app/program/new'
     | '/_app/templates/new'
@@ -275,10 +335,19 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  MigrateRoute: typeof MigrateRoute
+  SharedTokenRoute: typeof SharedTokenRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/migrate': {
+      id: '/migrate'
+      path: '/migrate'
+      fullPath: '/migrate'
+      preLoaderRoute: typeof MigrateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app': {
       id: '/_app'
       path: ''
@@ -291,6 +360,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shared/$token': {
+      id: '/shared/$token'
+      path: '/shared/$token'
+      fullPath: '/shared/$token'
+      preLoaderRoute: typeof SharedTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/templates': {
@@ -312,6 +388,13 @@ declare module '@tanstack/react-router' {
       path: '/program'
       fullPath: '/program'
       preLoaderRoute: typeof AppProgramRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/plugins': {
+      id: '/_app/plugins'
+      path: '/plugins'
+      fullPath: '/plugins'
+      preLoaderRoute: typeof AppPluginsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/exercises': {
@@ -340,6 +423,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AppAnalyticsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/account': {
+      id: '/_app/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/coaching/': {
@@ -383,6 +473,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/program/$id'
       preLoaderRoute: typeof AppProgramIdRouteImport
       parentRoute: typeof AppProgramRoute
+    }
+    '/_app/plugins/$id': {
+      id: '/_app/plugins/$id'
+      path: '/$id'
+      fullPath: '/plugins/$id'
+      preLoaderRoute: typeof AppPluginsIdRouteImport
+      parentRoute: typeof AppPluginsRoute
     }
     '/_app/workout/$id/log': {
       id: '/_app/workout/$id/log'
@@ -445,6 +542,18 @@ const AppCoachingRouteWithChildren = AppCoachingRoute._addFileChildren(
   AppCoachingRouteChildren,
 )
 
+interface AppPluginsRouteChildren {
+  AppPluginsIdRoute: typeof AppPluginsIdRoute
+}
+
+const AppPluginsRouteChildren: AppPluginsRouteChildren = {
+  AppPluginsIdRoute: AppPluginsIdRoute,
+}
+
+const AppPluginsRouteWithChildren = AppPluginsRoute._addFileChildren(
+  AppPluginsRouteChildren,
+)
+
 interface AppProgramRouteChildren {
   AppProgramIdRoute: typeof AppProgramIdRoute
   AppProgramNewRoute: typeof AppProgramNewRoute
@@ -490,10 +599,12 @@ const AppWorkoutIdRouteWithChildren = AppWorkoutIdRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppAccountRoute: typeof AppAccountRoute
   AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppCoachingRoute: typeof AppCoachingRouteWithChildren
   AppDashboardRoute: typeof AppDashboardRoute
   AppExercisesRoute: typeof AppExercisesRoute
+  AppPluginsRoute: typeof AppPluginsRouteWithChildren
   AppProgramRoute: typeof AppProgramRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
   AppTemplatesRoute: typeof AppTemplatesRouteWithChildren
@@ -502,10 +613,12 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAccountRoute: AppAccountRoute,
   AppAnalyticsRoute: AppAnalyticsRoute,
   AppCoachingRoute: AppCoachingRouteWithChildren,
   AppDashboardRoute: AppDashboardRoute,
   AppExercisesRoute: AppExercisesRoute,
+  AppPluginsRoute: AppPluginsRouteWithChildren,
   AppProgramRoute: AppProgramRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
   AppTemplatesRoute: AppTemplatesRouteWithChildren,
@@ -518,6 +631,8 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  MigrateRoute: MigrateRoute,
+  SharedTokenRoute: SharedTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

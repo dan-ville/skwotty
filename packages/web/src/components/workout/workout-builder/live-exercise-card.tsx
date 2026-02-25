@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
 import { useWorkout, usePreviousExercise, type WorkoutExerciseData } from "@/lib/api"
+import { supersetColors } from "../constants"
 import { LiveSetRow } from "./live-set-row"
 import { LiveExerciseSettingsPanel } from "./live-exercise-settings"
 
@@ -58,6 +59,8 @@ export function LiveExerciseCard({
           ? "border-amber-500/30 bg-amber-500/5"
           : "border-border bg-card",
         isDragging && "z-50 opacity-50",
+        exercise.supersetGroup != null &&
+          `border-l-4 ${supersetColors[((exercise.supersetGroup ?? 1) - 1) % supersetColors.length]}`,
       )}
     >
       <div className="flex w-full items-center gap-3 p-4">
@@ -79,6 +82,11 @@ export function LiveExerciseCard({
               {isWarmupCard && (
                 <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-500">
                   Warm-up
+                </span>
+              )}
+              {exercise.supersetGroup != null && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                  {String.fromCharCode(64 + exercise.supersetGroup)}
                 </span>
               )}
             </div>
@@ -112,6 +120,11 @@ export function LiveExerciseCard({
         </button>
       </div>
 
+      {/* Notes — always visible when present */}
+      {exercise.notes ? (
+        <p className="mx-4 mb-2 text-sm text-muted-foreground italic">{exercise.notes}</p>
+      ) : null}
+
       {showSettings && (
         <LiveExerciseSettingsPanel exercise={exercise} workoutId={workoutId} />
       )}
@@ -131,7 +144,7 @@ export function LiveExerciseCard({
             </span>
             {!exercise.exercise.isBodyweight && (
               <span className="text-[10px] font-medium text-muted-foreground text-center">
-                Weight
+                {exercise.weightUnit === "kg" ? "kg" : "lbs"}
               </span>
             )}
             <span className="text-[10px] font-medium text-muted-foreground text-center">

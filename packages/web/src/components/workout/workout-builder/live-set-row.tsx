@@ -86,7 +86,7 @@ export function LiveSetRow({
               : weightUnit
           }
           min={0}
-          step={2.5}
+          step={0.5}
         />
       )}
       <input

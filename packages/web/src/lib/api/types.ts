@@ -177,6 +177,8 @@ export type AnalyticsData = {
     date: string;
     workoutName: string;
     totalVolume: number;
+    totalSets: number;
+    totalReps: number;
     durationSec: number | null;
   }[];
   personalRecords: {

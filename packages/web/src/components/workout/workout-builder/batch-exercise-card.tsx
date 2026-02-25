@@ -191,8 +191,36 @@ export function BatchExerciseCard({
         </div>
       )}
 
+      {/* Notes — always visible */}
+      <div className="px-4">
+        {item.notes ? (
+          <textarea
+            {...register(`exercises.${index}.notes`)}
+            maxLength={250}
+            rows={1}
+            onInput={(e) => {
+              const el = e.currentTarget
+              el.style.height = "auto"
+              el.style.height = el.scrollHeight + "px"
+            }}
+            className="min-h-8 w-full resize-none overflow-hidden rounded-lg border border-border bg-secondary/30 px-3 py-1.5 text-sm text-muted-foreground outline-none focus:border-primary"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setValue(`exercises.${index}.notes`, " ", { shouldDirty: true })
+              // Focus will happen on next render
+            }}
+            className="mb-1 text-xs text-muted-foreground/60 hover:text-primary transition-colors"
+          >
+            + Add note
+          </button>
+        )}
+      </div>
+
       <div className="px-4 pb-4">
-        <BatchSetRows exerciseIndex={index} isBodyweight={item.isBodyweight} />
+        <BatchSetRows exerciseIndex={index} isBodyweight={item.isBodyweight} weightUnit={item.weightUnit ?? "lbs"} />
       </div>
     </div>
   )

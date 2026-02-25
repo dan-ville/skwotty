@@ -489,18 +489,22 @@ export function createLocalServices(sq: SQLocal, userId: string) {
 
   const analytics = {
     async getAll(): Promise<AnalyticsData> {
+      // Volume over time with set/rep counts
       const volumeRows = await sq.exec(
         `SELECT w.id, w.name, w.started_at, w.duration_sec,
-                COALESCE(SUM(CASE WHEN ws.completed = 1 THEN COALESCE(ws.weight, 0) * COALESCE(ws.reps, 0) ELSE 0 END), 0) as total_volume
+                COALESCE(SUM(CASE WHEN ws.completed = 1 THEN COALESCE(ws.weight, 0) * COALESCE(ws.reps, 0) ELSE 0 END), 0) as total_volume,
+                COALESCE(SUM(CASE WHEN ws.completed = 1 THEN 1 ELSE 0 END), 0) as total_sets,
+                COALESCE(SUM(CASE WHEN ws.completed = 1 THEN COALESCE(ws.reps, 0) ELSE 0 END), 0) as total_reps
          FROM workouts w
          LEFT JOIN workout_exercises we ON we.workout_id = w.id
          LEFT JOIN workout_sets ws ON ws.workout_exercise_id = we.id
          WHERE w.user_id = '${userId}' AND w.status = 'completed'
-           AND w.started_at >= datetime('now', '-30 days')
+           AND w.started_at >= datetime('now', '-90 days')
          GROUP BY w.id
          ORDER BY w.started_at`
       ) as any[]
 
+      // Personal records
       const prRows = await sq.exec(
         `SELECT pr.*, e.name as exercise_name
          FROM personal_records pr
@@ -526,6 +530,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
         })
       }
 
+      // Frequency — total and weekly breakdown
       const freqRows = await sq.exec(
         `SELECT COUNT(*) as total FROM workouts
          WHERE user_id = '${userId}' AND status = 'completed'
@@ -533,20 +538,73 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       ) as any[]
       const totalWorkouts = freqRows[0]?.total ?? 0
 
+      // Weekly breakdown — last 8 weeks
+      const weeklyRows = await sq.exec(
+        `SELECT strftime('%Y-%W', started_at) as week_key,
+                date(started_at, 'weekday 0', '-6 days') as week_start,
+                COUNT(*) as count
+         FROM workouts
+         WHERE user_id = '${userId}' AND status = 'completed'
+           AND started_at >= datetime('now', '-56 days')
+         GROUP BY week_key
+         ORDER BY week_key`
+      ) as any[]
+
+      // Muscle distribution — sets per muscle group from completed workouts
+      const muscleRows = await sq.exec(
+        `SELECT e.primary_muscles, COUNT(ws.id) as set_count
+         FROM workout_sets ws
+         JOIN workout_exercises we ON we.id = ws.workout_exercise_id
+         JOIN workouts w ON w.id = we.workout_id
+         JOIN exercises e ON e.id = we.exercise_id
+         WHERE w.user_id = '${userId}' AND w.status = 'completed' AND ws.completed = 1
+         GROUP BY e.primary_muscles`
+      ) as any[]
+
+      const muscleDistribution: Record<string, number> = {}
+      for (const row of muscleRows) {
+        if (!row.primary_muscles) continue
+        try {
+          const muscles = JSON.parse(row.primary_muscles)
+          if (Array.isArray(muscles)) {
+            for (const m of muscles) {
+              muscleDistribution[m] = (muscleDistribution[m] ?? 0) + row.set_count
+            }
+          } else {
+            // If stored as comma-separated string
+            const parts = String(row.primary_muscles).split(",").map((s: string) => s.trim()).filter(Boolean)
+            for (const m of parts) {
+              muscleDistribution[m] = (muscleDistribution[m] ?? 0) + row.set_count
+            }
+          }
+        } catch {
+          // Not JSON — treat as comma-separated or single value
+          const parts = String(row.primary_muscles).split(",").map((s: string) => s.trim()).filter(Boolean)
+          for (const m of parts) {
+            muscleDistribution[m] = (muscleDistribution[m] ?? 0) + row.set_count
+          }
+        }
+      }
+
       return {
         volumeOverTime: volumeRows.map((r: any) => ({
           date: r.started_at,
           workoutName: r.name,
           totalVolume: r.total_volume,
+          totalSets: r.total_sets,
+          totalReps: r.total_reps,
           durationSec: r.duration_sec,
         })),
         personalRecords: Array.from(prMap.values()),
         frequency: {
           workoutsPerWeek: totalWorkouts / 4.3,
           totalWorkouts,
-          weeklyBreakdown: [],
+          weeklyBreakdown: weeklyRows.map((r: any) => ({
+            weekStart: r.week_start,
+            count: r.count,
+          })),
         },
-        muscleDistribution: {},
+        muscleDistribution,
       }
     },
   }

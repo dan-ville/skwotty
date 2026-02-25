@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { WorkoutBuilder } from "../../components/workout/workout-builder"
 
 export const Route = createFileRoute("/_app/workout/$id/live")({
   component: WorkoutLivePage,
@@ -6,5 +7,5 @@ export const Route = createFileRoute("/_app/workout/$id/live")({
 
 function WorkoutLivePage() {
   const { id } = Route.useParams()
-  return <div>Live Workout {id} — placeholder</div>
+  return <WorkoutBuilder mode="live" workoutId={id} />
 }

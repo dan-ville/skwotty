@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query"
+import { useQuery, useMutation } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import {
   useForm,
@@ -31,6 +31,7 @@ import {
   Weight,
   Pencil,
   Trash2,
+  Share2,
 } from "lucide-react"
 import {
   cn,
@@ -51,6 +52,7 @@ import {
   useWorkout,
   useExercises,
   useUser,
+  api,
   type Exercise,
   type WorkoutExerciseData,
 } from "@/lib/api"
@@ -173,9 +175,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
     queryKey: ["workout", workoutId],
     queryFn: async () => {
       if (!workoutId) return null
-      const res = await fetch(`/api/workouts/${workoutId}`)
-      if (!res.ok) throw new Error("Failed to fetch")
-      return res.json()
+      return api.workouts.getById(workoutId)
     },
     enabled: !!workoutId && isBatchMode,
   })
@@ -240,52 +240,43 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
       }))
 
       if (mode === "log" && workoutId) {
-        // Log mode: send exercises + status: "completed" + dates in a single PUT
         const logDateObj = new Date(logDate + "T12:00:00")
-        const body = {
+        return api.workouts.update(workoutId, {
           name: data.name,
           description: data.description,
           status: "completed",
-          startedAt: logDateObj.toISOString(),
-          completedAt: logDateObj.toISOString(),
           exercises,
-        }
-        const res = await fetch(`/api/workouts/${workoutId}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
         })
-        if (!res.ok) throw new Error("Failed to save")
-        return res.json()
       }
 
-      const body = {
+      const payload = {
         name: data.name,
         description: data.description,
         status: mode === "template" ? "template" : "planned",
         exercises,
       }
 
-      const url = workoutId ? `/api/workouts/${workoutId}` : "/api/workouts"
-      const method = workoutId ? "PUT" : "POST"
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-      if (!res.ok) throw new Error("Failed to save")
-      return res.json()
+      if (workoutId) {
+        return api.workouts.update(workoutId, payload)
+      }
+      return api.workouts.create(payload)
     },
     onSuccess: (result) => {
       if (onSave) {
         onSave({ id: result.id, name: result.name })
       } else if (mode === "log") {
+        toast("Workout logged successfully", "success")
         router.navigate({ to: `/workout/${result.id}` })
       } else if (mode === "template") {
+        toast("Template saved", "success")
         router.navigate({ to: "/templates" })
       } else {
+        toast("Workout saved", "success")
         router.navigate({ to: "/dashboard" })
       }
+    },
+    onError: () => {
+      toast("Failed to save", "error")
     },
   })
 
@@ -915,15 +906,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                 onChange={(e) => setEditName(e.target.value)}
                 onBlur={() => {
                   if (editName.trim() && editName !== data.name)
-                    workout.updateSet
-                  /* use update name directly */ fetch(
-                    `/api/workouts/${workoutId}`,
-                    {
-                      method: "PUT",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ name: editName.trim() }),
-                    },
-                  )
+                    api.workouts.update(workoutId!, { name: editName.trim() })
                 }}
                 className="w-full rounded-lg border border-border bg-secondary px-3 py-1.5 text-xl font-bold outline-none focus:border-primary"
               />
@@ -943,6 +926,44 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         onBack={() => router.navigate({ to: "/dashboard" })}
         rightAction={
           <div className="flex items-center gap-1">
+            <button
+              onClick={async () => {
+                const syncUrl =
+                  localStorage.getItem("sync-server-url") ||
+                  (import.meta as any).env?.VITE_SYNC_SERVER_URL ||
+                  ""
+                if (!syncUrl) {
+                  toast("Connect a sync account in Settings to share", "error")
+                  return
+                }
+                const sessionId = localStorage.getItem("sync-session-id") || ""
+                if (!sessionId) {
+                  toast("Log in to your sync account to share", "error")
+                  return
+                }
+                try {
+                  const res = await fetch(`${syncUrl}/share/create`, {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${sessionId}`,
+                    },
+                    body: JSON.stringify({ workoutData: data }),
+                  })
+                  if (!res.ok) throw new Error("Failed to share")
+                  const { token } = await res.json()
+                  const shareUrl = `${window.location.origin}/shared/${token}`
+                  await navigator.clipboard.writeText(shareUrl)
+                  toast("Link copied to clipboard!", "success")
+                } catch {
+                  toast("Failed to create share link", "error")
+                }
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-primary"
+              title="Share workout"
+            >
+              <Share2 className="h-5 w-5" />
+            </button>
             <button
               onClick={() => setShowDelete(true)}
               className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"

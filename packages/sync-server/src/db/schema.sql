@@ -20,3 +20,13 @@ CREATE TABLE IF NOT EXISTS sync_changesets (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sync_changesets_user ON sync_changesets(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS shared_workouts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token TEXT UNIQUE NOT NULL,
+  workout_data TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT,
+  view_count INTEGER DEFAULT 0
+);
