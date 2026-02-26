@@ -35,6 +35,21 @@ function esc(s: string): string {
   return s.replace(/'/g, "''")
 }
 
+// Helper: sq.exec() returns { rows, columns, numAffectedRows } where rows are arrays.
+// Zip columns with row values to produce objects with named keys.
+async function query(sq: SQLocal, sql: string): Promise<any[]> {
+  const result = await sq.exec(sql) as any
+  if (!result?.columns || !result?.rows) return []
+  const { columns, rows } = result
+  return rows.map((row: any[]) => {
+    const obj: any = {}
+    for (let i = 0; i < columns.length; i++) {
+      obj[columns[i]] = row[i]
+    }
+    return obj
+  })
+}
+
 // Map raw SQLite row to Exercise type
 function mapExercise(row: any): Exercise {
   return {
@@ -67,19 +82,19 @@ function mapSet(row: any): SetData {
 
 // Load full workout exercises with sets
 async function loadWorkoutExercises(sq: SQLocal, workoutId: string): Promise<WorkoutExerciseData[]> {
-  const exercises = await sq.exec(
+  const exercises = await query(sq,
     `SELECT we.*, e.name as exercise_name, e.equipment as exercise_equipment, e.is_bodyweight as exercise_is_bodyweight
      FROM workout_exercises we
      JOIN exercises e ON e.id = we.exercise_id
      WHERE we.workout_id = '${workoutId}'
      ORDER BY we."order"`
-  ) as any[]
+  )
 
   const result: WorkoutExerciseData[] = []
   for (const ex of exercises) {
-    const sets = await sq.exec(
+    const sets = await query(sq,
       `SELECT * FROM workout_sets WHERE workout_exercise_id = '${ex.id}' ORDER BY set_number`
-    ) as any[]
+    )
 
     result.push({
       id: ex.id,
@@ -104,9 +119,9 @@ async function loadWorkoutExercises(sq: SQLocal, workoutId: string): Promise<Wor
 
 // Copy exercises from a source workout
 async function copyExercisesFromSource(sq: SQLocal, sourceId: string, targetId: string): Promise<void> {
-  const exercises = await sq.exec(
+  const exercises = await query(sq,
     `SELECT * FROM workout_exercises WHERE workout_id = '${sourceId}' ORDER BY "order"`
-  ) as any[]
+  )
 
   for (const ex of exercises) {
     const weId = genId()
@@ -115,9 +130,9 @@ async function copyExercisesFromSource(sq: SQLocal, sourceId: string, targetId: 
        VALUES ('${weId}', '${targetId}', '${ex.exercise_id}', ${ex.order}, ${ex.superset_group ?? "NULL"}, '${esc(ex.notes || "")}', ${ex.is_warmup ? 1 : 0}, ${ex.rest_seconds ?? "NULL"}, '${ex.weight_unit || "lbs"}')`
     )
 
-    const sets = await sq.exec(
+    const sets = await query(sq,
       `SELECT * FROM workout_sets WHERE workout_exercise_id = '${ex.id}' ORDER BY set_number`
-    ) as any[]
+    )
 
     for (const s of sets) {
       await sq.exec(
@@ -138,7 +153,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       if (filters?.muscle) sql += ` AND (primary_muscles LIKE '%${filters.muscle}%')`
       sql += ` ORDER BY name`
 
-      const rows = await sq.exec(sql) as any[]
+      const rows = await query(sq, sql)
       return rows.map(mapExercise)
     },
 
@@ -148,7 +163,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
         `INSERT INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
          VALUES ('${id}', '${userId}', '${esc(input.name)}', '${esc(input.category)}', '${JSON.stringify(input.primaryMuscles)}', '${JSON.stringify(input.secondaryMuscles)}', '${esc(input.equipment)}', '${esc(input.instructions)}', 1, ${input.isBodyweight ? 1 : 0})`
       )
-      const rows = await sq.exec(`SELECT * FROM exercises WHERE id = '${id}'`) as any[]
+      const rows = await query(sq, `SELECT * FROM exercises WHERE id = '${id}'`)
       return mapExercise(rows[0])
     },
 
@@ -163,23 +178,23 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       if (status) sql += ` AND status = '${status}'`
       sql += ` ORDER BY started_at DESC, rowid DESC`
 
-      const rows = await sq.exec(sql) as any[]
+      const rows = await query(sq, sql)
       const result: WorkoutListItem[] = []
 
       for (const w of rows) {
-        const exRows = await sq.exec(
+        const exRows = await query(sq,
           `SELECT we.*, e.name as exercise_name, e.equipment as exercise_equipment
            FROM workout_exercises we
            JOIN exercises e ON e.id = we.exercise_id
            WHERE we.workout_id = '${w.id}'
            ORDER BY we."order"`
-        ) as any[]
+        )
 
         const exerciseData = []
         for (const ex of exRows) {
-          const sets = await sq.exec(
+          const sets = await query(sq,
             `SELECT * FROM workout_sets WHERE workout_exercise_id = '${ex.id}' ORDER BY set_number`
-          ) as any[]
+          )
           exerciseData.push({
             id: ex.id,
             order: ex.order,
@@ -212,7 +227,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
     },
 
     async getById(id: string): Promise<WorkoutData | null> {
-      const rows = await sq.exec(`SELECT * FROM workouts WHERE id = '${id}' AND user_id = '${userId}'`) as any[]
+      const rows = await query(sq, `SELECT * FROM workouts WHERE id = '${id}' AND user_id = '${userId}'`)
       if (rows.length === 0) return null
       const w = rows[0]
 
@@ -279,7 +294,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
         setClauses.push(`status = '${input.status}'`)
         if (input.status === "completed") {
           setClauses.push(`completed_at = '${nowISO()}'`)
-          const w = await sq.exec(`SELECT started_at FROM workouts WHERE id = '${id}'`) as any[]
+          const w = await query(sq, `SELECT started_at FROM workouts WHERE id = '${id}'`)
           if (w[0]?.started_at) {
             const dur = Math.floor((Date.now() - new Date(w[0].started_at).getTime()) / 1000)
             setClauses.push(`duration_sec = ${dur}`)
@@ -328,12 +343,12 @@ export function createLocalServices(sq: SQLocal, userId: string) {
          VALUES ('${weId}', '${workoutId}', '${input.exerciseId}', ${input.order ?? 0}, ${input.isWarmup ? 1 : 0})`
       )
 
-      const rows = await sq.exec(
+      const rows = await query(sq,
         `SELECT we.*, e.name as exercise_name, e.equipment as exercise_equipment, e.is_bodyweight as exercise_is_bodyweight
          FROM workout_exercises we
          JOIN exercises e ON e.id = we.exercise_id
          WHERE we.id = '${weId}'`
-      ) as any[]
+      )
       const r = rows[0]
 
       return {
@@ -380,7 +395,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
         `INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe, is_bodyweight)
          VALUES ('${id}', '${exerciseEntryId}', ${input.setNumber}, '${input.setType}', ${input.weight ?? "NULL"}, ${input.reps ?? "NULL"}, ${input.rpe ?? "NULL"}, ${input.isBodyweight ? 1 : 0})`
       )
-      const rows = await sq.exec(`SELECT * FROM workout_sets WHERE id = '${id}'`) as any[]
+      const rows = await query(sq, `SELECT * FROM workout_sets WHERE id = '${id}'`)
       return mapSet(rows[0])
     },
 
@@ -398,7 +413,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       if (setClauses.length > 0) {
         await sq.exec(`UPDATE workout_sets SET ${setClauses.join(", ")} WHERE id = '${setId}'`)
       }
-      const rows = await sq.exec(`SELECT * FROM workout_sets WHERE id = '${setId}'`) as any[]
+      const rows = await query(sq, `SELECT * FROM workout_sets WHERE id = '${setId}'`)
       return mapSet(rows[0])
     },
 
@@ -407,7 +422,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
     },
 
     async getPrevious(exerciseId: string): Promise<PreviousSetData[]> {
-      const rows = await sq.exec(
+      const rows = await query(sq,
         `SELECT ws.set_number, ws.weight, ws.reps, ws.rpe
          FROM workout_sets ws
          JOIN workout_exercises we ON we.id = ws.workout_exercise_id
@@ -418,7 +433,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
            AND ws.completed = 1
          ORDER BY w.completed_at DESC
          LIMIT 20`
-      ) as any[]
+      )
 
       return rows.map((r: any) => ({
         setNumber: r.set_number,
@@ -449,7 +464,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
 
   const user = {
     async getSettings(): Promise<UserSettings> {
-      const rows = await sq.exec(`SELECT * FROM users WHERE id = '${userId}'`) as any[]
+      const rows = await query(sq, `SELECT * FROM users WHERE id = '${userId}'`)
       if (rows.length === 0) throw new Error("User not found")
       const u = rows[0]
       return {
@@ -490,7 +505,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
   const analytics = {
     async getAll(): Promise<AnalyticsData> {
       // Volume over time with set/rep counts
-      const volumeRows = await sq.exec(
+      const volumeRows = await query(sq,
         `SELECT w.id, w.name, w.started_at, w.duration_sec,
                 COALESCE(SUM(CASE WHEN ws.completed = 1 THEN COALESCE(ws.weight, 0) * COALESCE(ws.reps, 0) ELSE 0 END), 0) as total_volume,
                 COALESCE(SUM(CASE WHEN ws.completed = 1 THEN 1 ELSE 0 END), 0) as total_sets,
@@ -502,16 +517,16 @@ export function createLocalServices(sq: SQLocal, userId: string) {
            AND w.started_at >= datetime('now', '-90 days')
          GROUP BY w.id
          ORDER BY w.started_at`
-      ) as any[]
+      )
 
       // Personal records
-      const prRows = await sq.exec(
+      const prRows = await query(sq,
         `SELECT pr.*, e.name as exercise_name
          FROM personal_records pr
          JOIN exercises e ON e.id = pr.exercise_id
          WHERE pr.user_id = '${userId}'
          ORDER BY e.name, pr.achieved_at DESC`
-      ) as any[]
+      )
 
       const prMap = new Map<string, { exerciseId: string; exerciseName: string; records: any[] }>()
       for (const pr of prRows) {
@@ -531,15 +546,15 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       }
 
       // Frequency — total and weekly breakdown
-      const freqRows = await sq.exec(
+      const freqRows = await query(sq,
         `SELECT COUNT(*) as total FROM workouts
          WHERE user_id = '${userId}' AND status = 'completed'
            AND started_at >= datetime('now', '-30 days')`
-      ) as any[]
+      )
       const totalWorkouts = freqRows[0]?.total ?? 0
 
       // Weekly breakdown — last 8 weeks
-      const weeklyRows = await sq.exec(
+      const weeklyRows = await query(sq,
         `SELECT strftime('%Y-%W', started_at) as week_key,
                 date(started_at, 'weekday 0', '-6 days') as week_start,
                 COUNT(*) as count
@@ -548,10 +563,10 @@ export function createLocalServices(sq: SQLocal, userId: string) {
            AND started_at >= datetime('now', '-56 days')
          GROUP BY week_key
          ORDER BY week_key`
-      ) as any[]
+      )
 
       // Muscle distribution — sets per muscle group from completed workouts
-      const muscleRows = await sq.exec(
+      const muscleRows = await query(sq,
         `SELECT e.primary_muscles, COUNT(ws.id) as set_count
          FROM workout_sets ws
          JOIN workout_exercises we ON we.id = ws.workout_exercise_id
@@ -559,7 +574,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
          JOIN exercises e ON e.id = we.exercise_id
          WHERE w.user_id = '${userId}' AND w.status = 'completed' AND ws.completed = 1
          GROUP BY e.primary_muscles`
-      ) as any[]
+      )
 
       const muscleDistribution: Record<string, number> = {}
       for (const row of muscleRows) {

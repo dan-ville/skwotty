@@ -396,11 +396,38 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
     }
   }
 
-  // ── Loading ──
+  // ── Redirects for wrong status (must be in useEffect to avoid updating during render) ──
+  const statusRedirectTarget =
+    !isBatchMode && workout.data?.status === "planned" && mode === "live"
+      ? (`/workout/${workoutId}/edit` as const)
+      : !isBatchMode && workout.data?.status === "in_progress" && mode === "completed"
+        ? (`/workout/${workoutId}/live` as const)
+        : !isBatchMode && workout.data?.status === "planned" && mode === "completed"
+          ? (`/workout/${workoutId}/edit` as const)
+          : null
+
+  useEffect(() => {
+    if (statusRedirectTarget) {
+      router.navigate({ to: statusRedirectTarget, replace: true })
+    }
+  }, [statusRedirectTarget, router])
+
+  // ── Loading / redirect guards ──
   if (workoutId && !isBatchMode && workout.isLoading) {
     return (
       <div className="flex h-[50vh] items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    )
+  }
+
+  if (statusRedirectTarget) return null
+
+  if (workoutId && !isBatchMode && workout.error) {
+    return (
+      <div className="flex h-[50vh] flex-col items-center justify-center gap-2 text-destructive">
+        <p className="font-semibold">Failed to load workout</p>
+        <p className="text-sm text-muted-foreground">{workout.error.message}</p>
       </div>
     )
   }
@@ -609,12 +636,6 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   // ══════════════════════════════════════════════
   if (mode === "live") {
     const data = workout.data!
-
-    // Redirect if wrong status
-    if (data.status === "planned") {
-      router.navigate({ to: `/workout/${workoutId}/edit`, replace: true })
-      return null
-    }
 
     // ── Mobile wizard mode ──
     if (isMobile) {
@@ -873,16 +894,6 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   // ── COMPLETED MODE RENDER ──
   // ══════════════════════════════════════════════
   const data = workout.data!
-
-  // Redirect if wrong status
-  if (data.status === "in_progress") {
-    router.navigate({ to: `/workout/${workoutId}/live`, replace: true })
-    return null
-  }
-  if (data.status === "planned") {
-    router.navigate({ to: `/workout/${workoutId}/edit`, replace: true })
-    return null
-  }
 
   const totalVolume = data.exercises.reduce(
     (total, ex) => total + calculateVolume(ex.sets),
