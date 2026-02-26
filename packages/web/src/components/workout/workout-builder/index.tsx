@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { useQuery, useMutation } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import {
   useForm,
@@ -53,6 +53,7 @@ import {
   useExercises,
   useUser,
   api,
+  queryKeys,
   type Exercise,
   type WorkoutExerciseData,
 } from "@/lib/api"
@@ -85,6 +86,7 @@ type WorkoutBuilderProps = {
 
 export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuilderProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { toast } = useToast()
   const isBatchMode = mode === "template" || mode === "planned" || mode === "log"
 
@@ -262,6 +264,8 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
       return api.workouts.create(payload)
     },
     onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
       if (onSave) {
         onSave({ id: result.id, name: result.name })
       } else if (mode === "log") {
@@ -272,7 +276,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         router.navigate({ to: "/templates" })
       } else {
         toast("Workout saved", "success")
-        router.navigate({ to: "/dashboard" })
+        router.navigate({ to: "/workout/new" })
       }
     },
     onError: () => {

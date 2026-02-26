@@ -280,6 +280,7 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
     mutationFn: () => api.workouts.update(id, { status: "completed" }),
     onSuccess: (data) => {
       queryClient.setQueryData(key, data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       options?.onComplete?.(data);
     },
     onError: (err) => options?.onError?.("complete workout", err),

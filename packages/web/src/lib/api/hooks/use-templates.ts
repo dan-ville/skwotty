@@ -36,10 +36,16 @@ export function useTemplates() {
   });
 
   const startWorkout = useMutation({
-    mutationFn: (sourceWorkoutId: string) =>
-      api.workouts.create({ sourceWorkoutId }),
+    mutationFn: (sourceWorkoutId: string) => {
+      const cached = queryClient.getQueryData<WorkoutListItem[]>(queryKeys.workouts.all);
+      if (cached?.some((w) => w.status === "in_progress")) {
+        throw new Error("A workout is already in progress");
+      }
+      return api.workouts.create({ sourceWorkoutId });
+    },
     onSuccess: (workout) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       router.navigate({ to: `/workout/${workout.id}/live` });
     },
   });

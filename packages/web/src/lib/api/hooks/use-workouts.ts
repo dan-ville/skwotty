@@ -13,9 +13,18 @@ export function useWorkouts() {
     queryFn: () => api.workouts.list(),
   });
 
+  function hasActiveWorkout(): boolean {
+    const cached = queryClient.getQueryData<WorkoutListItem[]>(queryKeys.workouts.all);
+    return !!cached?.some((w) => w.status === "in_progress");
+  }
+
   const create = useMutation({
-    mutationFn: (input: CreateWorkoutInput) => api.workouts.create(input),
+    mutationFn: (input: CreateWorkoutInput) => {
+      if (hasActiveWorkout()) throw new Error("A workout is already in progress");
+      return api.workouts.create(input);
+    },
     onSuccess: (workout) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       router.navigate({ to: `/workout/${workout.id}/live` });
     },
   });
@@ -24,14 +33,18 @@ export function useWorkouts() {
     mutationFn: (input: CreateWorkoutInput) =>
       api.workouts.create({ ...input, status: "planned" }),
     onSuccess: (workout) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       router.navigate({ to: `/workout/${workout.id}/edit` });
     },
   });
 
   const start = useMutation({
-    mutationFn: (id: string) =>
-      api.workouts.update(id, { status: "in_progress" }),
+    mutationFn: (id: string) => {
+      if (hasActiveWorkout()) throw new Error("A workout is already in progress");
+      return api.workouts.update(id, { status: "in_progress" });
+    },
     onSuccess: (workout) => {
+      queryClient.setQueryData(queryKeys.workouts.detail(workout.id), workout);
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       router.navigate({ to: `/workout/${workout.id}/live` });
     },
@@ -41,6 +54,7 @@ export function useWorkouts() {
     mutationFn: (input: CreateWorkoutInput) =>
       api.workouts.create({ ...input, status: "planned" }),
     onSuccess: (workout) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       router.navigate({ to: `/workout/${workout.id}/log` });
     },
   });

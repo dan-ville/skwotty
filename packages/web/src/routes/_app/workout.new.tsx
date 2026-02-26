@@ -116,8 +116,9 @@ function NewWorkoutPage() {
                 </button>
                 <button
                   onClick={() => start.mutate(pw.id)}
-                  disabled={start.isPending}
+                  disabled={start.isPending || !!activeWorkout}
                   className="flex h-9 items-center gap-1.5 rounded-lg bg-green-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-green-500 disabled:opacity-50"
+                  title={activeWorkout ? "Finish your active workout first" : undefined}
                 >
                   <Play className="h-3.5 w-3.5" />
                   Start
@@ -143,7 +144,7 @@ function NewWorkoutPage() {
               >
                 <button
                   onClick={() => startFromTemplate.mutate(template.id)}
-                  disabled={startFromTemplate.isPending}
+                  disabled={startFromTemplate.isPending || !!activeWorkout}
                   className="w-full text-left disabled:opacity-50"
                 >
                   <h3 className="font-semibold">{template.name}</h3>

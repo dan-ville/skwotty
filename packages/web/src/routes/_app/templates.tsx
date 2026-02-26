@@ -8,7 +8,7 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { format, parseISO } from "date-fns"
-import { useTemplates, type WorkoutListItem } from "@/lib/api"
+import { useTemplates, useWorkouts, type WorkoutListItem } from "@/lib/api"
 
 export const Route = createFileRoute("/_app/templates")({
   component: TemplatesPage,
@@ -45,6 +45,8 @@ function formatExerciseSets(ex: ExerciseEntry) {
 function TemplatesPage() {
   const navigate = useNavigate()
   const { data: templates, isLoading, remove: deleteMutation, startWorkout: startFromTemplate } = useTemplates()
+  const { data: workouts } = useWorkouts()
+  const hasActiveWorkout = workouts.some((w) => w.status === "in_progress")
 
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6">
@@ -127,11 +129,12 @@ function TemplatesPage() {
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={() => startFromTemplate.mutate(template.id)}
-                  disabled={startFromTemplate.isPending}
+                  disabled={startFromTemplate.isPending || hasActiveWorkout}
                   className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                  title={hasActiveWorkout ? "Finish your active workout first" : undefined}
                 >
                   <Play className="h-4 w-4" />
-                  Start Workout
+                  {hasActiveWorkout ? "Workout in Progress" : "Start Workout"}
                 </button>
                 <button
                   onClick={() => navigate({ to: `/templates/${template.id}/edit` })}
