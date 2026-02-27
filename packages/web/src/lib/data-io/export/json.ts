@@ -1,0 +1,131 @@
+import { api } from "@/lib/api"
+import type { MigrationData } from "@/lib/migration/importer"
+
+export async function exportJSON(): Promise<MigrationData> {
+  const [settings, exercises, workoutsRaw, templatesRaw] = await Promise.all([
+    api.user.getSettings(),
+    api.exercises.list(),
+    api.workouts.list(),
+    api.templates.list(),
+  ])
+
+  // Fetch full workout details for all non-template workouts
+  const workoutDetails = await Promise.all(
+    workoutsRaw
+      .filter((w) => w.status !== "template")
+      .map((w) => api.workouts.getById(w.id)),
+  )
+  const workouts = workoutDetails.filter(Boolean)
+
+  // Fetch full template details
+  const templateDetails = await Promise.all(
+    templatesRaw.map((t) => api.templates.getById(t.id)),
+  )
+  const templates = templateDetails.filter(Boolean)
+
+  // Fetch analytics for personal records
+  const analytics = await api.analytics.getAll()
+
+  const personalRecords: MigrationData["personalRecords"] = []
+  for (const ex of analytics.personalRecords) {
+    for (const r of ex.records) {
+      personalRecords.push({
+        id: r.id,
+        exerciseId: ex.exerciseId,
+        recordType: r.recordType,
+        value: r.value,
+        achievedAt: r.achievedAt,
+      })
+    }
+  }
+
+  // Only export custom exercises (seed library exists on every device)
+  const customExercises = exercises.filter((e) => e.isCustom)
+
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    user: {
+      email: settings.email,
+      name: settings.name,
+      settings: {
+        unitSystem: settings.unitSystem,
+        defaultRestSec: settings.defaultRestSec,
+        showRpe: settings.showRpe,
+        showRir: settings.showRir,
+        bodyweight: settings.bodyweight,
+        defaultRepsMin: settings.defaultRepsMin,
+        defaultRepsMax: settings.defaultRepsMax,
+        defaultSets: settings.defaultSets,
+        isCoach: settings.isCoach,
+      },
+    },
+    exercises: customExercises.map((e) => ({
+      id: e.id,
+      name: e.name,
+      category: e.category,
+      primaryMuscles: e.primaryMuscles,
+      secondaryMuscles: e.secondaryMuscles,
+      equipment: e.equipment,
+      instructions: e.instructions,
+      isCustom: e.isCustom,
+      isBodyweight: e.isBodyweight,
+    })),
+    workouts: workouts.map((w) => ({
+      id: w!.id,
+      name: w!.name,
+      description: w!.description,
+      status: w!.status,
+      startedAt: w!.startedAt,
+      completedAt: w!.completedAt,
+      durationSec: w!.durationSec,
+      notes: w!.notes,
+      bodyweight: w!.bodyweight,
+      exercises: w!.exercises.map((we) => ({
+        id: we.id,
+        exerciseId: we.exercise.id,
+        order: we.order,
+        supersetGroup: we.supersetGroup,
+        notes: we.notes,
+        isWarmup: we.isWarmup,
+        restSeconds: we.restSeconds,
+        weightUnit: we.weightUnit,
+        sets: we.sets.map((s) => ({
+          id: s.id,
+          setNumber: s.setNumber,
+          setType: s.setType,
+          weight: s.weight,
+          reps: s.reps,
+          rpe: s.rpe,
+          rir: s.rir,
+          completed: s.completed,
+          isBodyweight: s.isBodyweight,
+        })),
+      })),
+    })),
+    templates: templates.map((t) => ({
+      id: t!.id,
+      name: t!.name,
+      description: t!.description,
+      exercises: t!.exercises.map((te) => ({
+        id: te.id,
+        exerciseId: te.exercise.id,
+        order: te.order,
+        supersetGroup: te.supersetGroup,
+        notes: te.notes,
+        restSeconds: te.restSeconds,
+        weightUnit: te.weightUnit,
+        sets: te.sets.map((s) => ({
+          setNumber: s.setNumber,
+          setType: s.setType,
+          weight: s.weight,
+          reps: s.reps,
+          rpe: s.rpe,
+        })),
+      })),
+    })),
+    personalRecords,
+    programs: [],
+    coaching: { relationships: [], invites: [] },
+  }
+}
