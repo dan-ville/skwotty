@@ -50,7 +50,7 @@ export async function applyRemoteChangeset(
       break
     }
     case "DELETE": {
-      await sq.exec(`DELETE FROM ${table} WHERE id = '${rowId}'`)
+      await sq.exec(`DELETE FROM ${table} WHERE id = '${rowId}'`, [])
       break
     }
   }
@@ -65,7 +65,7 @@ async function upsertRow(
   rowId: string,
   data: Record<string, unknown>,
 ): Promise<void> {
-  const allData = { ...data, id: rowId }
+  const allData: Record<string, unknown> = { ...data, id: rowId }
   const columns = Object.keys(allData)
   const values = columns.map((col) => {
     const val = allData[col]
@@ -77,5 +77,6 @@ async function upsertRow(
 
   await sq.exec(
     `INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES (${values.join(", ")})`,
+    [],
   )
 }

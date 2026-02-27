@@ -60,10 +60,10 @@ export class SyncClient {
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         synced INTEGER NOT NULL DEFAULT 0
       )
-    `)
+    `, [])
     await this.sq.exec(`
       CREATE INDEX IF NOT EXISTS idx_sync_log_unsynced ON _sync_log(synced, created_at)
-    `)
+    `, [])
 
     // Load last pull timestamp from local storage
     const stored = localStorage.getItem(`sync_last_pull_${this.account.deviceId}`)
@@ -109,9 +109,16 @@ export class SyncClient {
 
   /** Push unsynced local changes to the server */
   private async push(): Promise<void> {
-    const rows = await this.sq.exec(
-      `SELECT * FROM _sync_log WHERE synced = 0 ORDER BY created_at ASC LIMIT 100`
-    ) as any[]
+    const rawResult = await this.sq.exec(
+      `SELECT * FROM _sync_log WHERE synced = 0 ORDER BY created_at ASC LIMIT 100`, [],
+    )
+    const rows = (rawResult.rows as any[][]).map((row) => {
+      const obj: any = {}
+      for (let i = 0; i < rawResult.columns.length; i++) {
+        obj[rawResult.columns[i]] = row[i]
+      }
+      return obj
+    })
 
     if (rows.length === 0) return
 
@@ -142,7 +149,7 @@ export class SyncClient {
 
     // Mark as synced
     const ids = rows.map((r: any) => r.id).join(",")
-    await this.sq.exec(`UPDATE _sync_log SET synced = 1 WHERE id IN (${ids})`)
+    await this.sq.exec(`UPDATE _sync_log SET synced = 1 WHERE id IN (${ids})`, [])
   }
 
   /** Pull changes from other devices */
@@ -196,5 +203,6 @@ export async function recordSyncChange(
   await sq.exec(
     `INSERT INTO _sync_log (table_name, row_id, operation, data)
      VALUES ('${table}', '${rowId}', '${operation}', ${data ? `'${JSON.stringify(data).replace(/'/g, "''")}'` : "NULL"})`,
+    [],
   )
 }

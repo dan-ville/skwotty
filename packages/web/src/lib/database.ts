@@ -67,7 +67,7 @@ async function initDatabaseManually(sq: SQLocal, deviceUserId: string): Promise<
       .filter((s: string) => s.length > 0 && !s.startsWith("--"))
 
     for (const statement of statements) {
-      await sq.exec(statement)
+      await sq.exec(statement, [])
     }
 
     await sq.sql`INSERT INTO _schema_version (version) VALUES (1)`
@@ -86,9 +86,9 @@ async function initDatabaseManually(sq: SQLocal, deviceUserId: string): Promise<
       entity_type TEXT,
       entity_id TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    )`)
-    await sq.exec(`CREATE INDEX IF NOT EXISTS idx_media_user_id ON media(user_id)`)
-    await sq.exec(`CREATE INDEX IF NOT EXISTS idx_media_entity ON media(entity_type, entity_id)`)
+    )`, [])
+    await sq.exec(`CREATE INDEX IF NOT EXISTS idx_media_user_id ON media(user_id)`, [])
+    await sq.exec(`CREATE INDEX IF NOT EXISTS idx_media_entity ON media(entity_type, entity_id)`, [])
     await sq.sql`INSERT INTO _schema_version (version) VALUES (2)`
     console.log("Applied migration v2: Media table")
   }
@@ -124,7 +124,7 @@ function createAsyncAdapter(sq: SQLocal): SqliteDatabase {
   return {
     exec(sql: string) {
       // Fire-and-forget for PRAGMA statements etc.
-      sq.exec(sql)
+      sq.exec(sql, [])
     },
     run(sql: string, params?: unknown[]) {
       sq.exec(sql, params as any[])

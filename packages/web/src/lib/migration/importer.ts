@@ -164,6 +164,11 @@ export function getImportSummary(data: MigrationData): ImportSummary {
   }
 }
 
+/** Helper: exec SQL with empty params (all values are interpolated into the string) */
+async function execSql(sq: SQLocal, sql: string): Promise<void> {
+  await sq.exec(sql, [])
+}
+
 /** Import all data into local SQLite */
 export async function importData(
   sq: SQLocal,
@@ -188,7 +193,7 @@ export async function importData(
   // 1. Update user settings (skip for third-party imports to avoid overwriting)
   if (!options?.skipSettings) {
     const s = data.user.settings
-    await sq.exec(
+    await execSql(sq,
       `UPDATE users SET
         name = ${sqlVal(data.user.name)},
         unit_system = ${sqlVal(s.unitSystem)},
@@ -229,7 +234,7 @@ export async function importData(
     exerciseIdMap.set(ex.id, newId)
     nameToId.set(ex.name.toLowerCase(), newId)
 
-    await sq.exec(
+    await execSql(sq,
       `INSERT OR IGNORE INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
        VALUES ('${newId}', '${userId}', ${sqlVal(ex.name)}, ${sqlVal(ex.category)}, ${sqlVal(ex.primaryMuscles)}, ${sqlVal(ex.secondaryMuscles)}, ${sqlVal(ex.equipment)}, ${sqlVal(ex.instructions)}, 1, ${ex.isBodyweight ? 1 : 0})`,
     )
@@ -256,7 +261,7 @@ export async function importData(
     // (happens with old exports that omitted seed exercises + DB was recreated)
     const placeholderName = `Imported Exercise (${oldId.slice(0, 8)})`
     const newId = crypto.randomUUID()
-    await sq.exec(
+    await execSql(sq,
       `INSERT OR IGNORE INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
        VALUES ('${newId}', '${userId}', ${sqlVal(placeholderName)}, 'other', '[]', '[]', 'other', '', 1, 0)`,
     )
@@ -267,7 +272,7 @@ export async function importData(
   // 3. Import workouts (filtered by skipWorkoutIds if provided)
   for (const w of workoutsToImport) {
     const wId = crypto.randomUUID()
-    await sq.exec(
+    await execSql(sq,
       `INSERT INTO workouts (id, user_id, name, description, status, started_at, completed_at, duration_sec, notes, bodyweight)
        VALUES ('${wId}', '${userId}', ${sqlVal(w.name)}, ${sqlVal(w.description)}, ${sqlVal(w.status)}, ${sqlVal(w.startedAt)}, ${sqlVal(w.completedAt)}, ${sqlVal(w.durationSec)}, ${sqlVal(w.notes)}, ${sqlVal(w.bodyweight)})`,
     )
@@ -275,13 +280,13 @@ export async function importData(
     for (const we of w.exercises) {
       const weId = crypto.randomUUID()
       const exId = await resolveExerciseId(we.exerciseId)
-      await sq.exec(
+      await execSql(sq,
         `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, is_warmup, rest_seconds, weight_unit)
          VALUES ('${weId}', '${wId}', '${exId}', ${we.order}, ${sqlVal(we.supersetGroup)}, ${sqlVal(we.notes)}, ${we.isWarmup ? 1 : 0}, ${sqlVal(we.restSeconds)}, ${sqlVal(we.weightUnit)})`,
       )
 
       for (const s of we.sets) {
-        await sq.exec(
+        await execSql(sq,
           `INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe, rir, completed, is_bodyweight)
            VALUES ('${crypto.randomUUID()}', '${weId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)}, ${sqlVal(s.rir)}, ${s.completed ? 1 : 0}, ${s.isBodyweight ? 1 : 0})`,
         )
@@ -294,7 +299,7 @@ export async function importData(
   // 4. Import templates
   for (const t of data.templates) {
     const tId = crypto.randomUUID()
-    await sq.exec(
+    await execSql(sq,
       `INSERT INTO workouts (id, user_id, name, description, status)
        VALUES ('${tId}', '${userId}', ${sqlVal(t.name)}, ${sqlVal(t.description)}, 'template')`,
     )
@@ -302,13 +307,13 @@ export async function importData(
     for (const te of t.exercises) {
       const teId = crypto.randomUUID()
       const exId = await resolveExerciseId(te.exerciseId)
-      await sq.exec(
+      await execSql(sq,
         `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, rest_seconds, weight_unit)
          VALUES ('${teId}', '${tId}', '${exId}', ${te.order}, ${sqlVal(te.supersetGroup)}, ${sqlVal(te.notes)}, ${sqlVal(te.restSeconds)}, ${sqlVal(te.weightUnit)})`,
       )
 
       for (const s of te.sets) {
-        await sq.exec(
+        await execSql(sq,
           `INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe)
            VALUES ('${crypto.randomUUID()}', '${teId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)})`,
         )
@@ -321,7 +326,7 @@ export async function importData(
   // 5. Import personal records
   for (const pr of data.personalRecords) {
     const exId = await resolveExerciseId(pr.exerciseId)
-    await sq.exec(
+    await execSql(sq,
       `INSERT OR IGNORE INTO personal_records (id, user_id, exercise_id, record_type, value, achieved_at)
        VALUES ('${crypto.randomUUID()}', '${userId}', '${exId}', ${sqlVal(pr.recordType)}, ${pr.value}, ${sqlVal(pr.achievedAt)})`,
     )
@@ -332,13 +337,13 @@ export async function importData(
   // 6. Import programs
   for (const p of data.programs) {
     const pId = crypto.randomUUID()
-    await sq.exec(
+    await execSql(sq,
       `INSERT INTO programs (id, coach_id, name, description, start_date, weeks, status)
        VALUES ('${pId}', '${userId}', ${sqlVal(p.name)}, ${sqlVal(p.description)}, ${sqlVal(p.startDate)}, ${p.weeks}, ${sqlVal(p.status)})`,
     )
 
     for (const pw of p.workouts) {
-      await sq.exec(
+      await execSql(sq,
         `INSERT INTO program_workouts (id, program_id, name, day_of_week, week_number, "order", source_workout_id)
          VALUES ('${crypto.randomUUID()}', '${pId}', ${sqlVal(pw.name)}, ${pw.dayOfWeek}, ${pw.weekNumber}, ${pw.order}, ${sqlVal(pw.sourceWorkoutId)})`,
       )
