@@ -170,11 +170,16 @@ export async function importData(
   userId: string,
   data: MigrationData,
   onProgress?: (step: string, current: number, total: number) => void,
-  options?: { skipSettings?: boolean },
+  options?: { skipSettings?: boolean; skipWorkoutIds?: Set<string> },
 ): Promise<ImportSummary> {
+  const skipWorkoutIds = options?.skipWorkoutIds
+  const workoutsToImport = skipWorkoutIds
+    ? data.workouts.filter((w) => !skipWorkoutIds.has(w.id))
+    : data.workouts
+
   const total =
     data.exercises.length +
-    data.workouts.length +
+    workoutsToImport.length +
     data.templates.length +
     data.personalRecords.length +
     data.programs.length
@@ -203,9 +208,25 @@ export async function importData(
   // Build a map from old exercise IDs to check if they need new IDs
   const exerciseIdMap = new Map<string, string>()
 
+  // Query ALL existing exercises (seed + custom for this user) to dedup by name
+  const existingExercises = (await sq.exec(
+    `SELECT id, name, is_custom FROM exercises WHERE is_custom = 0 OR user_id = '${userId}'`,
+  )) as any[]
+  const nameToId = new Map(existingExercises.map((e: any) => [e.name.toLowerCase(), e.id]))
+
   for (const ex of data.exercises) {
+    // Check if an exercise with the same name already exists (seed or custom)
+    const existingId = nameToId.get(ex.name.toLowerCase())
+    if (existingId) {
+      exerciseIdMap.set(ex.id, existingId)
+      current++
+      onProgress?.("Importing exercises", current, total)
+      continue
+    }
+
     const newId = crypto.randomUUID()
     exerciseIdMap.set(ex.id, newId)
+    nameToId.set(ex.name.toLowerCase(), newId)
 
     await sq.exec(
       `INSERT OR IGNORE INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
@@ -214,10 +235,6 @@ export async function importData(
     current++
     onProgress?.("Importing exercises", current, total)
   }
-
-  // For exercises that existed in the seed library, map old IDs to existing exercises by name
-  const existingExercises = (await sq.exec(`SELECT id, name FROM exercises WHERE is_custom = 0`)) as any[]
-  const nameToId = new Map(existingExercises.map((e: any) => [e.name.toLowerCase(), e.id]))
 
   function resolveExerciseId(oldId: string, exerciseName?: string): string {
     // Check if we created a new ID for this custom exercise
@@ -231,8 +248,8 @@ export async function importData(
     return oldId
   }
 
-  // 3. Import workouts
-  for (const w of data.workouts) {
+  // 3. Import workouts (filtered by skipWorkoutIds if provided)
+  for (const w of workoutsToImport) {
     const wId = crypto.randomUUID()
     await sq.exec(
       `INSERT INTO workouts (id, user_id, name, description, status, started_at, completed_at, duration_sec, notes, bodyweight)
@@ -314,5 +331,11 @@ export async function importData(
     onProgress?.("Importing programs", current, total)
   }
 
-  return getImportSummary(data)
+  return {
+    exercises: data.exercises.length,
+    workouts: workoutsToImport.length,
+    templates: data.templates.length,
+    personalRecords: data.personalRecords.length,
+    programs: data.programs.length,
+  }
 }

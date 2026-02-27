@@ -10,4 +10,7 @@ export type ImportPreview = {
   workoutCount: number
   exerciseCount: number
   dateRange: { earliest: string; latest: string } | null
+  duplicateWorkoutCount: number
 }
+
+export type DuplicateAction = "skip" | "import"

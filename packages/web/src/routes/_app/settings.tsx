@@ -6,7 +6,7 @@ import { useUser } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
 import type { MigrationData, ImportSummary } from "@/lib/migration/importer"
-import type { ImportPreview } from "@/lib/data-io/types"
+import type { ImportPreview, DuplicateAction } from "@/lib/data-io/types"
 import { exportData, downloadBlob } from "@/lib/data-io/export"
 import { previewImport, executeImport, formatLabel } from "@/lib/data-io/import"
 
@@ -356,7 +356,7 @@ function DataSection() {
     e.target.value = ""
   }
 
-  const handleImport = async () => {
+  const handleImport = async (duplicateAction?: DuplicateAction) => {
     if (!importMigrationData) return
     setImportStep("importing")
 
@@ -366,7 +366,7 @@ function DataSection() {
         importPreviewData?.format.type === "strong-csv"
       const result = await executeImport(importMigrationData, (step, current, total) => {
         setImportProgress({ step, current, total })
-      }, { skipSettings: isThirdParty })
+      }, { skipSettings: isThirdParty, duplicateAction })
       setImportResult(result)
       setImportStep("done")
       queryClient.invalidateQueries()
@@ -497,6 +497,16 @@ function DataSection() {
                 )}
               </div>
 
+              {importPreviewData.duplicateWorkoutCount > 0 && (
+                <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2">
+                  <p className="text-sm text-yellow-400">
+                    {importPreviewData.duplicateWorkoutCount} of{" "}
+                    {importPreviewData.workoutCount} workouts already exist on
+                    this device
+                  </p>
+                </div>
+              )}
+
               <div className="flex gap-3 pt-1">
                 <button
                   onClick={resetImport}
@@ -504,12 +514,29 @@ function DataSection() {
                 >
                   Cancel
                 </button>
-                <button
-                  onClick={handleImport}
-                  className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-                >
-                  Import Data
-                </button>
+                {importPreviewData.duplicateWorkoutCount > 0 ? (
+                  <>
+                    <button
+                      onClick={() => handleImport("skip")}
+                      className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                    >
+                      Skip Duplicates
+                    </button>
+                    <button
+                      onClick={() => handleImport("import")}
+                      className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm hover:bg-secondary transition-colors"
+                    >
+                      Import All
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => handleImport("import")}
+                    className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                  >
+                    Import Data
+                  </button>
+                )}
               </div>
             </div>
           )}

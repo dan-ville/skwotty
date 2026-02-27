@@ -9,9 +9,9 @@ import { detectFormat } from "./detector"
 import { parseHevyCSV } from "./hevy"
 import { parseStrongCSV } from "./strong"
 import { parseSkwottyCSV } from "./skwotty-csv"
-import type { DetectedFormat, ImportPreview } from "../types"
+import type { DetectedFormat, ImportPreview, DuplicateAction } from "../types"
 
-export type { DetectedFormat, ImportPreview }
+export type { DetectedFormat, ImportPreview, DuplicateAction }
 
 export async function previewImport(
   file: File,
@@ -54,6 +54,27 @@ export async function previewImport(
     }
   }
 
+  // Detect duplicate workouts by (name, startedAt)
+  let duplicateWorkoutCount = 0
+  const sq = getSQLocal()
+  if (sq && data.workouts.length > 0) {
+    const userId = getDeviceUserId()
+    const existingWorkouts = (await sq.exec(
+      `SELECT name, started_at FROM workouts WHERE user_id = '${userId}' AND status != 'template'`,
+    )) as Array<{ name: string; started_at: string | null }>
+
+    const existingKeys = new Set(
+      existingWorkouts.map((w) => `${w.name?.toLowerCase()}|${w.started_at ?? ""}`),
+    )
+
+    for (const w of data.workouts) {
+      const key = `${w.name.toLowerCase()}|${w.startedAt ?? ""}`
+      if (existingKeys.has(key)) {
+        duplicateWorkoutCount++
+      }
+    }
+  }
+
   return {
     data,
     preview: {
@@ -64,6 +85,7 @@ export async function previewImport(
         dates.length > 0
           ? { earliest: dates[0], latest: dates[dates.length - 1] }
           : null,
+      duplicateWorkoutCount,
     },
   }
 }
@@ -71,13 +93,37 @@ export async function previewImport(
 export async function executeImport(
   data: MigrationData,
   onProgress?: (step: string, current: number, total: number) => void,
-  options?: { skipSettings?: boolean },
+  options?: { skipSettings?: boolean; duplicateAction?: DuplicateAction },
 ): Promise<ImportSummary> {
   const sq = getSQLocal()
   if (!sq) throw new Error("Database not initialized")
 
   const userId = getDeviceUserId()
-  return importData(sq, userId, data, onProgress, options)
+
+  // Compute skip set if duplicateAction is "skip"
+  let skipWorkoutIds: Set<string> | undefined
+  if (options?.duplicateAction === "skip") {
+    const existingWorkouts = (await sq.exec(
+      `SELECT name, started_at FROM workouts WHERE user_id = '${userId}' AND status != 'template'`,
+    )) as Array<{ name: string; started_at: string | null }>
+
+    const existingKeys = new Set(
+      existingWorkouts.map((w) => `${w.name?.toLowerCase()}|${w.started_at ?? ""}`),
+    )
+
+    skipWorkoutIds = new Set<string>()
+    for (const w of data.workouts) {
+      const key = `${w.name.toLowerCase()}|${w.startedAt ?? ""}`
+      if (existingKeys.has(key)) {
+        skipWorkoutIds.add(w.id)
+      }
+    }
+  }
+
+  return importData(sq, userId, data, onProgress, {
+    skipSettings: options?.skipSettings,
+    skipWorkoutIds,
+  })
 }
 
 export function formatLabel(format: DetectedFormat): string {
