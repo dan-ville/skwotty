@@ -185,6 +185,8 @@ export const migrations: Migration[] = [
   },
 ]
 
+import type { AsyncDatabase } from "./async-database"
+
 export interface SqliteDatabase {
   exec(sql: string): void
   run(sql: string, params?: unknown[]): void
@@ -230,5 +232,43 @@ export async function runMigrations(db: SqliteDatabase): Promise<void> {
 
       console.log(`Migration v${migration.version} applied.`)
     }
+  }
+}
+
+export async function runMigrationsAsync(db: AsyncDatabase): Promise<void> {
+  // Ensure the version table exists
+  await db.execute(`CREATE TABLE IF NOT EXISTS _schema_version (
+    version INTEGER PRIMARY KEY,
+    description TEXT NOT NULL,
+    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`)
+
+  // Get applied versions
+  const applied = await db.query<{ version: number }>(
+    "SELECT version FROM _schema_version ORDER BY version"
+  )
+  const appliedVersions = new Set(applied.map((r) => r.version))
+
+  // Apply pending migrations
+  for (const migration of migrations) {
+    if (appliedVersions.has(migration.version)) continue
+
+    console.log(`Applying migration v${migration.version}: ${migration.description}`)
+
+    const statements = migration.up
+      .split(/;\s*\n/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && !s.startsWith("--"))
+
+    for (const stmt of statements) {
+      await db.execute(stmt)
+    }
+
+    await db.execute(
+      "INSERT INTO _schema_version (version, description) VALUES (?, ?)",
+      [migration.version, migration.description]
+    )
+
+    console.log(`Migration v${migration.version} applied.`)
   }
 }
