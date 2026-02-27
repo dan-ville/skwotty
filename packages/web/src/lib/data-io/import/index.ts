@@ -59,9 +59,9 @@ export async function previewImport(
   const sq = getSQLocal()
   if (sq && data.workouts.length > 0) {
     const userId = getDeviceUserId()
-    const existingWorkouts = (await sq.exec(
-      `SELECT name, started_at FROM workouts WHERE user_id = '${userId}' AND status != 'template'`,
-    )) as Array<{ name: string; started_at: string | null }>
+    const existingWorkouts = await sq.sql<{ name: string; started_at: string | null }>`
+      SELECT name, started_at FROM workouts WHERE user_id = ${userId} AND status != 'template'
+    `
 
     const existingKeys = new Set(
       existingWorkouts.map((w) => `${w.name?.toLowerCase()}|${w.started_at ?? ""}`),
@@ -103,9 +103,9 @@ export async function executeImport(
   // Compute skip set if duplicateAction is "skip"
   let skipWorkoutIds: Set<string> | undefined
   if (options?.duplicateAction === "skip") {
-    const existingWorkouts = (await sq.exec(
-      `SELECT name, started_at FROM workouts WHERE user_id = '${userId}' AND status != 'template'`,
-    )) as Array<{ name: string; started_at: string | null }>
+    const existingWorkouts = await sq.sql<{ name: string; started_at: string | null }>`
+      SELECT name, started_at FROM workouts WHERE user_id = ${userId} AND status != 'template'
+    `
 
     const existingKeys = new Set(
       existingWorkouts.map((w) => `${w.name?.toLowerCase()}|${w.started_at ?? ""}`),

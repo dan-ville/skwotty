@@ -209,10 +209,10 @@ export async function importData(
   const exerciseIdMap = new Map<string, string>()
 
   // Query ALL existing exercises (seed + custom for this user) to dedup by name
-  const existingExercises = (await sq.exec(
-    `SELECT id, name, is_custom FROM exercises WHERE is_custom = 0 OR user_id = '${userId}'`,
-  )) as any[]
-  const nameToId = new Map(existingExercises.map((e: any) => [e.name.toLowerCase(), e.id]))
+  const existingExercises = await sq.sql<{ id: string; name: string }>`
+    SELECT id, name FROM exercises WHERE is_custom = 0 OR user_id = ${userId}
+  `
+  const nameToId = new Map(existingExercises.map((e) => [e.name.toLowerCase(), e.id]))
 
   for (const ex of data.exercises) {
     // Check if an exercise with the same name already exists (seed or custom)
