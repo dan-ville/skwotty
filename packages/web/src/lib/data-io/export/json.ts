@@ -43,8 +43,18 @@ export async function exportJSON(): Promise<MigrationData> {
     }
   }
 
-  // Only export custom exercises (seed library exists on every device)
-  const customExercises = exercises.filter((e) => e.isCustom)
+  // Collect all exercise IDs referenced by workouts, templates, and PRs
+  const referencedIds = new Set<string>()
+  for (const w of workouts) {
+    for (const we of w.exercises) referencedIds.add(we.exercise.id)
+  }
+  for (const t of templates) {
+    for (const te of t.exercises) referencedIds.add(te.exercise.id)
+  }
+  for (const pr of personalRecords) referencedIds.add(pr.exerciseId)
+
+  // Export all referenced exercises (seed + custom) so the importer can resolve IDs by name
+  const referencedExercises = exercises.filter((e) => referencedIds.has(e.id))
 
   return {
     version: 1,
@@ -64,7 +74,7 @@ export async function exportJSON(): Promise<MigrationData> {
         isCoach: settings.isCoach,
       },
     },
-    exercises: customExercises.map((e) => ({
+    exercises: referencedExercises.map((e) => ({
       id: e.id,
       name: e.name,
       category: e.category,

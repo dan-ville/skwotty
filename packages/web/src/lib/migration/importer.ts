@@ -248,8 +248,10 @@ export async function importData(
       const found = nameToId.get(name.toLowerCase())
       if (found) return found
     }
-    // Fallback: use old ID (may not exist, but better than crashing)
-    return oldId
+    throw new Error(
+      `Cannot resolve exercise ID "${oldId}"${name ? ` (${name})` : ""}. ` +
+      `The exercise was not included in the export and does not exist locally.`,
+    )
   }
 
   // 3. Import workouts (filtered by skipWorkoutIds if provided)
