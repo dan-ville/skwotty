@@ -236,12 +236,16 @@ export async function importData(
     onProgress?.("Importing exercises", current, total)
   }
 
-  function resolveExerciseId(oldId: string, exerciseName?: string): string {
-    // Check if we created a new ID for this custom exercise
+  // Build lookup from import exercise ID to name for resolving references
+  const importExerciseNames = new Map(data.exercises.map((e) => [e.id, e.name]))
+
+  function resolveExerciseId(oldId: string): string {
+    // Check if we already mapped this exercise (custom or seed)
     if (exerciseIdMap.has(oldId)) return exerciseIdMap.get(oldId)!
-    // Try to find by name in seed library
-    if (exerciseName) {
-      const found = nameToId.get(exerciseName.toLowerCase())
+    // Try to find by name in existing exercises
+    const name = importExerciseNames.get(oldId)
+    if (name) {
+      const found = nameToId.get(name.toLowerCase())
       if (found) return found
     }
     // Fallback: use old ID (may not exist, but better than crashing)
