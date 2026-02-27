@@ -208,11 +208,12 @@ export async function importData(
   // Build a map from old exercise IDs to check if they need new IDs
   const exerciseIdMap = new Map<string, string>()
 
-  // Query ALL existing exercises (seed + custom for this user) to dedup by name
+  // Query ALL existing exercises (seed + custom for this user) to dedup by name or ID
   const existingExercises = await sq.sql<{ id: string; name: string }>`
     SELECT id, name FROM exercises WHERE is_custom = 0 OR user_id = ${userId}
   `
   const nameToId = new Map(existingExercises.map((e) => [e.name.toLowerCase(), e.id]))
+  const localExerciseIds = new Set(existingExercises.map((e) => e.id))
 
   for (const ex of data.exercises) {
     // Check if an exercise with the same name already exists (seed or custom)
@@ -239,7 +240,7 @@ export async function importData(
   // Build lookup from import exercise ID to name for resolving references
   const importExerciseNames = new Map(data.exercises.map((e) => [e.id, e.name]))
 
-  function resolveExerciseId(oldId: string): string {
+  async function resolveExerciseId(oldId: string): Promise<string> {
     // Check if we already mapped this exercise (custom or seed)
     if (exerciseIdMap.has(oldId)) return exerciseIdMap.get(oldId)!
     // Try to find by name in existing exercises
@@ -248,10 +249,19 @@ export async function importData(
       const found = nameToId.get(name.toLowerCase())
       if (found) return found
     }
-    throw new Error(
-      `Cannot resolve exercise ID "${oldId}"${name ? ` (${name})` : ""}. ` +
-      `The exercise was not included in the export and does not exist locally.`,
+    // Fallback: the ID may refer to a seed exercise on this same device
+    // (old exports didn't include seed exercises in the exercises array)
+    if (localExerciseIds.has(oldId)) return oldId
+    // Last resort: create a placeholder custom exercise for unresolvable IDs
+    // (happens with old exports that omitted seed exercises + DB was recreated)
+    const placeholderName = `Imported Exercise (${oldId.slice(0, 8)})`
+    const newId = crypto.randomUUID()
+    await sq.exec(
+      `INSERT OR IGNORE INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
+       VALUES ('${newId}', '${userId}', ${sqlVal(placeholderName)}, 'other', '[]', '[]', 'other', '', 1, 0)`,
     )
+    exerciseIdMap.set(oldId, newId)
+    return newId
   }
 
   // 3. Import workouts (filtered by skipWorkoutIds if provided)
@@ -264,7 +274,7 @@ export async function importData(
 
     for (const we of w.exercises) {
       const weId = crypto.randomUUID()
-      const exId = resolveExerciseId(we.exerciseId)
+      const exId = await resolveExerciseId(we.exerciseId)
       await sq.exec(
         `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, is_warmup, rest_seconds, weight_unit)
          VALUES ('${weId}', '${wId}', '${exId}', ${we.order}, ${sqlVal(we.supersetGroup)}, ${sqlVal(we.notes)}, ${we.isWarmup ? 1 : 0}, ${sqlVal(we.restSeconds)}, ${sqlVal(we.weightUnit)})`,
@@ -291,7 +301,7 @@ export async function importData(
 
     for (const te of t.exercises) {
       const teId = crypto.randomUUID()
-      const exId = resolveExerciseId(te.exerciseId)
+      const exId = await resolveExerciseId(te.exerciseId)
       await sq.exec(
         `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, rest_seconds, weight_unit)
          VALUES ('${teId}', '${tId}', '${exId}', ${te.order}, ${sqlVal(te.supersetGroup)}, ${sqlVal(te.notes)}, ${sqlVal(te.restSeconds)}, ${sqlVal(te.weightUnit)})`,
@@ -310,7 +320,7 @@ export async function importData(
 
   // 5. Import personal records
   for (const pr of data.personalRecords) {
-    const exId = resolveExerciseId(pr.exerciseId)
+    const exId = await resolveExerciseId(pr.exerciseId)
     await sq.exec(
       `INSERT OR IGNORE INTO personal_records (id, user_id, exercise_id, record_type, value, achieved_at)
        VALUES ('${crypto.randomUUID()}', '${userId}', '${exId}', ${sqlVal(pr.recordType)}, ${pr.value}, ${sqlVal(pr.achievedAt)})`,
