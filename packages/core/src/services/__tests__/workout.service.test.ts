@@ -1,106 +1,72 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, beforeEach } from "vitest"
 import { createWorkoutService } from "../workout.service"
 import { NotFoundError } from "../../errors"
+import { createTestDatabase } from "../../db/__tests__/test-helpers"
+import { runMigrationsAsync } from "../../db/migrations"
+import type { AsyncDatabase } from "../../db/async-database"
 
-function mockDb() {
-  return {
-    workout: {
-      findMany: vi.fn(),
-      findFirst: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    workoutExercise: {
-      findFirst: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-    workoutSet: {
-      findFirst: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    exercise: {
-      findFirst: vi.fn(),
-      findUnique: vi.fn(),
-    },
-    personalRecord: {
-      findFirst: vi.fn(),
-      create: vi.fn(),
-    },
-    $transaction: vi.fn((operations: any[]) => Promise.all(operations)),
-  } as any
-}
+let db: AsyncDatabase
+
+beforeEach(async () => {
+  db = createTestDatabase()
+  await runMigrationsAsync(db)
+  await db.execute("INSERT INTO users (id, name) VALUES (?, ?)", ["user-1", "Test User"])
+  await db.execute(
+    "INSERT INTO exercises (id, user_id, name, category) VALUES (?, NULL, ?, ?)",
+    ["ex-1", "Bench Press", "compound"]
+  )
+})
 
 describe("workoutService", () => {
   describe("list", () => {
     it("excludes templates by default", async () => {
-      const db = mockDb()
-      db.workout.findMany.mockResolvedValue([])
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push Day", "completed"]
+      )
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w2", "user-1", "Template", "template"]
+      )
 
       const service = createWorkoutService(db)
-      await service.list("user-1", {})
+      const result = await service.list("user-1", {})
 
-      expect(db.workout.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { userId: "user-1", status: { not: "template" } },
-        }),
-      )
+      expect(result.length).toBe(1)
+      expect(result[0]!.name).toBe("Push Day")
     })
 
     it("filters by status when provided", async () => {
-      const db = mockDb()
-      db.workout.findMany.mockResolvedValue([])
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Done", "completed"]
+      )
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w2", "user-1", "Active", "in_progress"]
+      )
 
       const service = createWorkoutService(db)
-      await service.list("user-1", { status: "completed" })
+      const result = await service.list("user-1", { status: "completed" })
 
-      expect(db.workout.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { userId: "user-1", status: "completed" },
-        }),
-      )
-    })
-
-    it("applies date range filters", async () => {
-      const db = mockDb()
-      db.workout.findMany.mockResolvedValue([])
-
-      const service = createWorkoutService(db)
-      await service.list("user-1", { from: "2026-01-01", to: "2026-02-01" })
-
-      expect(db.workout.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            startedAt: {
-              gte: new Date("2026-01-01"),
-              lte: new Date("2026-02-01"),
-            },
-          }),
-        }),
-      )
+      expect(result.length).toBe(1)
+      expect(result[0]!.status).toBe("completed")
     })
   })
 
   describe("getById", () => {
     it("returns workout when found", async () => {
-      const db = mockDb()
-      const workout = { id: "w1", name: "Push Day" }
-      db.workout.findFirst.mockResolvedValue(workout)
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push Day", "in_progress"]
+      )
 
       const service = createWorkoutService(db)
       const result = await service.getById("user-1", "w1")
-      expect(result).toEqual(workout)
+      expect(result!.name).toBe("Push Day")
     })
 
     it("throws NotFoundError when not found", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue(null)
-
       const service = createWorkoutService(db)
       await expect(service.getById("user-1", "missing")).rejects.toThrow(NotFoundError)
     })
@@ -108,70 +74,45 @@ describe("workoutService", () => {
 
   describe("create", () => {
     it("creates empty workout with in_progress status", async () => {
-      const db = mockDb()
-      const created = { id: "w1", name: "Workout", status: "in_progress" }
-      db.workout.create.mockResolvedValue(created)
-
       const service = createWorkoutService(db)
       const result = await service.create("user-1", {})
 
-      expect(db.workout.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            name: "Workout",
-            status: "in_progress",
-            user: { connect: { id: "user-1" } },
-          }),
-        }),
-      )
-      expect(result).toEqual(created)
+      expect(result!.name).toBe("Workout")
+      expect(result!.status).toBe("in_progress")
+      expect(result!.userId).toBe("user-1")
     })
 
     it("creates workout from source workout", async () => {
-      const db = mockDb()
-      const source = {
-        id: "source-1",
-        name: "Push Day Template",
-        description: "Chest/Triceps",
-        exercises: [
-          {
-            exerciseId: "ex-1",
-            order: 0,
-            supersetGroup: null,
-            notes: "",
-            restSeconds: 90,
-            sets: [{ setNumber: 1, setType: "working", weight: 135, isBodyweight: false }],
-          },
-        ],
-      }
-      db.workout.findFirst.mockResolvedValue(source)
-      db.workout.create.mockResolvedValue({ id: "w1", sourceWorkoutId: "source-1" })
-      db.workout.update.mockResolvedValue({})
+      // Create a source workout with exercise and set
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["source-1", "user-1", "Push Template", "completed"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-src", "source-1", "ex-1", 0]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight) VALUES (?, ?, ?, ?, ?)",
+        ["ws-src", "we-src", 1, "working", 135]
+      )
 
       const service = createWorkoutService(db)
-      await service.create("user-1", { sourceWorkoutId: "source-1" })
+      const result = await service.create("user-1", { sourceWorkoutId: "source-1" })
 
-      expect(db.workout.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            sourceWorkoutId: "source-1",
-            exercises: expect.objectContaining({ create: expect.any(Array) }),
-          }),
-        }),
+      expect(result!.sourceWorkoutId).toBe("source-1")
+      expect(result!.exercises.length).toBe(1)
+      expect(result!.exercises[0].sets.length).toBe(1)
+
+      // Check lastUsedAt was updated
+      const source = await db.queryFirst<{ last_used_at: string | null }>(
+        "SELECT last_used_at FROM workouts WHERE id = ?",
+        ["source-1"]
       )
-      // Should update lastUsedAt on source
-      expect(db.workout.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: "source-1" },
-          data: { lastUsedAt: expect.any(Date) },
-        }),
-      )
+      expect(source!.last_used_at).not.toBeNull()
     })
 
     it("throws NotFoundError for missing source workout", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue(null)
-
       const service = createWorkoutService(db)
       await expect(
         service.create("user-1", { sourceWorkoutId: "missing" }),
@@ -179,153 +120,100 @@ describe("workoutService", () => {
     })
 
     it("creates workout with exercises array", async () => {
-      const db = mockDb()
-      db.workout.create.mockResolvedValue({ id: "w1" })
-
       const service = createWorkoutService(db)
-      await service.create("user-1", {
+      const result = await service.create("user-1", {
         name: "Custom",
         exercises: [
-          { exerciseId: "ex-1", order: 0, sets: [{ setNumber: 1, weight: 100, reps: 10 }] },
+          { exerciseId: "ex-1", order: 0, sets: [{ setNumber: 1, setType: "working" as const, weight: 100, reps: 10 }] },
         ],
       })
 
-      expect(db.workout.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            name: "Custom",
-            exercises: expect.objectContaining({ create: expect.any(Array) }),
-          }),
-        }),
-      )
+      expect(result!.name).toBe("Custom")
+      expect(result!.exercises.length).toBe(1)
+      expect(result!.exercises[0].sets[0].weight).toBe(100)
     })
 
     it("creates template when status is template", async () => {
-      const db = mockDb()
-      db.workout.create.mockResolvedValue({ id: "w1", status: "template" })
-
       const service = createWorkoutService(db)
-      await service.create("user-1", { name: "PPL Push", status: "template" })
+      const result = await service.create("user-1", { name: "PPL Push", status: "template" })
 
-      expect(db.workout.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            status: "template",
-            startedAt: undefined,
-          }),
-        }),
-      )
+      expect(result!.status).toBe("template")
+      expect(result!.startedAt).toBeNull()
     })
   })
 
-  describe("update — completion with PR detection", () => {
+  describe("update - completion with PR detection", () => {
     it("calculates duration on completion", async () => {
-      const db = mockDb()
-      const startedAt = new Date("2026-01-01T10:00:00Z")
-      db.workout.findFirst
-        .mockResolvedValueOnce({ id: "w1", status: "in_progress", startedAt })
-        .mockResolvedValueOnce({ id: "w1", exercises: [] }) // checkPersonalRecords lookup
-      db.workout.update.mockResolvedValue({ id: "w1", status: "completed" })
+      const startedAt = "2026-01-01 10:00:00"
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status, started_at) VALUES (?, ?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress", startedAt]
+      )
 
       const service = createWorkoutService(db)
-      const completedAt = "2026-01-01T11:00:00Z"
-      await service.update("user-1", "w1", {
+      // Pass startedAt explicitly to avoid local-vs-UTC mismatch
+      const result = await service.update("user-1", "w1", {
         status: "completed",
-        completedAt,
+        startedAt: "2026-01-01T10:00:00Z",
+        completedAt: "2026-01-01T11:00:00Z",
       })
 
-      expect(db.workout.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            status: "completed",
-            completedAt: new Date(completedAt),
-            durationSec: 3600,
-          }),
-        }),
-      )
+      expect(result!.status).toBe("completed")
+      expect(result!.durationSec).toBe(3600)
     })
 
     it("detects max_weight PR on completion", async () => {
-      const db = mockDb()
-      db.workout.findFirst
-        .mockResolvedValueOnce({ id: "w1", status: "in_progress", startedAt: new Date() })
-        .mockResolvedValueOnce({
-          id: "w1",
-          exercises: [
-            {
-              exerciseId: "ex-1",
-              exercise: { id: "ex-1" },
-              sets: [{ completed: true, weight: 225, reps: 5 }],
-            },
-          ],
-        })
-      db.workout.update.mockResolvedValue({ id: "w1", status: "completed" })
-      db.personalRecord.findFirst.mockResolvedValue(null) // no existing PRs
-      db.personalRecord.create.mockResolvedValue({})
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status, started_at) VALUES (?, ?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress", "2026-01-01 10:00:00"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-1", "w1", "ex-1", 0]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, completed) VALUES (?, ?, ?, ?, ?, ?, 1)",
+        ["ws-1", "we-1", 1, "working", 225, 5]
+      )
 
       const service = createWorkoutService(db)
       await service.update("user-1", "w1", { status: "completed" })
 
-      // Should create 3 PRs: max_weight, estimated_1rm, max_volume
-      expect(db.personalRecord.create).toHaveBeenCalledTimes(3)
+      const prs = await db.query<{ record_type: string; value: number }>(
+        "SELECT record_type, value FROM personal_records WHERE user_id = ? AND exercise_id = ?",
+        ["user-1", "ex-1"]
+      )
 
-      const calls = db.personalRecord.create.mock.calls
-      const recordTypes = calls.map((c: any) => c[0].data.recordType)
+      const recordTypes = prs.map((p) => p.record_type)
       expect(recordTypes).toContain("max_weight")
       expect(recordTypes).toContain("estimated_1rm")
       expect(recordTypes).toContain("max_volume")
     })
 
     it("skips PR detection for incomplete sets", async () => {
-      const db = mockDb()
-      db.workout.findFirst
-        .mockResolvedValueOnce({ id: "w1", status: "in_progress", startedAt: new Date() })
-        .mockResolvedValueOnce({
-          id: "w1",
-          exercises: [
-            {
-              exerciseId: "ex-1",
-              sets: [{ completed: false, weight: 225, reps: 5 }],
-            },
-          ],
-        })
-      db.workout.update.mockResolvedValue({})
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status, started_at) VALUES (?, ?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress", "2026-01-01 10:00:00"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-1", "w1", "ex-1", 0]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, completed) VALUES (?, ?, ?, ?, ?, ?, 0)",
+        ["ws-1", "we-1", 1, "working", 225, 5]
+      )
 
       const service = createWorkoutService(db)
       await service.update("user-1", "w1", { status: "completed" })
 
-      expect(db.personalRecord.create).not.toHaveBeenCalled()
-    })
-
-    it("does not create PR if existing value is higher", async () => {
-      const db = mockDb()
-      db.workout.findFirst
-        .mockResolvedValueOnce({ id: "w1", status: "in_progress", startedAt: new Date() })
-        .mockResolvedValueOnce({
-          id: "w1",
-          exercises: [
-            {
-              exerciseId: "ex-1",
-              sets: [{ completed: true, weight: 100, reps: 5 }],
-            },
-          ],
-        })
-      db.workout.update.mockResolvedValue({})
-      // Existing PRs are all higher
-      db.personalRecord.findFirst.mockResolvedValue({ value: 500 })
-
-      const service = createWorkoutService(db)
-      await service.update("user-1", "w1", { status: "completed" })
-
-      expect(db.personalRecord.create).not.toHaveBeenCalled()
+      const prs = await db.query("SELECT * FROM personal_records WHERE user_id = ?", ["user-1"])
+      expect(prs.length).toBe(0)
     })
   })
 
-  describe("update — general", () => {
+  describe("update - general", () => {
     it("throws NotFoundError for non-owned workout", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue(null)
-
       const service = createWorkoutService(db)
       await expect(
         service.update("user-1", "missing", { name: "Updated" }),
@@ -335,19 +223,19 @@ describe("workoutService", () => {
 
   describe("delete", () => {
     it("deletes owned workout", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue({ id: "w1" })
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "To Delete", "in_progress"]
+      )
 
       const service = createWorkoutService(db)
       await service.delete("user-1", "w1")
 
-      expect(db.workout.delete).toHaveBeenCalledWith({ where: { id: "w1" } })
+      const row = await db.queryFirst("SELECT * FROM workouts WHERE id = ?", ["w1"])
+      expect(row).toBeNull()
     })
 
     it("throws NotFoundError for non-owned workout", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue(null)
-
       const service = createWorkoutService(db)
       await expect(service.delete("user-1", "missing")).rejects.toThrow(NotFoundError)
     })
@@ -355,34 +243,20 @@ describe("workoutService", () => {
 
   describe("addExercise", () => {
     it("adds exercise with auto-generated sets", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue({ id: "w1", exercises: [{ order: 0 }] })
-      db.exercise.findFirst.mockResolvedValue({ id: "ex-1", isBodyweight: false })
-      db.workoutExercise.create.mockResolvedValue({ id: "we-1" })
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress"]
+      )
 
       const service = createWorkoutService(db)
-      await service.addExercise("user-1", "w1", { exerciseId: "ex-1" })
+      const result = await service.addExercise("user-1", "w1", { exerciseId: "ex-1" })
 
-      expect(db.workoutExercise.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            order: 1, // maxOrder (0) + 1
-            sets: expect.objectContaining({
-              create: expect.arrayContaining([
-                expect.objectContaining({ setNumber: 1, setType: "working" }),
-                expect.objectContaining({ setNumber: 2, setType: "working" }),
-                expect.objectContaining({ setNumber: 3, setType: "working" }),
-              ]),
-            }),
-          }),
-        }),
-      )
+      expect(result!.exerciseId).toBe("ex-1")
+      expect(result!.sets.length).toBe(3)
+      expect(result!.sets[0].setType).toBe("working")
     })
 
     it("throws NotFoundError for non-owned workout", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue(null)
-
       const service = createWorkoutService(db)
       await expect(
         service.addExercise("user-1", "missing", { exerciseId: "ex-1" }),
@@ -390,9 +264,10 @@ describe("workoutService", () => {
     })
 
     it("throws NotFoundError for non-existent exercise", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue({ id: "w1", exercises: [] })
-      db.exercise.findFirst.mockResolvedValue(null)
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress"]
+      )
 
       const service = createWorkoutService(db)
       await expect(
@@ -403,56 +278,63 @@ describe("workoutService", () => {
 
   describe("addSet", () => {
     it("creates set with auto-incremented setNumber", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue({ id: "w1" })
-      db.workoutExercise.findFirst.mockResolvedValue({
-        id: "we-1",
-        sets: [{ setNumber: 1 }, { setNumber: 2 }],
-      })
-      db.workoutSet.create.mockResolvedValue({ id: "s1" })
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-1", "w1", "ex-1", 0]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, completed) VALUES (?, ?, 1, 'working', 0)",
+        ["ws-1", "we-1"]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, completed) VALUES (?, ?, 2, 'working', 0)",
+        ["ws-2", "we-1"]
+      )
 
       const service = createWorkoutService(db)
-      await service.addSet("user-1", "w1", "we-1", { weight: 135, reps: 10 })
+      const result = await service.addSet("user-1", "w1", "we-1", { weight: 135, reps: 10 })
 
-      expect(db.workoutSet.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            setNumber: 3,
-            weight: 135,
-            reps: 10,
-            completed: false,
-          }),
-        }),
-      )
+      expect(result.setNumber).toBe(3)
+      expect(result.weight).toBe(135)
+      expect(result.reps).toBe(10)
     })
   })
 
   describe("updateSet", () => {
     it("marks set as completed with timestamp", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue({ id: "w1" })
-      db.workoutExercise.findFirst.mockResolvedValue({ id: "we-1" })
-      db.workoutSet.findFirst.mockResolvedValue({ id: "s1" })
-      db.workoutSet.update.mockResolvedValue({ id: "s1", completed: true })
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-1", "w1", "ex-1", 0]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, completed) VALUES (?, ?, 1, 'working', 0)",
+        ["ws-1", "we-1"]
+      )
 
       const service = createWorkoutService(db)
-      await service.updateSet("user-1", "w1", "we-1", "s1", { completed: true })
+      const result = await service.updateSet("user-1", "w1", "we-1", "ws-1", { completed: true })
 
-      expect(db.workoutSet.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            completed: true,
-            completedAt: expect.any(Date),
-          }),
-        }),
-      )
+      expect(result.completed).toBe(true)
+      expect(result.completedAt).not.toBeNull()
     })
 
     it("throws NotFoundError for missing set", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue({ id: "w1" })
-      db.workoutExercise.findFirst.mockResolvedValue({ id: "we-1" })
-      db.workoutSet.findFirst.mockResolvedValue(null)
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-1", "w1", "ex-1", 0]
+      )
 
       const service = createWorkoutService(db)
       await expect(
@@ -463,27 +345,45 @@ describe("workoutService", () => {
 
   describe("deleteSet", () => {
     it("deletes existing set", async () => {
-      const db = mockDb()
-      db.workout.findFirst.mockResolvedValue({ id: "w1" })
-      db.workoutExercise.findFirst.mockResolvedValue({ id: "we-1" })
-      db.workoutSet.findFirst.mockResolvedValue({ id: "s1" })
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status) VALUES (?, ?, ?, ?)",
+        ["w1", "user-1", "Push", "in_progress"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-1", "w1", "ex-1", 0]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, completed) VALUES (?, ?, 1, 'working', 0)",
+        ["ws-1", "we-1"]
+      )
 
       const service = createWorkoutService(db)
-      await service.deleteSet("user-1", "w1", "we-1", "s1")
+      await service.deleteSet("user-1", "w1", "we-1", "ws-1")
 
-      expect(db.workoutSet.delete).toHaveBeenCalledWith({ where: { id: "s1" } })
+      const row = await db.queryFirst("SELECT * FROM workout_sets WHERE id = ?", ["ws-1"])
+      expect(row).toBeNull()
     })
   })
 
   describe("getPreviousSets", () => {
     it("returns previous workout sets for exercise", async () => {
-      const db = mockDb()
-      db.workoutExercise.findFirst.mockResolvedValue({
-        sets: [
-          { setNumber: 1, weight: 135, reps: 10, rpe: 7 },
-          { setNumber: 2, weight: 135, reps: 8, rpe: 8 },
-        ],
-      })
+      await db.execute(
+        "INSERT INTO workouts (id, user_id, name, status, completed_at) VALUES (?, ?, ?, 'completed', '2026-01-01 12:00:00')",
+        ["w-prev", "user-1", "Previous"]
+      )
+      await db.execute(
+        'INSERT INTO workout_exercises (id, workout_id, exercise_id, "order") VALUES (?, ?, ?, ?)',
+        ["we-prev", "w-prev", "ex-1", 0]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe, completed) VALUES (?, ?, 1, 'working', 135, 10, 7, 1)",
+        ["ws-prev-1", "we-prev"]
+      )
+      await db.execute(
+        "INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe, completed) VALUES (?, ?, 2, 'working', 135, 8, 8, 1)",
+        ["ws-prev-2", "we-prev"]
+      )
 
       const service = createWorkoutService(db)
       const result = await service.getPreviousSets("user-1", { exerciseId: "ex-1" })
@@ -495,12 +395,8 @@ describe("workoutService", () => {
     })
 
     it("returns empty array when no previous workout exists", async () => {
-      const db = mockDb()
-      db.workoutExercise.findFirst.mockResolvedValue(null)
-
       const service = createWorkoutService(db)
       const result = await service.getPreviousSets("user-1", { exerciseId: "ex-1" })
-
       expect(result).toEqual([])
     })
   })

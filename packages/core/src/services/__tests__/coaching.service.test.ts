@@ -1,25 +1,11 @@
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach } from "vitest"
 import { createCoachingService } from "../coaching.service"
 import { NotFoundError } from "../../errors"
+import { createTestDatabase } from "../../db/__tests__/test-helpers"
+import { runMigrationsAsync } from "../../db/migrations"
+import type { AsyncDatabase } from "../../db/async-database"
 
-function mockDb() {
-  return {
-    coachClient: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-    },
-    coachingInvite: {
-      findMany: vi.fn(),
-      findFirst: vi.fn(),
-      create: vi.fn(),
-    },
-    user: {
-      findUnique: vi.fn(),
-    },
-  } as any
-}
+let db: AsyncDatabase
 
 function mockDeps() {
   return {
@@ -27,68 +13,63 @@ function mockDeps() {
   }
 }
 
+beforeEach(async () => {
+  db = createTestDatabase()
+  await runMigrationsAsync(db)
+  // Add email column for coaching tests (not in base schema)
+  await db.execute("ALTER TABLE users ADD COLUMN email TEXT")
+  await db.execute("INSERT INTO users (id, name, email) VALUES (?, ?, ?)", ["coach-1", "Coach", "coach@test.com"])
+  await db.execute("INSERT INTO users (id, name, email) VALUES (?, ?, ?)", ["client-1", "Client", "client@test.com"])
+})
+
 describe("coachingService", () => {
   describe("listClients", () => {
     it("lists accepted clients for coach", async () => {
-      const db = mockDb()
-      db.coachClient.findMany.mockResolvedValue([])
+      await db.execute(
+        "INSERT INTO coach_clients (id, coach_id, client_id, status, accepted_at) VALUES (?, ?, ?, 'accepted', datetime('now'))",
+        ["cc-1", "coach-1", "client-1"]
+      )
 
       const service = createCoachingService(db, mockDeps())
-      await service.listClients("coach-1")
+      const result = await service.listClients("coach-1")
 
-      expect(db.coachClient.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { coachId: "coach-1", status: "accepted" },
-        }),
-      )
+      expect(result.length).toBe(1)
+      expect(result[0].client!.email).toBe("client@test.com")
     })
   })
 
   describe("acceptInvite", () => {
     it("accepts a pending invite", async () => {
-      const db = mockDb()
-      db.coachClient.findUnique.mockResolvedValue({
-        id: "inv-1",
-        clientId: "user-1",
-        status: "pending",
-      })
-      db.coachClient.update.mockResolvedValue({})
+      await db.execute(
+        "INSERT INTO coach_clients (id, coach_id, client_id, status) VALUES (?, ?, ?, 'pending')",
+        ["inv-1", "coach-1", "client-1"]
+      )
 
       const service = createCoachingService(db, mockDeps())
-      await service.acceptInvite("user-1", "inv-1")
+      const result = await service.acceptInvite("client-1", "inv-1")
 
-      expect(db.coachClient.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: "inv-1" },
-          data: expect.objectContaining({ status: "accepted" }),
-        }),
-      )
+      expect(result.status).toBe("accepted")
+      expect(result.acceptedAt).not.toBeNull()
     })
 
     it("throws NotFoundError for wrong user", async () => {
-      const db = mockDb()
-      db.coachClient.findUnique.mockResolvedValue({
-        id: "inv-1",
-        clientId: "other-user",
-        status: "pending",
-      })
+      await db.execute(
+        "INSERT INTO coach_clients (id, coach_id, client_id, status) VALUES (?, ?, ?, 'pending')",
+        ["inv-1", "coach-1", "client-1"]
+      )
 
       const service = createCoachingService(db, mockDeps())
-      await expect(service.acceptInvite("user-1", "inv-1")).rejects.toThrow(
-        NotFoundError,
-      )
+      await expect(service.acceptInvite("coach-1", "inv-1")).rejects.toThrow(NotFoundError)
     })
 
     it("throws for already responded invite", async () => {
-      const db = mockDb()
-      db.coachClient.findUnique.mockResolvedValue({
-        id: "inv-1",
-        clientId: "user-1",
-        status: "accepted",
-      })
+      await db.execute(
+        "INSERT INTO coach_clients (id, coach_id, client_id, status, accepted_at) VALUES (?, ?, ?, 'accepted', datetime('now'))",
+        ["inv-1", "coach-1", "client-1"]
+      )
 
       const service = createCoachingService(db, mockDeps())
-      await expect(service.acceptInvite("user-1", "inv-1")).rejects.toThrow(
+      await expect(service.acceptInvite("client-1", "inv-1")).rejects.toThrow(
         "Invite already responded to",
       )
     })
@@ -96,18 +77,11 @@ describe("coachingService", () => {
 
   describe("inviteClient", () => {
     it("creates invite for existing user", async () => {
-      const db = mockDb()
       const deps = mockDeps()
-      db.user.findUnique
-        .mockResolvedValueOnce({ name: "Coach", email: "coach@test.com" }) // coach lookup
-        .mockResolvedValueOnce({ id: "client-1", email: "client@test.com" }) // client lookup
-      db.coachClient.findUnique.mockResolvedValue(null) // no existing relationship
-      db.coachClient.create.mockResolvedValue({ id: "inv-1" })
-
       const service = createCoachingService(db, deps)
-      await service.inviteClient("coach-1", { email: "client@test.com" })
+      const result = await service.inviteClient("coach-1", { email: "client@test.com" })
 
-      expect(db.coachClient.create).toHaveBeenCalled()
+      expect(result).toBeDefined()
       expect(deps.sendCoachingInviteEmail).toHaveBeenCalledWith(
         "client@test.com",
         "Coach",
@@ -116,39 +90,23 @@ describe("coachingService", () => {
     })
 
     it("throws when inviting self", async () => {
-      const db = mockDb()
-      db.user.findUnique
-        .mockResolvedValueOnce({ name: "Coach" })
-        .mockResolvedValueOnce({ id: "coach-1" })
-
       const service = createCoachingService(db, mockDeps())
       await expect(
-        service.inviteClient("coach-1", { email: "self@test.com" }),
+        service.inviteClient("coach-1", { email: "coach@test.com" }),
       ).rejects.toThrow("You cannot invite yourself")
     })
 
     it("creates email invite for non-existing user", async () => {
-      const db = mockDb()
       const deps = mockDeps()
-      db.user.findUnique
-        .mockResolvedValueOnce({ name: "Coach" })
-        .mockResolvedValueOnce(null) // user doesn't exist
-      db.coachingInvite.findFirst.mockResolvedValue(null)
-      db.coachingInvite.create.mockResolvedValue({
-        id: "einv-1",
-        email: "new@test.com",
-        token: "tok-123",
-      })
-
       const service = createCoachingService(db, deps)
-      await service.inviteClient("coach-1", { email: "new@test.com" })
+      const result = await service.inviteClient("coach-1", { email: "new@test.com" })
 
-      expect(db.coachingInvite.create).toHaveBeenCalled()
+      expect(result.type).toBe("email_invite")
       expect(deps.sendCoachingInviteEmail).toHaveBeenCalledWith(
         "new@test.com",
         "Coach",
         true,
-        "tok-123",
+        expect.any(String),
       )
     })
   })

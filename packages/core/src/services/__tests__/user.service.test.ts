@@ -1,18 +1,11 @@
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach } from "vitest"
 import { createUserService } from "../user.service"
 import { NotFoundError } from "../../errors"
+import { createTestDatabase } from "../../db/__tests__/test-helpers"
+import { runMigrationsAsync } from "../../db/migrations"
+import type { AsyncDatabase } from "../../db/async-database"
 
-function mockDb() {
-  return {
-    user: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-    coachClient: {
-      count: vi.fn(),
-    },
-  } as any
-}
+let db: AsyncDatabase
 
 function mockDeps() {
   return {
@@ -21,22 +14,22 @@ function mockDeps() {
   }
 }
 
+beforeEach(async () => {
+  db = createTestDatabase()
+  await runMigrationsAsync(db)
+  await db.execute("INSERT INTO users (id, name, unit_system) VALUES (?, ?, ?)", ["u1", "Test User", "imperial"])
+})
+
 describe("userService", () => {
   describe("getSettings", () => {
     it("returns user settings", async () => {
-      const db = mockDb()
-      const user = { id: "u1", name: "Test", unitSystem: "imperial" }
-      db.user.findUnique.mockResolvedValue(user)
-
       const service = createUserService(db, mockDeps())
       const result = await service.getSettings("u1")
-      expect(result).toEqual(user)
+      expect(result.name).toBe("Test User")
+      expect(result.unitSystem).toBe("imperial")
     })
 
     it("throws NotFoundError for missing user", async () => {
-      const db = mockDb()
-      db.user.findUnique.mockResolvedValue(null)
-
       const service = createUserService(db, mockDeps())
       await expect(service.getSettings("missing")).rejects.toThrow(NotFoundError)
     })
@@ -44,25 +37,19 @@ describe("userService", () => {
 
   describe("updateSettings", () => {
     it("updates user settings", async () => {
-      const db = mockDb()
-      db.user.update.mockResolvedValue({ unitSystem: "metric" })
-
       const service = createUserService(db, mockDeps())
-      await service.updateSettings("u1", { unitSystem: "metric" })
-
-      expect(db.user.update).toHaveBeenCalledWith({
-        where: { id: "u1" },
-        data: { unitSystem: "metric" },
-        select: expect.any(Object),
-      })
+      const result = await service.updateSettings("u1", { unitSystem: "metric" })
+      expect(result.unitSystem).toBe("metric")
     })
   })
 
   describe("changePassword", () => {
     it("changes password when current is correct", async () => {
-      const db = mockDb()
+      // Add hashed_password column for this test
+      await db.execute("ALTER TABLE users ADD COLUMN hashed_password TEXT")
+      await db.execute("UPDATE users SET hashed_password = ? WHERE id = ?", ["hashed-old", "u1"])
+
       const deps = mockDeps()
-      db.user.findUnique.mockResolvedValue({ hashedPassword: "hashed-old" })
       deps.compare.mockResolvedValue(true)
       deps.hash.mockResolvedValue("hashed-new")
 
@@ -74,16 +61,19 @@ describe("userService", () => {
 
       expect(deps.compare).toHaveBeenCalledWith("oldpass", "hashed-old")
       expect(deps.hash).toHaveBeenCalledWith("newpass123", 12)
-      expect(db.user.update).toHaveBeenCalledWith({
-        where: { id: "u1" },
-        data: { hashedPassword: "hashed-new" },
-      })
+
+      const row = await db.queryFirst<{ hashed_password: string }>(
+        "SELECT hashed_password FROM users WHERE id = ?",
+        ["u1"]
+      )
+      expect(row!.hashed_password).toBe("hashed-new")
     })
 
     it("throws when current password is incorrect", async () => {
-      const db = mockDb()
+      await db.execute("ALTER TABLE users ADD COLUMN hashed_password TEXT")
+      await db.execute("UPDATE users SET hashed_password = ? WHERE id = ?", ["hashed", "u1"])
+
       const deps = mockDeps()
-      db.user.findUnique.mockResolvedValue({ hashedPassword: "hashed" })
       deps.compare.mockResolvedValue(false)
 
       const service = createUserService(db, deps)
@@ -96,8 +86,7 @@ describe("userService", () => {
     })
 
     it("throws NotFoundError for missing user", async () => {
-      const db = mockDb()
-      db.user.findUnique.mockResolvedValue(null)
+      await db.execute("ALTER TABLE users ADD COLUMN hashed_password TEXT")
 
       const service = createUserService(db, mockDeps())
       await expect(
@@ -111,11 +100,17 @@ describe("userService", () => {
 
   describe("getRoles", () => {
     it("returns user roles", async () => {
-      const db = mockDb()
-      db.user.findUnique.mockResolvedValue({ isCoach: true })
-      db.coachClient.count
-        .mockResolvedValueOnce(2) // clientCount
-        .mockResolvedValueOnce(1) // pendingInvites
+      await db.execute("UPDATE users SET is_coach = 1 WHERE id = ?", ["u1"])
+      await db.execute("INSERT INTO users (id, name) VALUES (?, ?)", ["coach-1", "Coach"])
+      await db.execute(
+        "INSERT INTO coach_clients (id, coach_id, client_id, status) VALUES (?, ?, ?, 'accepted')",
+        ["cc-1", "coach-1", "u1"]
+      )
+      await db.execute("INSERT INTO users (id, name) VALUES (?, ?)", ["coach-2", "Coach 2"])
+      await db.execute(
+        "INSERT INTO coach_clients (id, coach_id, client_id, status) VALUES (?, ?, ?, 'pending')",
+        ["cc-2", "coach-2", "u1"]
+      )
 
       const service = createUserService(db, mockDeps())
       const result = await service.getRoles("u1")
@@ -128,10 +123,6 @@ describe("userService", () => {
     })
 
     it("returns defaults when user has no roles", async () => {
-      const db = mockDb()
-      db.user.findUnique.mockResolvedValue({ isCoach: false })
-      db.coachClient.count.mockResolvedValue(0)
-
       const service = createUserService(db, mockDeps())
       const result = await service.getRoles("u1")
 
