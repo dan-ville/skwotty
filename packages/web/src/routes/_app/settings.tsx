@@ -1,9 +1,14 @@
 import { useState, useEffect } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { User, Dumbbell, SlidersHorizontal } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
+import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileText, Check, AlertCircle, Loader2 } from "lucide-react"
 import { useUser } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
+import type { MigrationData, ImportSummary } from "@/lib/migration/importer"
+import type { ImportPreview } from "@/lib/data-io/types"
+import { exportData, downloadBlob } from "@/lib/data-io/export"
+import { previewImport, executeImport, formatLabel } from "@/lib/data-io/import"
 
 export const Route = createFileRoute("/_app/settings")({
   component: SettingsPage,
@@ -58,6 +63,7 @@ function SettingsPage() {
             })
           }
         />
+        <DataSection />
       </div>
     </div>
   )
@@ -295,6 +301,261 @@ function DisplaySection({
             checked={settings.showRir}
             onChange={(v) => onSave({ showRir: v })}
           />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Data Import/Export Section ──
+
+type ExportFormat = "json" | "csv" | "tsv"
+type ImportStep = "idle" | "preview" | "importing" | "done" | "error"
+
+function DataSection() {
+  const { toast } = useToast()
+  const queryClient = useQueryClient()
+
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("json")
+  const [exporting, setExporting] = useState(false)
+
+  const [importStep, setImportStep] = useState<ImportStep>("idle")
+  const [importPreviewData, setImportPreviewData] = useState<ImportPreview | null>(null)
+  const [importMigrationData, setImportMigrationData] = useState<MigrationData | null>(null)
+  const [importProgress, setImportProgress] = useState({ step: "", current: 0, total: 0 })
+  const [importError, setImportError] = useState<string | null>(null)
+  const [importResult, setImportResult] = useState<ImportSummary | null>(null)
+
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const { blob, filename } = await exportData(exportFormat)
+      downloadBlob(blob, filename)
+      toast("Data exported successfully", "success")
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Export failed", "error")
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    try {
+      const result = await previewImport(file)
+      setImportPreviewData(result.preview)
+      setImportMigrationData(result.data)
+      setImportStep("preview")
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Failed to read file")
+      setImportStep("error")
+    }
+
+    e.target.value = ""
+  }
+
+  const handleImport = async () => {
+    if (!importMigrationData) return
+    setImportStep("importing")
+
+    try {
+      const result = await executeImport(importMigrationData, (step, current, total) => {
+        setImportProgress({ step, current, total })
+      })
+      setImportResult(result)
+      setImportStep("done")
+      queryClient.invalidateQueries()
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Import failed")
+      setImportStep("error")
+    }
+  }
+
+  const resetImport = () => {
+    setImportStep("idle")
+    setImportPreviewData(null)
+    setImportMigrationData(null)
+    setImportError(null)
+    setImportResult(null)
+    setImportProgress({ step: "", current: 0, total: 0 })
+  }
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="mb-4 flex items-center gap-2">
+        <HardDrive className="h-5 w-5 text-muted-foreground" />
+        <h2 className="font-semibold">Data</h2>
+      </div>
+
+      <div className="space-y-6">
+        {/* Export */}
+        <div className="space-y-3">
+          <div>
+            <p className="text-sm font-medium">Export</p>
+            <p className="text-xs text-muted-foreground">
+              Download your workout data
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex overflow-hidden rounded-xl border border-border">
+              {(["json", "csv", "tsv"] as const).map((fmt) => (
+                <button
+                  key={fmt}
+                  onClick={() => setExportFormat(fmt)}
+                  className={cn(
+                    "px-4 py-2 text-sm font-medium uppercase transition-colors",
+                    exportFormat === fmt
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {fmt}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {exporting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              {exporting ? "Exporting..." : "Export All Data"}
+            </button>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            {exportFormat === "json"
+              ? "Full backup \u2014 includes all workouts, templates, exercises, and settings. Can be re-imported into Skwotty."
+              : "Flat spreadsheet format \u2014 one row per set. Great for analysis in Excel or Google Sheets."}
+          </p>
+        </div>
+
+        <div className="border-t border-border" />
+
+        {/* Import */}
+        <div className="space-y-3">
+          <div>
+            <p className="text-sm font-medium">Import</p>
+            <p className="text-xs text-muted-foreground">
+              Import from Skwotty, Hevy, or Strong exports
+            </p>
+          </div>
+
+          {importStep === "idle" && (
+            <label className="block cursor-pointer rounded-xl border-2 border-dashed border-border hover:border-primary/50 p-6 text-center transition-colors">
+              <input
+                type="file"
+                accept=".json,.csv,.tsv"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              <Upload className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
+              <p className="text-sm font-medium">Click to upload a file</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Supports .json, .csv, .tsv from Skwotty, Hevy, or Strong
+              </p>
+            </label>
+          )}
+
+          {importStep === "preview" && importPreviewData && (
+            <div className="rounded-xl border border-border bg-secondary/30 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" />
+                <span className="text-sm font-medium">
+                  Detected: {formatLabel(importPreviewData.format)}
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Workouts</span>
+                  <span className="font-mono">{importPreviewData.workoutCount}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Exercises</span>
+                  <span className="font-mono">{importPreviewData.exerciseCount}</span>
+                </div>
+                {importPreviewData.dateRange && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Date range</span>
+                    <span className="font-mono text-xs">
+                      {new Date(importPreviewData.dateRange.earliest).toLocaleDateString()} &mdash;{" "}
+                      {new Date(importPreviewData.dateRange.latest).toLocaleDateString()}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-3 pt-1">
+                <button
+                  onClick={resetImport}
+                  className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm hover:bg-secondary transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleImport}
+                  className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                >
+                  Import Data
+                </button>
+              </div>
+            </div>
+          )}
+
+          {importStep === "importing" && (
+            <div className="rounded-xl border border-border bg-secondary/30 p-4 space-y-3 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+              <p className="text-sm font-medium">Importing...</p>
+              <p className="text-xs text-muted-foreground">{importProgress.step}</p>
+              {importProgress.total > 0 && (
+                <div className="w-full bg-secondary rounded-full h-1.5">
+                  <div
+                    className="bg-primary h-1.5 rounded-full transition-all"
+                    style={{ width: `${Math.round((importProgress.current / importProgress.total) * 100)}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {importStep === "done" && importResult && (
+            <div className="rounded-xl border border-border bg-secondary/30 p-4 space-y-3 text-center">
+              <Check className="mx-auto h-6 w-6 text-green-500" />
+              <p className="text-sm font-medium">Import complete</p>
+              <p className="text-xs text-muted-foreground">
+                {importResult.workouts} workouts, {importResult.exercises} exercises imported
+              </p>
+              <button
+                onClick={resetImport}
+                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-secondary transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          )}
+
+          {importStep === "error" && (
+            <div className="rounded-xl border border-destructive/30 bg-secondary/30 p-4 space-y-3 text-center">
+              <AlertCircle className="mx-auto h-6 w-6 text-destructive" />
+              <p className="text-sm font-medium">Import failed</p>
+              <p className="text-xs text-destructive">{importError}</p>
+              <button
+                onClick={resetImport}
+                className="rounded-xl border border-border px-4 py-2 text-sm hover:bg-secondary transition-colors"
+              >
+                Try Again
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
