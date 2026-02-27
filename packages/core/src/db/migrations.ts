@@ -260,14 +260,16 @@ export async function runMigrationsAsync(db: AsyncDatabase): Promise<void> {
       .map((s) => s.trim())
       .filter((s) => s.length > 0 && !s.startsWith("--"))
 
-    for (const stmt of statements) {
-      await db.execute(stmt)
-    }
+    await db.transaction(async (txDb) => {
+      for (const stmt of statements) {
+        await txDb.execute(stmt)
+      }
 
-    await db.execute(
-      "INSERT INTO _schema_version (version, description) VALUES (?, ?)",
-      [migration.version, migration.description]
-    )
+      await txDb.execute(
+        "INSERT INTO _schema_version (version, description) VALUES (?, ?)",
+        [migration.version, migration.description]
+      )
+    })
 
     console.log(`Migration v${migration.version} applied.`)
   }

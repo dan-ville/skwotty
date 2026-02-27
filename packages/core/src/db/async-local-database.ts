@@ -44,22 +44,24 @@ export async function initAsyncLocalDatabase(
       "SELECT COUNT(*) as count FROM exercises WHERE is_custom = 0"
     )
     if (!count || count.count === 0) {
-      for (const ex of defaultExercises) {
-        await db.execute(
-          `INSERT INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, is_custom, is_bodyweight)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-          [
-            generateId(),
-            null,
-            ex.name,
-            ex.category,
-            JSON.stringify(ex.primaryMuscles),
-            JSON.stringify(ex.secondaryMuscles),
-            ex.equipment,
-            ex.isBodyweight ? 1 : 0,
-          ]
-        )
-      }
+      await db.transaction(async (txDb) => {
+        for (const ex of defaultExercises) {
+          await txDb.execute(
+            `INSERT INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, is_custom, is_bodyweight)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+            [
+              generateId(),
+              null,
+              ex.name,
+              ex.category,
+              JSON.stringify(ex.primaryMuscles),
+              JSON.stringify(ex.secondaryMuscles),
+              ex.equipment,
+              ex.isBodyweight ? 1 : 0,
+            ]
+          )
+        }
+      })
       console.log(`Seeded ${defaultExercises.length} exercises.`)
     }
   }
