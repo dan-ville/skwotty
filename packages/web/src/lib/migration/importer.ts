@@ -170,6 +170,7 @@ export async function importData(
   userId: string,
   data: MigrationData,
   onProgress?: (step: string, current: number, total: number) => void,
+  options?: { skipSettings?: boolean },
 ): Promise<ImportSummary> {
   const total =
     data.exercises.length +
@@ -179,22 +180,24 @@ export async function importData(
     data.programs.length
   let current = 0
 
-  // 1. Update user settings
-  const s = data.user.settings
-  await sq.exec(
-    `UPDATE users SET
-      name = ${sqlVal(data.user.name)},
-      unit_system = ${sqlVal(s.unitSystem)},
-      default_rest_sec = ${s.defaultRestSec},
-      show_rpe = ${s.showRpe ? 1 : 0},
-      show_rir = ${s.showRir ? 1 : 0},
-      bodyweight = ${sqlVal(s.bodyweight)},
-      default_reps_min = ${s.defaultRepsMin},
-      default_reps_max = ${s.defaultRepsMax},
-      default_sets = ${s.defaultSets},
-      is_coach = ${s.isCoach ? 1 : 0}
-    WHERE id = '${userId}'`,
-  )
+  // 1. Update user settings (skip for third-party imports to avoid overwriting)
+  if (!options?.skipSettings) {
+    const s = data.user.settings
+    await sq.exec(
+      `UPDATE users SET
+        name = ${sqlVal(data.user.name)},
+        unit_system = ${sqlVal(s.unitSystem)},
+        default_rest_sec = ${s.defaultRestSec},
+        show_rpe = ${s.showRpe ? 1 : 0},
+        show_rir = ${s.showRir ? 1 : 0},
+        bodyweight = ${sqlVal(s.bodyweight)},
+        default_reps_min = ${s.defaultRepsMin},
+        default_reps_max = ${s.defaultRepsMax},
+        default_sets = ${s.defaultSets},
+        is_coach = ${s.isCoach ? 1 : 0}
+      WHERE id = '${userId}'`,
+    )
+  }
 
   // 2. Import custom exercises
   // Build a map from old exercise IDs to check if they need new IDs

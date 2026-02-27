@@ -8,15 +8,20 @@ export function parseStrongCSV(
   const rows = parseCSV(content, delimiter)
   if (rows.length < 2) throw new Error("Strong CSV has no data rows")
 
-  const headers = rows[0].map((h) => h.trim().toLowerCase())
+  const rawHeaders = rows[0].map((h) => h.trim())
+  const headers = rawHeaders.map((h) => h.toLowerCase())
   const col = (name: string) => headers.indexOf(name)
+
+  // Detect weight unit from column header (Strong uses "Weight (kgs)" or "Weight (lbs)")
+  const weightHeader = rawHeaders.find((h) => h.toLowerCase().startsWith("weight"))
+  const weightUnit = weightHeader && /kg/i.test(weightHeader) ? "kg" : "lbs"
 
   const dateIdx = col("date")
   const nameIdx = col("workout name")
   const durationIdx = col("duration")
   const exNameIdx = col("exercise name")
   const setOrderIdx = col("set order")
-  const weightIdx = col("weight")
+  const weightIdx = headers.findIndex((h) => h.startsWith("weight"))
   const repsIdx = col("reps")
   const workoutNotesIdx = col("workout notes")
   const rpeIdx = col("rpe")
@@ -120,7 +125,7 @@ export function parseStrongCSV(
         notes: "",
         isWarmup: false,
         restSeconds: null,
-        weightUnit: "lbs",
+        weightUnit,
         sets: ex.sets.map((s, idx) => ({
           id: crypto.randomUUID(),
           setNumber: idx + 1,

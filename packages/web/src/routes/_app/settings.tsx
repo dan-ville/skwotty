@@ -361,9 +361,12 @@ function DataSection() {
     setImportStep("importing")
 
     try {
+      // Skip overwriting user settings for third-party imports (Hevy, Strong)
+      const isThirdParty = importPreviewData?.format.type === "hevy-csv" ||
+        importPreviewData?.format.type === "strong-csv"
       const result = await executeImport(importMigrationData, (step, current, total) => {
         setImportProgress({ step, current, total })
-      })
+      }, { skipSettings: isThirdParty })
       setImportResult(result)
       setImportStep("done")
       queryClient.invalidateQueries()

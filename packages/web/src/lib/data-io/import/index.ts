@@ -71,12 +71,13 @@ export async function previewImport(
 export async function executeImport(
   data: MigrationData,
   onProgress?: (step: string, current: number, total: number) => void,
+  options?: { skipSettings?: boolean },
 ): Promise<ImportSummary> {
   const sq = getSQLocal()
   if (!sq) throw new Error("Database not initialized")
 
   const userId = getDeviceUserId()
-  return importData(sq, userId, data, onProgress)
+  return importData(sq, userId, data, onProgress, options)
 }
 
 export function formatLabel(format: DetectedFormat): string {

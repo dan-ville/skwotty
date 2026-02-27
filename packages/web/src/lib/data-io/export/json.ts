@@ -15,13 +15,17 @@ export async function exportJSON(): Promise<MigrationData> {
       .filter((w) => w.status !== "template")
       .map((w) => api.workouts.getById(w.id)),
   )
-  const workouts = workoutDetails.filter(Boolean)
+  const workouts = workoutDetails.filter(
+    (w): w is NonNullable<typeof w> => Boolean(w),
+  )
 
   // Fetch full template details
   const templateDetails = await Promise.all(
     templatesRaw.map((t) => api.templates.getById(t.id)),
   )
-  const templates = templateDetails.filter(Boolean)
+  const templates = templateDetails.filter(
+    (t): t is NonNullable<typeof t> => Boolean(t),
+  )
 
   // Fetch analytics for personal records
   const analytics = await api.analytics.getAll()
@@ -72,16 +76,16 @@ export async function exportJSON(): Promise<MigrationData> {
       isBodyweight: e.isBodyweight,
     })),
     workouts: workouts.map((w) => ({
-      id: w!.id,
-      name: w!.name,
-      description: w!.description,
-      status: w!.status,
-      startedAt: w!.startedAt,
-      completedAt: w!.completedAt,
-      durationSec: w!.durationSec,
-      notes: w!.notes,
-      bodyweight: w!.bodyweight,
-      exercises: w!.exercises.map((we) => ({
+      id: w.id,
+      name: w.name,
+      description: w.description,
+      status: w.status,
+      startedAt: w.startedAt,
+      completedAt: w.completedAt,
+      durationSec: w.durationSec,
+      notes: w.notes,
+      bodyweight: w.bodyweight,
+      exercises: w.exercises.map((we) => ({
         id: we.id,
         exerciseId: we.exercise.id,
         order: we.order,
@@ -104,10 +108,10 @@ export async function exportJSON(): Promise<MigrationData> {
       })),
     })),
     templates: templates.map((t) => ({
-      id: t!.id,
-      name: t!.name,
-      description: t!.description,
-      exercises: t!.exercises.map((te) => ({
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      exercises: t.exercises.map((te) => ({
         id: te.id,
         exerciseId: te.exercise.id,
         order: te.order,

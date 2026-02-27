@@ -13,6 +13,7 @@ const HEADERS = [
   "RPE",
   "RIR",
   "Duration (s)",
+  "Distance",
   "Weight Unit",
   "Exercise Notes",
   "Workout Notes",
@@ -22,7 +23,7 @@ const HEADERS = [
 export async function exportCSV(delimiter = ","): Promise<string> {
   const workoutsRaw = await api.workouts.list()
   const completedIds = workoutsRaw
-    .filter((w) => w.status === "completed" || w.status === "in_progress")
+    .filter((w) => w.status === "completed")
     .map((w) => w.id)
 
   const workoutDetails = await Promise.all(
@@ -48,7 +49,8 @@ export async function exportCSV(delimiter = ","): Promise<string> {
           s.reps,
           s.rpe,
           s.rir,
-          null,
+          null, // duration
+          null, // distance
           we.weightUnit,
           we.notes || null,
           w.notes || null,
