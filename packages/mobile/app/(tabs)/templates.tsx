@@ -8,19 +8,25 @@ import {
   RefreshControl,
   Alert,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { Plus, ClipboardList } from "lucide-react-native";
 import { useTemplates } from "../../hooks/use-templates";
 import { TemplateCard } from "../../components/templates/template-card";
 
 export default function TemplatesScreen() {
+  const router = useRouter();
   const { data: templates, isLoading, error, remove, startWorkout } =
     useTemplates();
 
   const handleStartWorkout = useCallback(
     (templateId: string) => {
-      startWorkout.mutate(templateId);
+      startWorkout.mutate(templateId, {
+        onSuccess: (data) => {
+          router.push(`/workout/${data.id}/live`);
+        },
+      });
     },
-    [startWorkout]
+    [startWorkout, router]
   );
 
   const handleDelete = useCallback(

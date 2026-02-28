@@ -228,8 +228,8 @@ export default function Dashboard() {
     create.mutate(
       {},
       {
-        onSuccess: () => {
-          Alert.alert("Coming Soon", "Live workout view coming in Phase 3");
+        onSuccess: (data) => {
+          router.push(`/workout/${data.id}/live`);
         },
         onError: () => {
           Alert.alert("Error", "Failed to create workout");
