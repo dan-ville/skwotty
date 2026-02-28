@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Skwotty",
+    "slug": "skwotty",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "skwotty",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#09090b"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.skwotty.app",
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "Skwotty reads your body weight for analytics",
+        "NSHealthUpdateUsageDescription": "Skwotty writes completed workouts to HealthKit"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#09090b"
+      },
+      "package": "com.skwotty.app"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-camera",
+      "expo-haptics",
+      "expo-notifications",
+      "expo-secure-store"
+    ]
+  }
+}
