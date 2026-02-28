@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initDatabase } from "../lib/database";
 import { getOrCreateDeviceUserId } from "../lib/device-user";
 import { UserIdProvider } from "../lib/user-context";
+import { SyncProvider } from "../lib/sync-context";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,7 +53,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <UserIdProvider value={userId}>
-        <Slot />
+        <SyncProvider>
+          <Slot />
+        </SyncProvider>
       </UserIdProvider>
     </QueryClientProvider>
   );
