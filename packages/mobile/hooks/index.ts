@@ -1,5 +1,7 @@
 export { useExercises } from "./use-exercises";
 export { useWorkouts } from "./use-workouts";
+export { useWorkout } from "./use-workout";
+export { usePreviousExercise } from "./use-previous-exercise";
 export { useTemplates } from "./use-templates";
 export { useAnalytics } from "./use-analytics";
 export { useUser } from "./use-user";
