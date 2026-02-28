@@ -1,0 +1,190 @@
+import type { AsyncDatabase } from "../db/async-database"
+import type { SyncAccount, SyncState, SyncStorage, Changeset } from "./types"
+import { applyRemoteChangeset } from "./conflict-resolution"
+
+const SYNC_INTERVAL_MS = 60_000
+
+export interface SyncClientOptions {
+  db: AsyncDatabase
+  localUserId: string
+  account: SyncAccount
+  storage: SyncStorage
+  onStateChange?: (state: SyncState) => void
+  onError?: (error: Error) => void
+}
+
+export class SyncClient {
+  private db: AsyncDatabase
+  private localUserId: string
+  private account: SyncAccount
+  private storage: SyncStorage
+  private state: SyncState = "idle"
+  private intervalId: ReturnType<typeof setInterval> | null = null
+  private onStateChange?: (state: SyncState) => void
+  private onError?: (error: Error) => void
+  private lastPullTimestamp: string = "1970-01-01T00:00:00Z"
+
+  constructor(opts: SyncClientOptions) {
+    this.db = opts.db
+    this.localUserId = opts.localUserId
+    this.account = opts.account
+    this.storage = opts.storage
+    this.onStateChange = opts.onStateChange
+    this.onError = opts.onError
+  }
+
+  async init(): Promise<void> {
+    await this.db.execute(`
+      CREATE TABLE IF NOT EXISTS _sync_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        table_name TEXT NOT NULL,
+        row_id TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        data TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        synced INTEGER NOT NULL DEFAULT 0
+      )
+    `)
+    await this.db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_sync_log_unsynced ON _sync_log(synced, created_at)
+    `)
+    const stored = await this.storage.getItem(
+      `sync_last_pull_${this.account.deviceId}`,
+    )
+    if (stored) this.lastPullTimestamp = stored
+  }
+
+  start(): void {
+    if (this.intervalId) return
+    this.sync()
+    this.intervalId = setInterval(() => this.sync(), SYNC_INTERVAL_MS)
+  }
+
+  stop(): void {
+    if (this.intervalId) {
+      clearInterval(this.intervalId)
+      this.intervalId = null
+    }
+    this.setState("idle")
+  }
+
+  getState(): SyncState {
+    return this.state
+  }
+
+  async sync(): Promise<void> {
+    if (this.state === "syncing") return
+    this.setState("syncing")
+    try {
+      await this.push()
+      await this.pull()
+      this.setState("idle")
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err))
+      this.setState("error")
+      this.onError?.(error)
+    }
+  }
+
+  private async push(): Promise<void> {
+    const rows = await this.db.query<{
+      id: number
+      table_name: string
+      row_id: string
+      operation: string
+      data: string | null
+      created_at: string
+    }>(
+      `SELECT id, table_name, row_id, operation, data, created_at
+       FROM _sync_log WHERE synced = 0 ORDER BY created_at ASC LIMIT 100`,
+    )
+    if (rows.length === 0) return
+
+    const changesets = rows.map((row) => ({
+      id: crypto.randomUUID(),
+      data: JSON.stringify({
+        table: row.table_name,
+        rowId: row.row_id,
+        operation: row.operation,
+        data: row.data ? JSON.parse(row.data) : null,
+        timestamp: row.created_at,
+      }),
+    }))
+
+    const res = await fetch(`${this.account.serverUrl}/sync/push`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.account.sessionId}`,
+      },
+      body: JSON.stringify({ deviceId: this.account.deviceId, changesets }),
+    })
+    if (!res.ok) throw new Error(`Push failed: ${res.status}`)
+
+    const ids = rows.map((r) => r.id)
+    const placeholders = ids.map(() => "?").join(",")
+    await this.db.execute(
+      `UPDATE _sync_log SET synced = 1 WHERE id IN (${placeholders})`,
+      ids,
+    )
+  }
+
+  private async pull(): Promise<void> {
+    const params = new URLSearchParams({
+      deviceId: this.account.deviceId,
+      since: this.lastPullTimestamp,
+    })
+    const res = await fetch(
+      `${this.account.serverUrl}/sync/pull?${params}`,
+      {
+        headers: { Authorization: `Bearer ${this.account.sessionId}` },
+      },
+    )
+    if (!res.ok) throw new Error(`Pull failed: ${res.status}`)
+
+    const { changesets } = (await res.json()) as {
+      changesets: {
+        id: string
+        device_id: string
+        data: string
+        created_at: string
+      }[]
+    }
+    if (changesets.length === 0) return
+
+    for (const cs of changesets) {
+      const changeset: Changeset = JSON.parse(cs.data)
+      await applyRemoteChangeset(this.db, changeset, this.localUserId)
+    }
+
+    const latest = changesets[changesets.length - 1].created_at
+    this.lastPullTimestamp = latest
+    await this.storage.setItem(
+      `sync_last_pull_${this.account.deviceId}`,
+      latest,
+    )
+  }
+
+  private setState(state: SyncState): void {
+    this.state = state
+    this.onStateChange?.(state)
+  }
+}
+
+/**
+ * Record a local change in the sync log.
+ * Uses parameterized queries -- safe from SQL injection.
+ */
+export async function recordSyncChange(
+  db: AsyncDatabase,
+  table: string,
+  rowId: string,
+  operation: "INSERT" | "UPDATE" | "DELETE",
+  data?: Record<string, unknown>,
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO _sync_log (table_name, row_id, operation, data)
+     VALUES (?, ?, ?, ?)`,
+    [table, rowId, operation, data ? JSON.stringify(data) : null],
+  )
+}
