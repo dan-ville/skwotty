@@ -7,9 +7,14 @@ import {
   Calendar,
   Play,
   ClipboardList,
+  ChevronRight,
 } from "lucide-react-native";
 import { useWorkouts } from "../../hooks/use-workouts";
 import { useAnalytics } from "../../hooks/use-analytics";
+import {
+  WorkoutHistoryCard,
+  type WorkoutData,
+} from "../../components/workout/workout-history-card";
 import type { ReactNode } from "react";
 
 // ── Helpers ──
@@ -28,20 +33,6 @@ function formatDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = Math.floor(totalSeconds % 60);
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
-
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays} days ago`;
-
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 function formatTodayDate(): string {
@@ -76,113 +67,6 @@ function StatCard({
   );
 }
 
-// ── Workout Card ──
-
-interface WorkoutExercise {
-  id: string;
-  exerciseId: string;
-  exercise: { name: string } | null;
-  sets: { weight: number | null; reps: number | null; completed: boolean }[];
-}
-
-interface Workout {
-  id: string;
-  name: string;
-  status: string;
-  startedAt: string | null;
-  durationSec: number | null;
-  exercises: WorkoutExercise[];
-}
-
-function RecentWorkoutCard({ workout }: { workout: Workout }) {
-  const exerciseNames = workout.exercises
-    .map((e) => e.exercise?.name ?? "Unknown")
-    .filter(Boolean);
-  const displayNames = exerciseNames.slice(0, 3);
-  const remaining = exerciseNames.length - displayNames.length;
-
-  const totalSets = workout.exercises.reduce(
-    (sum, e) => sum + e.sets.filter((s) => s.completed).length,
-    0
-  );
-  const totalVolume = workout.exercises.reduce(
-    (sum, e) =>
-      sum +
-      e.sets.reduce(
-        (setSum, s) =>
-          setSum +
-          (s.completed && s.weight != null && s.reps != null
-            ? s.weight * s.reps
-            : 0),
-        0
-      ),
-    0
-  );
-
-  return (
-    <Pressable
-      onPress={() =>
-        Alert.alert(
-          "Coming Soon",
-          "Workout detail view coming in Phase 4"
-        )
-      }
-      className="bg-card rounded-xl border border-border p-4 mb-3 active:bg-card/80"
-    >
-      {/* Name + date */}
-      <View className="flex-row items-center justify-between mb-2">
-        <Text
-          className="text-foreground text-base font-semibold flex-1"
-          numberOfLines={1}
-        >
-          {workout.name}
-        </Text>
-        <Text className="text-muted-foreground text-xs ml-2">
-          {formatDate(workout.startedAt)}
-        </Text>
-      </View>
-
-      {/* Exercise pills */}
-      <View className="flex-row flex-wrap gap-1.5 mb-3">
-        {displayNames.map((name, i) => (
-          <View
-            key={i}
-            className="bg-background border border-border rounded-lg px-2.5 py-1"
-          >
-            <Text className="text-muted-foreground text-xs" numberOfLines={1}>
-              {name}
-            </Text>
-          </View>
-        ))}
-        {remaining > 0 && (
-          <View className="bg-background border border-border rounded-lg px-2.5 py-1">
-            <Text className="text-muted-foreground text-xs">
-              +{remaining} more
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Stats row */}
-      <Text className="text-muted-foreground text-xs">
-        <Text className="font-mono">{workout.exercises.length}</Text>
-        {" exercises \u00B7 "}
-        <Text className="font-mono">{totalSets}</Text>
-        {" sets"}
-        {totalVolume > 0 && (
-          <>
-            {" \u00B7 "}
-            <Text className="font-mono">
-              {totalVolume.toLocaleString()}
-            </Text>
-            {" lbs volume"}
-          </>
-        )}
-      </Text>
-    </Pressable>
-  );
-}
-
 // ── Dashboard ──
 
 export default function Dashboard() {
@@ -194,9 +78,9 @@ export default function Dashboard() {
 
   // Computed stats
   const completedWorkouts = (workouts ?? []).filter(
-    (w: Workout) => w.status === "completed"
+    (w: WorkoutData) => w.status === "completed"
   );
-  const thisWeekCount = completedWorkouts.filter((w: Workout) =>
+  const thisWeekCount = completedWorkouts.filter((w: WorkoutData) =>
     isThisWeek(w.startedAt)
   ).length;
   const totalCount = completedWorkouts.length;
@@ -211,14 +95,14 @@ export default function Dashboard() {
   const avgDurationSec =
     completedWorkouts.length > 0
       ? completedWorkouts.reduce(
-          (sum: number, w: Workout) => sum + (w.durationSec ?? 0),
+          (sum: number, w: WorkoutData) => sum + (w.durationSec ?? 0),
           0
-        ) / completedWorkouts.filter((w: Workout) => w.durationSec != null).length
+        ) / completedWorkouts.filter((w: WorkoutData) => w.durationSec != null).length
       : 0;
 
   const recentWorkouts = [...completedWorkouts]
     .sort(
-      (a: Workout, b: Workout) =>
+      (a: WorkoutData, b: WorkoutData) =>
         new Date(b.startedAt ?? 0).getTime() -
         new Date(a.startedAt ?? 0).getTime()
     )
@@ -315,9 +199,22 @@ export default function Dashboard() {
 
       {/* Recent Workouts */}
       <View>
-        <Text className="text-foreground text-lg font-semibold mb-3">
-          Recent Workouts
-        </Text>
+        <View className="flex-row items-center justify-between mb-3">
+          <Text className="text-foreground text-lg font-semibold">
+            Recent Workouts
+          </Text>
+          {recentWorkouts.length > 0 && (
+            <Pressable
+              onPress={() => router.push("/workout/history")}
+              className="flex-row items-center min-h-[44px] px-2 active:opacity-70"
+            >
+              <Text className="text-primary text-sm font-medium mr-1">
+                View All
+              </Text>
+              <ChevronRight size={14} color="#3b82f6" />
+            </Pressable>
+          )}
+        </View>
 
         {recentWorkouts.length === 0 ? (
           <View className="bg-card rounded-xl border border-border p-6 items-center">
@@ -327,8 +224,12 @@ export default function Dashboard() {
             </Text>
           </View>
         ) : (
-          recentWorkouts.map((workout: Workout) => (
-            <RecentWorkoutCard key={workout.id} workout={workout} />
+          recentWorkouts.map((workout: WorkoutData) => (
+            <WorkoutHistoryCard
+              key={workout.id}
+              workout={workout}
+              onPress={() => router.push(`/workout/${workout.id}`)}
+            />
           ))
         )}
       </View>
