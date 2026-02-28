@@ -45,14 +45,14 @@ export function createSQLocalAdapter(sq: SQLocal): AsyncDatabase {
         // Create an adapter that routes through the transaction
         const txDb: AsyncDatabase = {
           async execute(sql: string, params?: unknown[]): Promise<void> {
-            await tx.sql(sql, ...(params ?? []))
+            await tx.query({ sql, params: params ?? [] })
           },
           async query<T2>(sql: string, params?: unknown[]): Promise<T2[]> {
-            const rows = await tx.sql(sql, ...(params ?? []))
+            const rows = await tx.query<T2 & Record<string, any>>({ sql, params: params ?? [] })
             return rows as T2[]
           },
           async queryFirst<T2>(sql: string, params?: unknown[]): Promise<T2 | null> {
-            const rows = await tx.sql(sql, ...(params ?? []))
+            const rows = await tx.query<T2 & Record<string, any>>({ sql, params: params ?? [] })
             return (rows[0] as T2) ?? null
           },
           async transaction<T2>(innerFn: (db: AsyncDatabase) => Promise<T2>): Promise<T2> {
