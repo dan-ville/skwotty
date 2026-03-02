@@ -13,7 +13,10 @@
     "build:prod": "eas build --profile production",
     "submit:ios": "eas submit -p ios",
     "submit:android": "eas submit -p android",
-    "update": "eas update"
+    "update": "eas update",
+    "build:dev:local": "npx expo run:android",
+    "update:preview": "eas update --channel preview",
+    "update:production": "eas update --channel production"
   },
   "dependencies": {
     "@skwotty/core": "workspace:*",
