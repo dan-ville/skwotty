@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react"
-import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native"
-import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud, Camera } from "lucide-react-native"
+import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert, Platform } from "react-native"
+import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud, Camera, Heart } from "lucide-react-native"
 import { router } from "expo-router"
 import { useSync } from "../../lib/sync-context"
 import { logoutFromSyncServer } from "../../lib/sync-account"
 import { SyncLoginModal } from "../../components/sync/sync-login-modal"
 import { getReminderSettings, saveReminderSettings, type ReminderSettings } from "../../lib/reminder-settings"
+import { healthService } from "../../lib/health"
 import { scheduleWeeklyReminder, cancelAllNotifications } from "../../lib/notifications"
 import type { SyncAccount } from "@skwotty/core"
 
@@ -34,10 +35,12 @@ export default function SettingsScreen() {
   const [showLogin, setShowLogin] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [reminders, setReminders] = useState<ReminderSettings | null>(null)
+  const [healthAvailable, setHealthAvailable] = useState(false)
 
   // Load reminder settings on mount
   useEffect(() => {
     getReminderSettings().then(setReminders)
+    healthService.isAvailable().then(setHealthAvailable)
   }, [])
 
   // Apply reminders whenever they change
@@ -290,6 +293,29 @@ export default function SettingsScreen() {
               </Text>
             </View>
           </Pressable>
+        </View>
+
+        {/* Health Section */}
+        <View>
+          <Text className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">
+            Health
+          </Text>
+
+          <View className="bg-card rounded-xl border border-border p-4">
+            <View className="flex-row items-center gap-3">
+              <Heart color={healthAvailable ? "#22c55e" : "#a1a1aa"} size={24} />
+              <View className="flex-1">
+                <Text className="text-foreground font-medium">
+                  {Platform.OS === "ios" ? "Apple Health" : "Health Connect"}
+                </Text>
+                <Text className="text-muted-foreground text-sm mt-0.5">
+                  {healthAvailable
+                    ? "Write completed workouts to Health"
+                    : "Requires a development build"}
+                </Text>
+              </View>
+            </View>
+          </View>
         </View>
 
         {/* About Section */}
