@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native"
-import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud } from "lucide-react-native"
+import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud, Camera } from "lucide-react-native"
+import { router } from "expo-router"
 import { useSync } from "../../lib/sync-context"
 import { logoutFromSyncServer } from "../../lib/sync-account"
 import { SyncLoginModal } from "../../components/sync/sync-login-modal"
@@ -154,6 +155,25 @@ export default function SettingsScreen() {
               </View>
             </Pressable>
           )}
+        </View>
+
+        {/* Photos Section */}
+        <View>
+          <Text className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">
+            Photos
+          </Text>
+          <Pressable
+            onPress={() => router.push("/photos")}
+            className="bg-card rounded-xl border border-border p-4 flex-row items-center gap-3"
+          >
+            <Camera color="#3b82f6" size={24} />
+            <View className="flex-1">
+              <Text className="text-foreground font-medium">Progress Photos</Text>
+              <Text className="text-muted-foreground text-sm mt-0.5">
+                Track your physique over time
+              </Text>
+            </View>
+          </Pressable>
         </View>
 
         {/* About Section */}
