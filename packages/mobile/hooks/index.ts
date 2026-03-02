@@ -7,3 +7,5 @@ export { useAnalytics } from "./use-analytics";
 export { useUser } from "./use-user";
 export { useTimer } from "./use-timer";
 export { useRestTimer } from "./use-rest-timer";
+export { usePrograms } from "./use-programs";
+export { useProgram } from "./use-program";
