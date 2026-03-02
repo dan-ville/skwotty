@@ -4,11 +4,12 @@
     "slug": "skwotty",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
     "scheme": "skwotty",
     "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
     "splash": {
-      "backgroundColor": "#09090b"
+      "backgroundColor": "#09090b",
+      "resizeMode": "contain"
     },
     "ios": {
       "supportsTablet": false,
