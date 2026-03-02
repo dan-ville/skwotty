@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   Pressable,
-  ActivityIndicator,
   RefreshControl,
   Alert,
 } from "react-native";
@@ -12,6 +11,8 @@ import { useRouter } from "expo-router";
 import { Plus, ClipboardList } from "lucide-react-native";
 import { useTemplates } from "../../hooks/use-templates";
 import { TemplateCard } from "../../components/templates/template-card";
+import { LoadingScreen } from "../../components/ui/loading-screen";
+import { EmptyState } from "../../components/ui/empty-state";
 
 export default function TemplatesScreen() {
   const router = useRouter();
@@ -52,16 +53,11 @@ export default function TemplatesScreen() {
   const renderEmpty = useCallback(() => {
     if (isLoading) return null;
     return (
-      <View className="items-center justify-center py-20">
-        <ClipboardList size={48} color="#a1a1aa" />
-        <Text className="text-muted-foreground text-base mt-4">
-          No templates yet
-        </Text>
-        <Text className="text-muted-foreground text-sm mt-1 text-center px-8">
-          Templates let you quickly start workouts with pre-defined exercises
-          and sets.
-        </Text>
-      </View>
+      <EmptyState
+        icon={ClipboardList}
+        title="No templates yet"
+        subtitle="Create a template to reuse workout plans"
+      />
     );
   }, [isLoading]);
 
@@ -82,9 +78,7 @@ export default function TemplatesScreen() {
 
       {/* Loading state */}
       {isLoading && templates.length === 0 ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#3b82f6" />
-        </View>
+        <LoadingScreen />
       ) : error ? (
         <View className="flex-1 items-center justify-center px-4">
           <Text className="text-destructive text-base text-center">

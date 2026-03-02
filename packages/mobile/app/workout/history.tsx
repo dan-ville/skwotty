@@ -1,13 +1,15 @@
 import { useMemo } from "react";
-import { View, Text, FlatList, ActivityIndicator } from "react-native";
+import { View, Text, FlatList } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Dumbbell } from "lucide-react-native";
+import { Clock } from "lucide-react-native";
 import { useWorkouts } from "../../hooks/use-workouts";
 import {
   WorkoutHistoryCard,
   type WorkoutData,
 } from "../../components/workout/workout-history-card";
+import { LoadingScreen } from "../../components/ui/loading-screen";
+import { EmptyState } from "../../components/ui/empty-state";
 
 export default function WorkoutHistoryScreen() {
   const router = useRouter();
@@ -28,9 +30,7 @@ export default function WorkoutHistoryScreen() {
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#3b82f6" />
-        </View>
+        <LoadingScreen />
       </SafeAreaView>
     );
   }
@@ -48,13 +48,11 @@ export default function WorkoutHistoryScreen() {
       </View>
 
       {completed.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Dumbbell size={48} color="#a1a1aa" />
-          <Text className="text-muted-foreground text-base mt-4 text-center">
-            No completed workouts yet.{"\n"}Start your first workout from the
-            dashboard!
-          </Text>
-        </View>
+        <EmptyState
+          icon={Clock}
+          title="No workouts yet"
+          subtitle="Complete your first workout to see it here"
+        />
       ) : (
         <FlatList
           data={completed}

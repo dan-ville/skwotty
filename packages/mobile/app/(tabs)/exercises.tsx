@@ -5,14 +5,15 @@ import {
   TextInput,
   FlatList,
   Pressable,
-  ActivityIndicator,
   RefreshControl,
 } from "react-native";
-import { Search, SlidersHorizontal, Plus } from "lucide-react-native";
+import { Search, SlidersHorizontal, Plus, Dumbbell } from "lucide-react-native";
 import { useExercises } from "../../hooks/use-exercises";
 import { ExerciseListItem } from "../../components/exercises/exercise-list-item";
 import { ExerciseFilters } from "../../components/exercises/exercise-filters";
 import { CreateExerciseModal } from "../../components/exercises/create-exercise-modal";
+import { LoadingScreen } from "../../components/ui/loading-screen";
+import { EmptyState } from "../../components/ui/empty-state";
 import type { CreateExerciseDto } from "@skwotty/core";
 
 export default function ExercisesScreen() {
@@ -68,13 +69,15 @@ export default function ExercisesScreen() {
   const renderEmpty = useCallback(() => {
     if (isLoading) return null;
     return (
-      <View className="items-center justify-center py-20">
-        <Text className="text-muted-foreground text-base">
-          {searchQuery || filtersActive
-            ? "No exercises match your filters"
-            : "No exercises yet"}
-        </Text>
-      </View>
+      <EmptyState
+        icon={Dumbbell}
+        title="No exercises found"
+        subtitle={
+          searchQuery || filtersActive
+            ? "Try adjusting your search or filters"
+            : undefined
+        }
+      />
     );
   }, [isLoading, searchQuery, filtersActive]);
 
@@ -131,9 +134,7 @@ export default function ExercisesScreen() {
 
       {/* Loading state */}
       {isLoading && exercises.length === 0 ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#3b82f6" />
-        </View>
+        <LoadingScreen />
       ) : error ? (
         <View className="flex-1 items-center justify-center px-4">
           <Text className="text-destructive text-base text-center">
