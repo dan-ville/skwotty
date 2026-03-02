@@ -1,11 +1,22 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from "react-native"
 import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud, Camera } from "lucide-react-native"
 import { router } from "expo-router"
 import { useSync } from "../../lib/sync-context"
 import { logoutFromSyncServer } from "../../lib/sync-account"
 import { SyncLoginModal } from "../../components/sync/sync-login-modal"
+import { getReminderSettings, saveReminderSettings, type ReminderSettings } from "../../lib/reminder-settings"
+import { scheduleWeeklyReminder, cancelAllNotifications } from "../../lib/notifications"
 import type { SyncAccount } from "@skwotty/core"
+
+const DAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"]
+
+function formatTime(hour: number, minute: number): string {
+  const period = hour >= 12 ? "PM" : "AM"
+  const h = hour % 12 || 12
+  const m = minute.toString().padStart(2, "0")
+  return `${h}:${m} ${period}`
+}
 
 function formatTimeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -22,6 +33,43 @@ export default function SettingsScreen() {
   const { state, account, isEnabled, lastSyncTime, syncNow, connect, disconnect } = useSync()
   const [showLogin, setShowLogin] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [reminders, setReminders] = useState<ReminderSettings | null>(null)
+
+  // Load reminder settings on mount
+  useEffect(() => {
+    getReminderSettings().then(setReminders)
+  }, [])
+
+  // Apply reminders whenever they change
+  const applyReminders = async (settings: ReminderSettings) => {
+    setReminders(settings)
+    await saveReminderSettings(settings)
+    await cancelAllNotifications()
+    if (settings.enabled) {
+      for (const weekday of settings.weekdays) {
+        await scheduleWeeklyReminder(weekday, settings.hour, settings.minute)
+      }
+    }
+  }
+
+  const toggleReminders = () => {
+    if (!reminders) return
+    applyReminders({ ...reminders, enabled: !reminders.enabled })
+  }
+
+  const toggleDay = (day: number) => {
+    if (!reminders) return
+    const weekdays = reminders.weekdays.includes(day)
+      ? reminders.weekdays.filter(d => d !== day)
+      : [...reminders.weekdays, day].sort()
+    applyReminders({ ...reminders, weekdays })
+  }
+
+  const adjustHour = (delta: number) => {
+    if (!reminders) return
+    const hour = (reminders.hour + delta + 24) % 24
+    applyReminders({ ...reminders, hour })
+  }
 
   const handleSyncNow = async () => {
     setSyncing(true)
@@ -155,6 +203,74 @@ export default function SettingsScreen() {
               </View>
             </Pressable>
           )}
+        </View>
+
+        {/* Reminders Section */}
+        <View>
+          <Text className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">
+            Reminders
+          </Text>
+
+          <View className="bg-card rounded-xl border border-border overflow-hidden">
+            {/* Toggle row */}
+            <Pressable
+              onPress={toggleReminders}
+              className={`flex-row items-center justify-between p-4 ${reminders?.enabled ? "border-b border-border" : ""}`}
+            >
+              <Text className="text-foreground font-medium">Workout Reminders</Text>
+              <View className={`w-12 h-7 rounded-full ${reminders?.enabled ? "bg-primary" : "bg-secondary"} justify-center`}>
+                <View className={`w-5 h-5 rounded-full bg-white ${reminders?.enabled ? "ml-6" : "ml-1"}`} />
+              </View>
+            </Pressable>
+
+            {reminders?.enabled && (
+              <>
+                {/* Time row */}
+                <View className="flex-row items-center justify-between p-4 border-b border-border">
+                  <Text className="text-muted-foreground">Time</Text>
+                  <View className="flex-row items-center gap-3">
+                    <Pressable
+                      onPress={() => adjustHour(-1)}
+                      className="w-8 h-8 bg-secondary rounded items-center justify-center"
+                    >
+                      <Text className="text-foreground text-lg">{"\u2212"}</Text>
+                    </Pressable>
+                    <Text className="text-foreground font-mono text-base w-20 text-center">
+                      {formatTime(reminders.hour, reminders.minute)}
+                    </Text>
+                    <Pressable
+                      onPress={() => adjustHour(1)}
+                      className="w-8 h-8 bg-secondary rounded items-center justify-center"
+                    >
+                      <Text className="text-foreground text-lg">+</Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                {/* Day selector */}
+                <View className="p-4">
+                  <Text className="text-muted-foreground text-sm mb-3">Days</Text>
+                  <View className="flex-row justify-between">
+                    {DAY_LABELS.map((label, i) => {
+                      const weekday = i + 1
+                      const selected = reminders.weekdays.includes(weekday)
+                      return (
+                        <Pressable
+                          key={weekday}
+                          onPress={() => toggleDay(weekday)}
+                          className={`w-10 h-10 rounded-full items-center justify-center ${selected ? "bg-primary" : "bg-secondary"}`}
+                        >
+                          <Text className={`font-medium ${selected ? "text-white" : "text-muted-foreground"}`}>
+                            {label}
+                          </Text>
+                        </Pressable>
+                      )
+                    })}
+                  </View>
+                </View>
+              </>
+            )}
+          </View>
         </View>
 
         {/* Photos Section */}
