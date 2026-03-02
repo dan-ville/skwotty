@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert, Platform } from "react-native"
-import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud, Camera, Heart, Calendar } from "lucide-react-native"
+import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud, Camera, Heart, Calendar, Users } from "lucide-react-native"
 import { router } from "expo-router"
 import { useSync } from "../../lib/sync-context"
 import { logoutFromSyncServer } from "../../lib/sync-account"
@@ -316,6 +316,25 @@ export default function SettingsScreen() {
               </View>
             </View>
           </View>
+        </View>
+
+        {/* Coaching Section */}
+        <View>
+          <Text className="text-muted-foreground text-sm font-semibold uppercase tracking-wider mb-3">
+            Coaching
+          </Text>
+          <Pressable
+            onPress={() => router.push("/coaching")}
+            className="bg-card rounded-xl border border-border p-4 flex-row items-center gap-3"
+          >
+            <Users color="#3b82f6" size={24} />
+            <View className="flex-1">
+              <Text className="text-foreground font-medium">Coaching</Text>
+              <Text className="text-muted-foreground text-sm mt-0.5">
+                Manage clients and invites
+              </Text>
+            </View>
+          </Pressable>
         </View>
 
         {/* Programs Section */}
