@@ -7,6 +7,7 @@ import { initDatabase } from "../lib/database";
 import { getOrCreateDeviceUserId } from "../lib/device-user";
 import { UserIdProvider } from "../lib/user-context";
 import { SyncProvider } from "../lib/sync-context";
+import { configureNotifications, requestNotificationPermissions } from "../lib/notifications";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,6 +23,8 @@ export default function RootLayout() {
   useEffect(() => {
     async function init() {
       try {
+        configureNotifications();
+        requestNotificationPermissions(); // fire-and-forget
         const id = await getOrCreateDeviceUserId();
         await initDatabase(id);
         setUserId(id);
