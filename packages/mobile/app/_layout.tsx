@@ -1,6 +1,6 @@
 import "../global.css";
 import { useEffect, useState } from "react";
-import { View, Text, ActivityIndicator } from "react-native";
+import { View, Text, ActivityIndicator, Pressable } from "react-native";
 import { Slot } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initDatabase } from "../lib/database";
@@ -8,6 +8,7 @@ import { getOrCreateDeviceUserId } from "../lib/device-user";
 import { UserIdProvider } from "../lib/user-context";
 import { SyncProvider } from "../lib/sync-context";
 import { configureNotifications, requestNotificationPermissions } from "../lib/notifications";
+import { AlertTriangle } from "lucide-react-native";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,8 +39,29 @@ export default function RootLayout() {
 
   if (error) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <Text className="text-destructive text-lg">Error: {error}</Text>
+      <View className="flex-1 items-center justify-center bg-background px-6">
+        <AlertTriangle size={48} color="#ef4444" />
+        <Text className="text-foreground text-lg font-semibold mt-4">Failed to Start</Text>
+        <Text className="text-muted-foreground text-sm text-center mt-2 mb-6">{error}</Text>
+        <Pressable
+          onPress={() => {
+            setError(null);
+            setReady(false);
+            (async () => {
+              try {
+                const id = await getOrCreateDeviceUserId();
+                await initDatabase(id);
+                setUserId(id);
+                setReady(true);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Failed to initialize");
+              }
+            })();
+          }}
+          className="bg-primary px-6 py-3 rounded-lg"
+        >
+          <Text className="text-white font-semibold">Retry</Text>
+        </Pressable>
       </View>
     );
   }
