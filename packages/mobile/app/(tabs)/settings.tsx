@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert, Platform } from "react-native"
+import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert, Platform, Switch } from "react-native"
 import { RefreshCw, Wifi, WifiOff, AlertCircle, Cloud, Camera, Heart, Calendar, Users } from "lucide-react-native"
 import { router } from "expo-router"
 import { useSync } from "../../lib/sync-context"
@@ -221,9 +221,12 @@ export default function SettingsScreen() {
               className={`flex-row items-center justify-between p-4 ${reminders?.enabled ? "border-b border-border" : ""}`}
             >
               <Text className="text-foreground font-medium">Workout Reminders</Text>
-              <View className={`w-12 h-7 rounded-full ${reminders?.enabled ? "bg-primary" : "bg-secondary"} justify-center`}>
-                <View className={`w-5 h-5 rounded-full bg-white ${reminders?.enabled ? "ml-6" : "ml-1"}`} />
-              </View>
+              <Switch
+                value={reminders?.enabled ?? false}
+                onValueChange={toggleReminders}
+                trackColor={{ false: "#27272a", true: "#3b82f6" }}
+                thumbColor="#ffffff"
+              />
             </Pressable>
 
             {reminders?.enabled && (

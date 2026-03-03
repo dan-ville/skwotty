@@ -5,6 +5,7 @@ import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileTex
 import { useUser } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
+import { Switch } from "@/components/ui/switch"
 import type { MigrationData, ImportSummary } from "@/lib/migration/importer"
 import type { ImportPreview, DuplicateAction } from "@/lib/data-io/types"
 import { exportData, downloadBlob } from "@/lib/data-io/export"
@@ -285,9 +286,9 @@ function DisplaySection({
             <p className="text-sm font-medium">Show RPE</p>
             <p className="text-xs text-muted-foreground">Rate of perceived exertion</p>
           </div>
-          <ToggleSwitch
+          <Switch
             checked={settings.showRpe}
-            onChange={(v) => onSave({ showRpe: v })}
+            onCheckedChange={(v) => onSave({ showRpe: v })}
           />
         </div>
 
@@ -297,9 +298,9 @@ function DisplaySection({
             <p className="text-sm font-medium">Show RIR</p>
             <p className="text-xs text-muted-foreground">Reps in reserve</p>
           </div>
-          <ToggleSwitch
+          <Switch
             checked={settings.showRir}
-            onChange={(v) => onSave({ showRir: v })}
+            onCheckedChange={(v) => onSave({ showRir: v })}
           />
         </div>
       </div>
@@ -592,29 +593,3 @@ function DataSection() {
   )
 }
 
-// ── Toggle Switch ──
-
-function ToggleSwitch({
-  checked,
-  onChange,
-}: {
-  checked: boolean
-  onChange: (v: boolean) => void
-}) {
-  return (
-    <button
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative h-7 w-12 rounded-full transition-colors",
-        checked ? "bg-primary" : "bg-secondary border border-border",
-      )}
-    >
-      <span
-        className={cn(
-          "absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform",
-          checked ? "translate-x-5" : "translate-x-0.5",
-        )}
-      />
-    </button>
-  )
-}

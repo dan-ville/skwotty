@@ -29,7 +29,6 @@
       "expo-router",
       "expo-sqlite",
       "expo-camera",
-      "expo-haptics",
       "expo-notifications",
       "expo-secure-store"
     ],
