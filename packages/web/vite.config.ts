@@ -28,11 +28,4 @@ export default defineConfig({
   worker: {
     format: "es",
   },
-  server: {
-    headers: {
-      // Override sqlocal's COOP header to allow Google OAuth popups
-      // SharedArrayBuffer still works with same-origin-allow-popups + require-corp COEP
-      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-    },
-  },
 })
