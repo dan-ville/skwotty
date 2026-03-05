@@ -5,6 +5,8 @@ export interface SyncAccount {
   sessionId: string
   userId: string
   deviceId: string
+  email?: string
+  name?: string
 }
 
 export interface Changeset {

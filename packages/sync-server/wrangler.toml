@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "skwotty-sync"
-database_id = "TODO_CREATE_VIA_WRANGLER_D1_CREATE"
+database_id = "8d023e8e-3e2f-426b-afa3-c9ec8048bcca"
 
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"

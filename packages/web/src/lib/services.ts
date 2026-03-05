@@ -14,6 +14,7 @@ import {
   createCoachingService,
   createProgramService,
 } from "@skwotty/core"
+import { maybeRecordSyncChange } from "./sync/sync-recorder"
 import type {
   Exercise,
   WorkoutData,
@@ -176,11 +177,13 @@ export function createLocalServices(sq: SQLocal, userId: string) {
 
     async create(input: CreateExerciseInput): Promise<Exercise> {
       const result = await coreExercises.create(userId, input as any)
+      await maybeRecordSyncChange(db, "exercises", result.id, "INSERT", result as unknown as Record<string, unknown>)
       return adaptExercise(result)
     },
 
     async remove(id: string): Promise<void> {
       await coreExercises.delete(userId, id)
+      await maybeRecordSyncChange(db, "exercises", id, "DELETE")
     },
   }
 
@@ -198,16 +201,21 @@ export function createLocalServices(sq: SQLocal, userId: string) {
 
     async create(input: CreateWorkoutInput): Promise<WorkoutData> {
       const result = await coreWorkouts.create(userId, input as any)
+      if (result) {
+        await maybeRecordSyncChange(db, "workouts", result.id, "INSERT", result as unknown as Record<string, unknown>)
+      }
       return adaptWorkoutData(result)
     },
 
     async update(id: string, input: UpdateWorkoutInput): Promise<WorkoutData> {
       const result = await coreWorkouts.update(userId, id, input as any)
+      await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
       return adaptWorkoutData(result)
     },
 
     async remove(id: string): Promise<void> {
       await coreWorkouts.delete(userId, id)
+      await maybeRecordSyncChange(db, "workouts", id, "DELETE")
     },
 
     async addExercise(workoutId: string, input: AddExerciseInput): Promise<WorkoutExerciseData> {
@@ -218,11 +226,15 @@ export function createLocalServices(sq: SQLocal, userId: string) {
         notes: undefined,
         sets: undefined,
       })
+      if (result) {
+        await maybeRecordSyncChange(db, "workout_exercises", result.id, "INSERT", result as unknown as Record<string, unknown>)
+      }
       return adaptWorkoutExercise(result)
     },
 
     async removeExercise(workoutId: string, exerciseEntryId: string): Promise<void> {
       await coreWorkouts.deleteExercise(userId, workoutId, exerciseEntryId)
+      await maybeRecordSyncChange(db, "workout_exercises", exerciseEntryId, "DELETE")
     },
 
     async updateExerciseSettings(workoutId: string, exerciseEntryId: string, input: UpdateExerciseSettingsInput): Promise<void> {
@@ -245,16 +257,19 @@ export function createLocalServices(sq: SQLocal, userId: string) {
         rpe: input.rpe ?? undefined,
         isBodyweight: input.isBodyweight,
       })
+      await maybeRecordSyncChange(db, "workout_sets", result.id, "INSERT", result as unknown as Record<string, unknown>)
       return adaptSet(result)
     },
 
     async updateSet(_workoutId: string, _exerciseEntryId: string, setId: string, input: UpdateSetInput): Promise<SetData> {
       const result = await coreWorkouts.updateSet(userId, _workoutId, _exerciseEntryId, setId, input as any)
+      await maybeRecordSyncChange(db, "workout_sets", setId, "UPDATE", result as unknown as Record<string, unknown>)
       return adaptSet(result)
     },
 
     async deleteSet(_workoutId: string, _exerciseEntryId: string, setId: string): Promise<void> {
       await coreWorkouts.deleteSet(userId, _workoutId, _exerciseEntryId, setId)
+      await maybeRecordSyncChange(db, "workout_sets", setId, "DELETE")
     },
 
     async getPrevious(exerciseId: string): Promise<PreviousSetData[]> {
@@ -297,6 +312,9 @@ export function createLocalServices(sq: SQLocal, userId: string) {
           })),
         })),
       })
+      if (result) {
+        await maybeRecordSyncChange(db, "workouts", result.id, "INSERT", result as unknown as Record<string, unknown>)
+      }
       return adaptWorkoutData(result)
     },
     async update(id: string, input: UpdateWorkoutInput): Promise<WorkoutData> {
@@ -318,10 +336,12 @@ export function createLocalServices(sq: SQLocal, userId: string) {
           })),
         })),
       })
+      await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
       return adaptWorkoutData(result)
     },
     async remove(id: string): Promise<void> {
       await coreTemplates.delete(userId, id)
+      await maybeRecordSyncChange(db, "workouts", id, "DELETE")
     },
   }
 

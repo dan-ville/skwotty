@@ -26,12 +26,8 @@ function SharedWorkoutPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["shared-workout", token],
     queryFn: async () => {
-      // Try to get sync server URL from localStorage or env
-      const syncUrl =
-        localStorage.getItem("sync-server-url") ||
-        (import.meta as any).env?.VITE_SYNC_SERVER_URL ||
-        ""
-      if (!syncUrl) throw new Error("Sync server not configured")
+      const { getSyncServerUrl } = await import("@/lib/sync/config")
+      const syncUrl = getSyncServerUrl()
       const res = await fetch(`${syncUrl}/share/${token}`)
       if (!res.ok) throw new Error("Workout not found or expired")
       return res.json()

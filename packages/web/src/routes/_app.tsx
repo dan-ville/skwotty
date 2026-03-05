@@ -10,6 +10,7 @@ import { getDeviceUserId } from "@/lib/device-user"
 import { initApi } from "@/lib/api"
 import { useState, useEffect } from "react"
 import type { LocalServices } from "@/lib/services"
+import { SyncProvider, useSync } from "@/lib/sync/sync-context"
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async () => {
@@ -33,19 +34,32 @@ function AppLayout() {
 
   return (
     <PluginManagerProvider services={services}>
-      <ToastProvider>
-        <SidebarProvider>
-          <AppSidebar user={{ name: "Local User" }} />
-          <div className="flex flex-1 flex-col">
-            <TopBar />
-            <main className="flex-1 pb-20 md:pb-0">
-              <Outlet />
-            </main>
-            <BottomNav />
-          </div>
-        </SidebarProvider>
-        <CommandPalette />
-      </ToastProvider>
+      <SyncProvider>
+        <AppShell />
+      </SyncProvider>
     </PluginManagerProvider>
+  )
+}
+
+function AppShell() {
+  const { account } = useSync()
+  const user = account
+    ? { name: account.name || account.email, email: account.email }
+    : { name: "Local User" }
+
+  return (
+    <ToastProvider>
+      <SidebarProvider>
+        <AppSidebar user={user} />
+        <div className="flex flex-1 flex-col">
+          <TopBar />
+          <main className="flex-1 pb-20 md:pb-0">
+            <Outlet />
+          </main>
+          <BottomNav />
+        </div>
+      </SidebarProvider>
+      <CommandPalette />
+    </ToastProvider>
   )
 }

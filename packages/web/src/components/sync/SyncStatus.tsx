@@ -1,27 +1,26 @@
-import { useState, useEffect, useCallback } from "react"
-import type { SyncState } from "@/lib/sync"
+import { useState } from "react"
+import { useSync } from "@/lib/sync/sync-context"
+import type { SyncState } from "@skwotty/core"
 
-interface SyncStatusProps {
-  syncState: SyncState
-  onSyncNow?: () => void
-}
-
-export function SyncStatus({ syncState, onSyncNow }: SyncStatusProps) {
+export function SyncStatus() {
+  const { state, isEnabled, syncNow } = useSync()
   const [showTooltip, setShowTooltip] = useState(false)
 
-  const icon = syncStateIcon(syncState)
-  const label = syncStateLabel(syncState)
+  if (!isEnabled) return null
+
+  const icon = syncStateIcon(state)
+  const label = syncStateLabel(state)
 
   return (
     <div className="relative">
       <button
-        onClick={onSyncNow}
+        onClick={() => syncNow()}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
         className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-secondary transition-colors"
         title={label}
       >
-        <span className={syncState === "syncing" ? "animate-spin" : ""}>{icon}</span>
+        <span className={state === "syncing" ? "animate-spin" : ""}>{icon}</span>
         <span className="hidden sm:inline">{label}</span>
       </button>
       {showTooltip && (
@@ -49,23 +48,4 @@ function syncStateLabel(state: SyncState): string {
     case "error": return "Sync error"
     case "offline": return "Offline"
   }
-}
-
-/**
- * Hook to manage sync state for components.
- */
-export function useSyncState() {
-  const [state, setState] = useState<SyncState>("idle")
-  const [isEnabled, setIsEnabled] = useState(false)
-
-  useEffect(() => {
-    const stored = localStorage.getItem("sync_account")
-    setIsEnabled(!!stored)
-  }, [])
-
-  const updateState = useCallback((newState: SyncState) => {
-    setState(newState)
-  }, [])
-
-  return { state, isEnabled, updateState }
 }

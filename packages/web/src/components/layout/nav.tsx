@@ -13,6 +13,7 @@ import {
   Users,
   CalendarDays,
   Pause,
+  Cloud,
 } from "lucide-react"
 import {
   Sidebar,
@@ -36,6 +37,8 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { queryKeys, api } from "@/lib/api"
+import { SyncStatus } from "@/components/sync/SyncStatus"
+import { useSync } from "@/lib/sync/sync-context"
 
 type NavItem = {
   href: string;
@@ -98,6 +101,7 @@ interface AppSidebarProps {
 export function AppSidebar({ user }: AppSidebarProps) {
   const { pathname } = useLocation();
   const navItems = useNavItems();
+  const { isEnabled, disconnect } = useSync();
 
   return (
     <Sidebar collapsible="icon">
@@ -153,6 +157,9 @@ export function AppSidebar({ user }: AppSidebarProps) {
       </SidebarContent>
 
       <SidebarFooter>
+        <div className="hidden md:flex justify-center px-2 py-1">
+          <SyncStatus />
+        </div>
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
@@ -205,17 +212,22 @@ export function AppSidebar({ user }: AppSidebarProps) {
                     Settings
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => {
-                    // TODO: wire up auth signOut
-                    window.location.href = "/login"
-                  }}
-                  className="cursor-pointer text-destructive focus:text-destructive"
-                >
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Log out
+                <DropdownMenuItem asChild>
+                  <Link to="/account" className="cursor-pointer">
+                    <Cloud className="mr-2 h-4 w-4" />
+                    Sync Account
+                  </Link>
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {isEnabled && (
+                  <DropdownMenuItem
+                    onClick={() => disconnect()}
+                    className="cursor-pointer text-destructive focus:text-destructive"
+                  >
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Log out
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>
@@ -307,6 +319,7 @@ export function TopBar() {
           <span className="text-lg font-bold tracking-tight">Skwotty</span>
         </div>
       </div>
+      <SyncStatus />
     </header>
   );
 }

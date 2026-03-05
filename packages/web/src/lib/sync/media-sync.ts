@@ -4,7 +4,7 @@
  * Thumbnails sync immediately; full files download on demand.
  */
 import { loadMedia } from "../media/storage"
-import type { SyncAccount } from "./sync-client"
+import type { SyncAccount } from "@skwotty/core"
 
 export type MediaSyncStatus = "idle" | "uploading" | "downloading" | "error"
 

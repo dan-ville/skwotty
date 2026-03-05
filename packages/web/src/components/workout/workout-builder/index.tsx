@@ -943,14 +943,8 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
           <div className="flex items-center gap-1">
             <button
               onClick={async () => {
-                const syncUrl =
-                  localStorage.getItem("sync-server-url") ||
-                  (import.meta as any).env?.VITE_SYNC_SERVER_URL ||
-                  ""
-                if (!syncUrl) {
-                  toast("Connect a sync account in Settings to share", "error")
-                  return
-                }
+                const { getSyncServerUrl } = await import("@/lib/sync/config")
+                const syncUrl = getSyncServerUrl()
                 const sessionId = localStorage.getItem("sync-session-id") || ""
                 if (!sessionId) {
                   toast("Log in to your sync account to share", "error")

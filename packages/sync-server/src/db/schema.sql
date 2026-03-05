@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
-  hashed_password TEXT NOT NULL,
+  hashed_password TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -10,6 +10,17 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS user_oauth (
+  provider TEXT NOT NULL,
+  provider_user_id TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (provider, provider_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_oauth_user ON user_oauth(user_id);
 
 CREATE TABLE IF NOT EXISTS sync_changesets (
   id TEXT PRIMARY KEY,
