@@ -175,6 +175,19 @@ export class SyncClient {
  * Record a local change in the sync log.
  * Uses parameterized queries -- safe from SQL injection.
  */
+/** Convert camelCase to snake_case */
+function camelToSnake(key: string): string {
+  return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
+}
+
+function toSnakeCaseKeys(data: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(data)) {
+    result[camelToSnake(key)] = value
+  }
+  return result
+}
+
 export async function recordSyncChange(
   db: AsyncDatabase,
   table: string,
@@ -182,9 +195,21 @@ export async function recordSyncChange(
   operation: "INSERT" | "UPDATE" | "DELETE",
   data?: Record<string, unknown>,
 ): Promise<void> {
+  // Convert camelCase DTO keys to snake_case DB column names
+  // and filter out nested objects/arrays (relations) that aren't real columns
+  let cleanData: Record<string, unknown> | null = null
+  if (data) {
+    cleanData = {}
+    for (const [key, value] of Object.entries(data)) {
+      const snakeKey = camelToSnake(key)
+      // Skip nested objects and arrays — they're joined relations, not columns
+      if (value !== null && typeof value === "object") continue
+      cleanData[snakeKey] = value
+    }
+  }
   await db.execute(
     `INSERT INTO _sync_log (table_name, row_id, operation, data)
      VALUES (?, ?, ?, ?)`,
-    [table, rowId, operation, data ? JSON.stringify(data) : null],
+    [table, rowId, operation, cleanData ? JSON.stringify(cleanData) : null],
   )
 }
