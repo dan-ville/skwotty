@@ -128,7 +128,7 @@ async function upsertRow(
   })
 
   await db.execute(
-    `INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES (${placeholders})`,
+    `INSERT OR REPLACE INTO ${table} (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${placeholders})`,
     values,
   )
 }
