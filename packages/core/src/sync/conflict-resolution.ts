@@ -66,10 +66,15 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
 
 const SYNCABLE_TABLES = new Set(Object.keys(TABLE_COLUMNS))
 
+/** Tables whose `user_id` column should be remapped to the local device user */
+const USER_OWNED_TABLES = new Set([
+  "workouts", "exercises", "personal_records",
+])
+
 export async function applyRemoteChangeset(
   db: AsyncDatabase,
   changeset: Changeset,
-  _localUserId: string,
+  localUserId: string,
 ): Promise<void> {
   const { table, rowId, operation, data } = changeset
   if (!SYNCABLE_TABLES.has(table)) return
@@ -78,7 +83,11 @@ export async function applyRemoteChangeset(
     case "INSERT":
     case "UPDATE": {
       if (!data) return
-      await upsertRow(db, table, rowId, data)
+      // Remap user_id to local device user so foreign keys are satisfied
+      const remapped = USER_OWNED_TABLES.has(table)
+        ? { ...data, user_id: localUserId, userId: localUserId }
+        : data
+      await upsertRow(db, table, rowId, remapped)
       break
     }
     case "DELETE": {
