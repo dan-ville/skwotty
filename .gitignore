@@ -49,3 +49,8 @@ prisma/dev.db-journal
 
 # worktrees
 .worktrees/
+
+# tooling / local config
+.playwright-mcp/
+.tanstack/
+network.log
