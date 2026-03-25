@@ -160,6 +160,11 @@ export function AppSidebar({ user }: AppSidebarProps) {
         <div className="hidden md:flex justify-center px-2 py-1">
           <SyncStatus />
         </div>
+        <div className="px-3 py-1 group-data-[collapsible=icon]:hidden">
+          <span className="text-[10px] font-mono text-muted-foreground/60">
+            v{__APP_VERSION__}
+          </span>
+        </div>
         <SidebarMenu>
           <SidebarMenuItem>
             <DropdownMenu>
