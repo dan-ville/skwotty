@@ -1,6 +1,6 @@
 import type { AsyncDatabase } from "../db/async-database"
 import type { SyncAccount, SyncState, SyncStorage, Changeset } from "./types"
-import { applyRemoteChangeset } from "./conflict-resolution"
+import { applyRemoteChangeset, sortChangesetsByDependency } from "./conflict-resolution"
 
 const SYNC_INTERVAL_MS = 60_000
 
@@ -152,8 +152,12 @@ export class SyncClient {
     }
     if (changesets.length === 0) return
 
-    for (const cs of changesets) {
-      const changeset: Changeset = JSON.parse(cs.data)
+    // Parse all changesets, then sort by table dependency order
+    // (parents before children) to avoid foreign key constraint failures
+    const parsed = changesets.map((cs) => JSON.parse(cs.data) as Changeset)
+    const sorted = sortChangesetsByDependency(parsed)
+
+    for (const changeset of sorted) {
       await applyRemoteChangeset(this.db, changeset, this.localUserId)
     }
 

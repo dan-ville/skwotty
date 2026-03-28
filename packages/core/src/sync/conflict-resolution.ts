@@ -66,6 +66,31 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
 
 const SYNCABLE_TABLES = new Set(Object.keys(TABLE_COLUMNS))
 
+/**
+ * Dependency order for applying sync changesets.
+ * Lower number = apply first. Parent tables before children.
+ */
+const TABLE_APPLY_ORDER: Record<string, number> = {
+  exercises: 0,
+  workouts: 1,
+  workout_exercises: 2,
+  workout_sets: 3,
+  personal_records: 4,
+  programs: 5,
+  program_workouts: 6,
+  coaching_invites: 7,
+  coach_clients: 8,
+}
+
+/** Sort changesets so parent rows are applied before children. */
+export function sortChangesetsByDependency(changesets: Changeset[]): Changeset[] {
+  return [...changesets].sort((a, b) => {
+    const orderA = TABLE_APPLY_ORDER[a.table] ?? 99
+    const orderB = TABLE_APPLY_ORDER[b.table] ?? 99
+    return orderA - orderB
+  })
+}
+
 /** Tables whose `user_id` column should be remapped to the local device user */
 const USER_OWNED_TABLES = new Set([
   "workouts", "exercises", "personal_records",
