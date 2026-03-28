@@ -157,8 +157,15 @@ export class SyncClient {
     const parsed = changesets.map((cs) => JSON.parse(cs.data) as Changeset)
     const sorted = sortChangesetsByDependency(parsed)
 
-    for (const changeset of sorted) {
-      await applyRemoteChangeset(this.db, changeset, this.localUserId)
+    // Disable FK checks during sync — remote data may arrive with
+    // parents missing from this batch (they may come in a later sync)
+    await this.db.execute("PRAGMA foreign_keys = OFF")
+    try {
+      for (const changeset of sorted) {
+        await applyRemoteChangeset(this.db, changeset, this.localUserId)
+      }
+    } finally {
+      await this.db.execute("PRAGMA foreign_keys = ON")
     }
 
     const latest = changesets[changesets.length - 1].created_at
