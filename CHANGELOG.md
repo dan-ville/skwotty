@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.3] - 2026-03-29
+
+### Performance
+- **Workout list: eliminated N+1 queries** — Dashboard workout list was doing ~1100 sequential queries through the SQLocal web worker (1 per workout + 2 per exercise) taking ~7 seconds for 92 workouts. New `listFast()` method uses 3 JOINed queries and in-memory grouping. Expected improvement: 7s -> sub-second.
+
 ## [0.2.2] - 2026-03-28
 
 ### Performance

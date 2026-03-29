@@ -331,6 +331,106 @@ export function createWorkoutService(db: AsyncDatabase) {
   return {
     // ── Workout CRUD ──
 
+    /**
+     * Fast workout list using JOINs instead of N+1 queries.
+     * Returns the same shape as list() but in 3 queries instead of ~1100.
+     */
+    async listFast(userId: string, filters: ListWorkoutsQuery) {
+      const conditions: string[] = ["w.user_id = ?"];
+      const params: unknown[] = [userId];
+
+      if (filters.status) {
+        conditions.push("w.status = ?");
+        params.push(filters.status);
+      } else {
+        conditions.push("w.status != 'template'");
+      }
+
+      if (filters.from) {
+        conditions.push("w.started_at >= ?");
+        params.push(filters.from);
+      }
+      if (filters.to) {
+        conditions.push("w.started_at <= ?");
+        params.push(filters.to);
+      }
+
+      const orderBy = filters.status === "template" ? "w.name ASC" : "w.started_at DESC";
+      const where = conditions.join(" AND ");
+
+      // Query 1: all matching workouts
+      const workouts = await db.query<WorkoutRow>(
+        `SELECT * FROM workouts w WHERE ${where} ORDER BY ${orderBy}`,
+        params,
+      );
+      if (workouts.length === 0) return [];
+
+      const workoutIds = workouts.map((w) => w.id);
+      const placeholders = workoutIds.map(() => "?").join(",");
+
+      // Query 2: all exercises for these workouts (with exercise name via JOIN)
+      const exerciseRows = await db.query<WorkoutExerciseRow & { exercise_name: string; exercise_equipment: string; exercise_is_bodyweight: number }>(
+        `SELECT we.*, e.name AS exercise_name, e.equipment AS exercise_equipment, e.is_bodyweight AS exercise_is_bodyweight
+         FROM workout_exercises we
+         JOIN exercises e ON e.id = we.exercise_id
+         WHERE we.workout_id IN (${placeholders})
+         ORDER BY we."order" ASC`,
+        workoutIds,
+      );
+
+      const exerciseIds = exerciseRows.map((e) => e.id);
+
+      // Query 3: all sets for these exercises
+      let setRows: WorkoutSetRow[] = [];
+      if (exerciseIds.length > 0) {
+        const setPlaceholders = exerciseIds.map(() => "?").join(",");
+        setRows = await db.query<WorkoutSetRow>(
+          `SELECT * FROM workout_sets WHERE workout_exercise_id IN (${setPlaceholders}) ORDER BY set_number ASC`,
+          exerciseIds,
+        );
+      }
+
+      // Group in memory
+      const setsByExercise = new Map<string, WorkoutSetRow[]>();
+      for (const s of setRows) {
+        const arr = setsByExercise.get(s.workout_exercise_id) || [];
+        arr.push(s);
+        setsByExercise.set(s.workout_exercise_id, arr);
+      }
+
+      const exercisesByWorkout = new Map<string, typeof exerciseRows>();
+      for (const e of exerciseRows) {
+        const arr = exercisesByWorkout.get(e.workout_id) || [];
+        arr.push(e);
+        exercisesByWorkout.set(e.workout_id, arr);
+      }
+
+      return workouts.map((w) => {
+        const wExercises = exercisesByWorkout.get(w.id) || [];
+        return {
+          ...mapWorkoutRow(w),
+          exercises: wExercises.map((we) => ({
+            id: we.id,
+            workoutId: we.workout_id,
+            exerciseId: we.exercise_id,
+            order: we.order,
+            supersetGroup: we.superset_group,
+            notes: we.notes,
+            isWarmup: !!we.is_warmup,
+            restSeconds: we.rest_seconds,
+            weightUnit: we.weight_unit,
+            exercise: {
+              id: we.exercise_id,
+              name: we.exercise_name,
+              equipment: we.exercise_equipment,
+              isBodyweight: !!we.exercise_is_bodyweight,
+            },
+            sets: (setsByExercise.get(we.id) || []).map(mapSetRow),
+          })),
+        };
+      });
+    },
+
     async list(userId: string, filters: ListWorkoutsQuery) {
       const conditions: string[] = ["user_id = ?"];
       const params: unknown[] = [userId];

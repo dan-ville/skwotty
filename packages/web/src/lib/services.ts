@@ -190,7 +190,7 @@ export function createLocalServices(sq: SQLocal, userId: string) {
   // ── workouts — hooks call many methods; all pre-bound to userId ──
   const workouts = {
     async list(status?: string): Promise<WorkoutListItem[]> {
-      const result = await coreWorkouts.list(userId, { status })
+      const result = await coreWorkouts.listFast(userId, { status })
       return result.map(adaptWorkoutListItem)
     },
 
