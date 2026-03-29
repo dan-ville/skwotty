@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [0.2.1] - 2026-03-28
+
+### Fixed
+- **Sync: batch draining** — Push and pull now loop until all changesets are sent/received in a single sync cycle, instead of processing only 100 per 60-second interval. Batch size increased from 100 to 1000.
+- **Sync: progress reporting** — Added `SyncProgress` callback to `SyncClient` with phase, batch count, and total items. `SyncStatus` UI now shows "Downloading (N items)" or "Uploading (N items)" during sync.
+- **Sync: import recording** — Data imports (Hevy CSV, Strong CSV, Skwotty JSON) now record sync changes via `maybeRecordSyncChange()`, so imported workouts are pushed to the sync server and available on other devices.
+- **Sync: FK constraint errors** — Foreign key checks are disabled during sync pull (`PRAGMA foreign_keys = OFF/ON`) to handle changesets arriving with parent rows missing from the current batch.
+- **Sync: changeset ordering** — Changesets are sorted by table dependency order (exercises > workouts > workout_exercises > workout_sets) before applying, preventing FK violations within a batch.
+- **Sync server: batch size** — Pull endpoint LIMIT increased from 100 to 1000 per request.
+
+## [0.2.0] - 2026-03-28
+
+### Fixed
+- **COEP headers** — Changed `Cross-Origin-Embedder-Policy` from `credentialless` to `require-corp` in `vercel.json` and `public/_headers`. SQLocal requires `require-corp` for OPFS/SharedArrayBuffer access. Safe because the app has no cross-origin resources.
+
+### Reverted
+- **@subframe7536/sqlite-wasm migration** — Attempted migration from SQLocal to `@subframe7536/sqlite-wasm` with IndexedDB storage was fully reverted due to critical stability issues: concurrent access crashes (RuntimeError: unreachable), IDB version conflicts between VFS types, and memory corruption on page refresh. SQLocal remains the browser SQLite engine.
+
+## [0.1.0] - 2026-03-05
+
+### Added
+- Initial release with local-first workout tracking
+- SQLocal (wa-sqlite + OPFS) for browser persistence
+- Optional cloud sync via Cloudflare Workers + D1
+- Google OAuth redirect flow for sync authentication
+- Data import from Hevy CSV, Strong CSV, and Skwotty JSON
+- Dashboard, exercises, templates, workout builder, analytics
+- PWA support with offline capability

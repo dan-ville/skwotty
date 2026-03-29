@@ -118,3 +118,38 @@ Route params in Next.js 16: `{ params }: { params: Promise<{ id: string }> }` �
 - Cards use `rounded-xl border border-border bg-card` pattern
 - Buttons: primary (`bg-primary`), destructive (`text-destructive hover:bg-destructive/10`), ghost (`hover:bg-secondary`)
 - Font mono for numeric values (weights, reps, timers)
+
+## Sync Architecture
+
+### Overview
+
+Optional cloud sync via Cloudflare Workers + D1. Local-first: all data lives in browser SQLite (SQLocal/OPFS), sync is opt-in via Google OAuth.
+
+### Sync Flow
+
+1. **Recording**: Every mutation in `services.ts` calls `maybeRecordSyncChange()` which writes to the local `_sync_log` table (no-ops if sync not initialized)
+2. **Push**: `SyncClient.push()` reads unsynced rows from `_sync_log`, sends to `POST /sync/push` in batches of 1000, marks as synced
+3. **Pull**: `SyncClient.pull()` fetches from `GET /sync/pull?deviceId=X&since=T`, applies changesets locally via `applyRemoteChangeset()`
+4. Both push and pull **loop until drained** — all pending changes sync in one cycle
+
+### Key Files
+
+- `packages/core/src/sync/sync-client.ts` — `SyncClient` class with push/pull/init/start/stop
+- `packages/core/src/sync/conflict-resolution.ts` — `applyRemoteChangeset()`, `sortChangesetsByDependency()`, `TABLE_COLUMNS` whitelist
+- `packages/web/src/lib/sync/sync-context.tsx` — React context provider, creates `SyncClient` on account connect
+- `packages/web/src/lib/sync/sync-recorder.ts` — `maybeRecordSyncChange()` wrapper (safe no-op when sync not initialized)
+- `packages/sync-server/src/routes/sync.ts` — Cloudflare Worker endpoints for push/pull
+
+### Sync Constraints
+
+- **FK safety**: Foreign keys are disabled during pull (`PRAGMA foreign_keys = OFF/ON`) because changesets may reference parent rows not yet in this batch
+- **Dependency ordering**: Changesets are sorted by table dependency before applying (exercises > workouts > workout_exercises > workout_sets > etc.)
+- **Data import**: The importer (`migration/importer.ts`) records sync changes when a `syncDb` adapter is provided. Import callers must pass `syncDb: createSQLocalAdapter(sq)` for imported data to sync
+- **Batch size**: Both client and server use LIMIT 1000 per batch. Client loops until empty.
+- **camelCase/snake_case**: Core services return camelCase DTOs, SQLite schema uses snake_case. `conflict-resolution.ts` converts keys via `camelToSnake()` and filters through `TABLE_COLUMNS` whitelist
+
+### Deployment
+
+- **Web app**: Vercel (auto-deploys on push to master). Requires `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Opener-Policy: same-origin` headers for SQLocal OPFS.
+- **Sync server**: Cloudflare Workers. Deploy manually via `cd packages/sync-server && npx wrangler deploy`
+- **SPA rewrite**: `vercel.json` rewrites `/((?!assets/).*)` to `/index.html`. The `/assets/` exclusion is critical — Vite outputs worker/WASM files there.
