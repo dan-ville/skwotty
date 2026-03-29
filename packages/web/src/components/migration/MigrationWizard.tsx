@@ -2,6 +2,7 @@ import { useState, useCallback } from "react"
 import { parseExportData, getImportSummary, importData } from "@/lib/migration/importer"
 import type { MigrationData, ImportSummary } from "@/lib/migration/importer"
 import { getSQLocal } from "@/lib/database"
+import { createSQLocalAdapter } from "@/lib/sqlocal-adapter"
 import { getDeviceUserId } from "@/lib/device-user"
 
 type Step = "upload" | "preview" | "importing" | "done" | "error"
@@ -44,7 +45,7 @@ export function MigrationWizard() {
     try {
       const result = await importData(sq, getDeviceUserId(), data, (step, current, total) => {
         setProgress({ step, current, total })
-      })
+      }, { syncDb: createSQLocalAdapter(sq) })
       setSummary(result)
       setStep("done")
     } catch (err) {

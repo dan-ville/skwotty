@@ -4,6 +4,7 @@ import {
   importData,
 } from "@/lib/migration/importer"
 import { getSQLocal } from "@/lib/database"
+import { createSQLocalAdapter } from "@/lib/sqlocal-adapter"
 import { getDeviceUserId } from "@/lib/device-user"
 import { detectFormat } from "./detector"
 import { parseHevyCSV } from "./hevy"
@@ -123,6 +124,7 @@ export async function executeImport(
   return importData(sq, userId, data, onProgress, {
     skipSettings: options?.skipSettings,
     skipWorkoutIds,
+    syncDb: createSQLocalAdapter(sq),
   })
 }
 

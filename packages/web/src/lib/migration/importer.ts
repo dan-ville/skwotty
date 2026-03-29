@@ -3,6 +3,8 @@
  * Runs all inserts in a logical sequence to respect foreign key constraints.
  */
 import type { SQLocal } from "sqlocal"
+import type { AsyncDatabase } from "@skwotty/core"
+import { maybeRecordSyncChange } from "@/lib/sync/sync-recorder"
 
 export interface MigrationData {
   version: number
@@ -175,8 +177,9 @@ export async function importData(
   userId: string,
   data: MigrationData,
   onProgress?: (step: string, current: number, total: number) => void,
-  options?: { skipSettings?: boolean; skipWorkoutIds?: Set<string> },
+  options?: { skipSettings?: boolean; skipWorkoutIds?: Set<string>; syncDb?: AsyncDatabase },
 ): Promise<ImportSummary> {
+  const syncDb = options?.syncDb
   const skipWorkoutIds = options?.skipWorkoutIds
   const workoutsToImport = skipWorkoutIds
     ? data.workouts.filter((w) => !skipWorkoutIds.has(w.id))
@@ -238,6 +241,7 @@ export async function importData(
       `INSERT OR IGNORE INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
        VALUES ('${newId}', '${userId}', ${sqlVal(ex.name)}, ${sqlVal(ex.category)}, ${sqlVal(ex.primaryMuscles)}, ${sqlVal(ex.secondaryMuscles)}, ${sqlVal(ex.equipment)}, ${sqlVal(ex.instructions)}, 1, ${ex.isBodyweight ? 1 : 0})`,
     )
+    if (syncDb) await maybeRecordSyncChange(syncDb, "exercises", newId, "INSERT", { id: newId, user_id: userId, name: ex.name, category: ex.category, primary_muscles: ex.primaryMuscles, secondary_muscles: ex.secondaryMuscles, equipment: ex.equipment, instructions: ex.instructions, is_custom: 1, is_bodyweight: ex.isBodyweight ? 1 : 0 })
     current++
     onProgress?.("Importing exercises", current, total)
   }
@@ -265,6 +269,7 @@ export async function importData(
       `INSERT OR IGNORE INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, instructions, is_custom, is_bodyweight)
        VALUES ('${newId}', '${userId}', ${sqlVal(placeholderName)}, 'other', '[]', '[]', 'other', '', 1, 0)`,
     )
+    if (syncDb) await maybeRecordSyncChange(syncDb, "exercises", newId, "INSERT", { id: newId, user_id: userId, name: placeholderName, category: "other", primary_muscles: "[]", secondary_muscles: "[]", equipment: "other", instructions: "", is_custom: 1, is_bodyweight: 0 })
     exerciseIdMap.set(oldId, newId)
     return newId
   }
@@ -276,6 +281,7 @@ export async function importData(
       `INSERT INTO workouts (id, user_id, name, description, status, started_at, completed_at, duration_sec, notes, bodyweight)
        VALUES ('${wId}', '${userId}', ${sqlVal(w.name)}, ${sqlVal(w.description)}, ${sqlVal(w.status)}, ${sqlVal(w.startedAt)}, ${sqlVal(w.completedAt)}, ${sqlVal(w.durationSec)}, ${sqlVal(w.notes)}, ${sqlVal(w.bodyweight)})`,
     )
+    if (syncDb) await maybeRecordSyncChange(syncDb, "workouts", wId, "INSERT", { id: wId, user_id: userId, name: w.name, description: w.description, status: w.status, started_at: w.startedAt, completed_at: w.completedAt, duration_sec: w.durationSec, notes: w.notes, bodyweight: w.bodyweight })
 
     for (const we of w.exercises) {
       const weId = crypto.randomUUID()
@@ -284,12 +290,15 @@ export async function importData(
         `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, is_warmup, rest_seconds, weight_unit)
          VALUES ('${weId}', '${wId}', '${exId}', ${we.order}, ${sqlVal(we.supersetGroup)}, ${sqlVal(we.notes)}, ${we.isWarmup ? 1 : 0}, ${sqlVal(we.restSeconds)}, ${sqlVal(we.weightUnit)})`,
       )
+      if (syncDb) await maybeRecordSyncChange(syncDb, "workout_exercises", weId, "INSERT", { id: weId, workout_id: wId, exercise_id: exId, order: we.order, superset_group: we.supersetGroup, notes: we.notes, is_warmup: we.isWarmup ? 1 : 0, rest_seconds: we.restSeconds, weight_unit: we.weightUnit })
 
       for (const s of we.sets) {
+        const setId = crypto.randomUUID()
         await execSql(sq,
           `INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe, rir, completed, is_bodyweight)
-           VALUES ('${crypto.randomUUID()}', '${weId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)}, ${sqlVal(s.rir)}, ${s.completed ? 1 : 0}, ${s.isBodyweight ? 1 : 0})`,
+           VALUES ('${setId}', '${weId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)}, ${sqlVal(s.rir)}, ${s.completed ? 1 : 0}, ${s.isBodyweight ? 1 : 0})`,
         )
+        if (syncDb) await maybeRecordSyncChange(syncDb, "workout_sets", setId, "INSERT", { id: setId, workout_exercise_id: weId, set_number: s.setNumber, set_type: s.setType, weight: s.weight, reps: s.reps, rpe: s.rpe, rir: s.rir, completed: s.completed ? 1 : 0, is_bodyweight: s.isBodyweight ? 1 : 0 })
       }
     }
     current++
@@ -303,6 +312,7 @@ export async function importData(
       `INSERT INTO workouts (id, user_id, name, description, status)
        VALUES ('${tId}', '${userId}', ${sqlVal(t.name)}, ${sqlVal(t.description)}, 'template')`,
     )
+    if (syncDb) await maybeRecordSyncChange(syncDb, "workouts", tId, "INSERT", { id: tId, user_id: userId, name: t.name, description: t.description, status: "template" })
 
     for (const te of t.exercises) {
       const teId = crypto.randomUUID()
@@ -311,12 +321,15 @@ export async function importData(
         `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, rest_seconds, weight_unit)
          VALUES ('${teId}', '${tId}', '${exId}', ${te.order}, ${sqlVal(te.supersetGroup)}, ${sqlVal(te.notes)}, ${sqlVal(te.restSeconds)}, ${sqlVal(te.weightUnit)})`,
       )
+      if (syncDb) await maybeRecordSyncChange(syncDb, "workout_exercises", teId, "INSERT", { id: teId, workout_id: tId, exercise_id: exId, order: te.order, superset_group: te.supersetGroup, notes: te.notes, rest_seconds: te.restSeconds, weight_unit: te.weightUnit })
 
       for (const s of te.sets) {
+        const setId = crypto.randomUUID()
         await execSql(sq,
           `INSERT INTO workout_sets (id, workout_exercise_id, set_number, set_type, weight, reps, rpe)
-           VALUES ('${crypto.randomUUID()}', '${teId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)})`,
+           VALUES ('${setId}', '${teId}', ${s.setNumber}, ${sqlVal(s.setType)}, ${sqlVal(s.weight)}, ${sqlVal(s.reps)}, ${sqlVal(s.rpe)})`,
         )
+        if (syncDb) await maybeRecordSyncChange(syncDb, "workout_sets", setId, "INSERT", { id: setId, workout_exercise_id: teId, set_number: s.setNumber, set_type: s.setType, weight: s.weight, reps: s.reps, rpe: s.rpe })
       }
     }
     current++
@@ -326,10 +339,12 @@ export async function importData(
   // 5. Import personal records
   for (const pr of data.personalRecords) {
     const exId = await resolveExerciseId(pr.exerciseId)
+    const prId = crypto.randomUUID()
     await execSql(sq,
       `INSERT OR IGNORE INTO personal_records (id, user_id, exercise_id, record_type, value, achieved_at)
-       VALUES ('${crypto.randomUUID()}', '${userId}', '${exId}', ${sqlVal(pr.recordType)}, ${pr.value}, ${sqlVal(pr.achievedAt)})`,
+       VALUES ('${prId}', '${userId}', '${exId}', ${sqlVal(pr.recordType)}, ${pr.value}, ${sqlVal(pr.achievedAt)})`,
     )
+    if (syncDb) await maybeRecordSyncChange(syncDb, "personal_records", prId, "INSERT", { id: prId, user_id: userId, exercise_id: exId, record_type: pr.recordType, value: pr.value, achieved_at: pr.achievedAt })
     current++
     onProgress?.("Importing personal records", current, total)
   }
@@ -341,12 +356,15 @@ export async function importData(
       `INSERT INTO programs (id, coach_id, name, description, start_date, weeks, status)
        VALUES ('${pId}', '${userId}', ${sqlVal(p.name)}, ${sqlVal(p.description)}, ${sqlVal(p.startDate)}, ${p.weeks}, ${sqlVal(p.status)})`,
     )
+    if (syncDb) await maybeRecordSyncChange(syncDb, "programs", pId, "INSERT", { id: pId, coach_id: userId, name: p.name, description: p.description, start_date: p.startDate, weeks: p.weeks, status: p.status })
 
     for (const pw of p.workouts) {
+      const pwId = crypto.randomUUID()
       await execSql(sq,
         `INSERT INTO program_workouts (id, program_id, name, day_of_week, week_number, "order", source_workout_id)
-         VALUES ('${crypto.randomUUID()}', '${pId}', ${sqlVal(pw.name)}, ${pw.dayOfWeek}, ${pw.weekNumber}, ${pw.order}, ${sqlVal(pw.sourceWorkoutId)})`,
+         VALUES ('${pwId}', '${pId}', ${sqlVal(pw.name)}, ${pw.dayOfWeek}, ${pw.weekNumber}, ${pw.order}, ${sqlVal(pw.sourceWorkoutId)})`,
       )
+      if (syncDb) await maybeRecordSyncChange(syncDb, "program_workouts", pwId, "INSERT", { id: pwId, program_id: pId, name: pw.name, day_of_week: pw.dayOfWeek, week_number: pw.weekNumber, order: pw.order, source_workout_id: pw.sourceWorkoutId })
     }
     current++
     onProgress?.("Importing programs", current, total)
