@@ -87,93 +87,99 @@ export class SyncClient {
   }
 
   private async push(): Promise<void> {
-    const rows = await this.db.query<{
-      id: number
-      table_name: string
-      row_id: string
-      operation: string
-      data: string | null
-      created_at: string
-    }>(
-      `SELECT id, table_name, row_id, operation, data, created_at
-       FROM _sync_log WHERE synced = 0 ORDER BY created_at ASC LIMIT 100`,
-    )
-    if (rows.length === 0) return
+    // Push in batches until all unsynced changes are sent
+    while (true) {
+      const rows = await this.db.query<{
+        id: number
+        table_name: string
+        row_id: string
+        operation: string
+        data: string | null
+        created_at: string
+      }>(
+        `SELECT id, table_name, row_id, operation, data, created_at
+         FROM _sync_log WHERE synced = 0 ORDER BY created_at ASC LIMIT 100`,
+      )
+      if (rows.length === 0) break
 
-    const changesets = rows.map((row) => ({
-      id: crypto.randomUUID(),
-      data: JSON.stringify({
-        table: row.table_name,
-        rowId: row.row_id,
-        operation: row.operation,
-        data: row.data ? JSON.parse(row.data) : null,
-        timestamp: row.created_at,
-      }),
-    }))
+      const changesets = rows.map((row) => ({
+        id: crypto.randomUUID(),
+        data: JSON.stringify({
+          table: row.table_name,
+          rowId: row.row_id,
+          operation: row.operation,
+          data: row.data ? JSON.parse(row.data) : null,
+          timestamp: row.created_at,
+        }),
+      }))
 
-    const res = await fetch(`${this.account.serverUrl}/sync/push`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.account.sessionId}`,
-      },
-      body: JSON.stringify({ deviceId: this.account.deviceId, changesets }),
-    })
-    if (!res.ok) throw new Error(`Push failed: ${res.status}`)
+      const res = await fetch(`${this.account.serverUrl}/sync/push`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${this.account.sessionId}`,
+        },
+        body: JSON.stringify({ deviceId: this.account.deviceId, changesets }),
+      })
+      if (!res.ok) throw new Error(`Push failed: ${res.status}`)
 
-    const ids = rows.map((r) => r.id)
-    const placeholders = ids.map(() => "?").join(",")
-    await this.db.execute(
-      `UPDATE _sync_log SET synced = 1 WHERE id IN (${placeholders})`,
-      ids,
-    )
+      const ids = rows.map((r) => r.id)
+      const placeholders = ids.map(() => "?").join(",")
+      await this.db.execute(
+        `UPDATE _sync_log SET synced = 1 WHERE id IN (${placeholders})`,
+        ids,
+      )
+    }
   }
 
   private async pull(): Promise<void> {
-    const params = new URLSearchParams({
-      deviceId: this.account.deviceId,
-      since: this.lastPullTimestamp,
-    })
-    const res = await fetch(
-      `${this.account.serverUrl}/sync/pull?${params}`,
-      {
-        headers: { Authorization: `Bearer ${this.account.sessionId}` },
-      },
-    )
-    if (!res.ok) throw new Error(`Pull failed: ${res.status}`)
+    // Pull in batches until all remote changes are applied
+    while (true) {
+      const params = new URLSearchParams({
+        deviceId: this.account.deviceId,
+        since: this.lastPullTimestamp,
+      })
+      const res = await fetch(
+        `${this.account.serverUrl}/sync/pull?${params}`,
+        {
+          headers: { Authorization: `Bearer ${this.account.sessionId}` },
+        },
+      )
+      if (!res.ok) throw new Error(`Pull failed: ${res.status}`)
 
-    const { changesets } = (await res.json()) as {
-      changesets: {
-        id: string
-        device_id: string
-        data: string
-        created_at: string
-      }[]
-    }
-    if (changesets.length === 0) return
-
-    // Parse all changesets, then sort by table dependency order
-    // (parents before children) to avoid foreign key constraint failures
-    const parsed = changesets.map((cs) => JSON.parse(cs.data) as Changeset)
-    const sorted = sortChangesetsByDependency(parsed)
-
-    // Disable FK checks during sync — remote data may arrive with
-    // parents missing from this batch (they may come in a later sync)
-    await this.db.execute("PRAGMA foreign_keys = OFF")
-    try {
-      for (const changeset of sorted) {
-        await applyRemoteChangeset(this.db, changeset, this.localUserId)
+      const { changesets } = (await res.json()) as {
+        changesets: {
+          id: string
+          device_id: string
+          data: string
+          created_at: string
+        }[]
       }
-    } finally {
-      await this.db.execute("PRAGMA foreign_keys = ON")
-    }
+      if (changesets.length === 0) break
 
-    const latest = changesets[changesets.length - 1].created_at
-    this.lastPullTimestamp = latest
-    await this.storage.setItem(
-      `sync_last_pull_${this.account.deviceId}`,
-      latest,
-    )
+      // Parse all changesets, then sort by table dependency order
+      // (parents before children) to avoid foreign key constraint failures
+      const parsed = changesets.map((cs) => JSON.parse(cs.data) as Changeset)
+      const sorted = sortChangesetsByDependency(parsed)
+
+      // Disable FK checks during sync — remote data may arrive with
+      // parents missing from this batch (they may come in a later sync)
+      await this.db.execute("PRAGMA foreign_keys = OFF")
+      try {
+        for (const changeset of sorted) {
+          await applyRemoteChangeset(this.db, changeset, this.localUserId)
+        }
+      } finally {
+        await this.db.execute("PRAGMA foreign_keys = ON")
+      }
+
+      const latest = changesets[changesets.length - 1].created_at
+      this.lastPullTimestamp = latest
+      await this.storage.setItem(
+        `sync_last_pull_${this.account.deviceId}`,
+        latest,
+      )
+    }
   }
 
   private setState(state: SyncState): void {
