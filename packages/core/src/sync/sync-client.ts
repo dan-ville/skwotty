@@ -4,6 +4,13 @@ import { applyRemoteChangeset, sortChangesetsByDependency } from "./conflict-res
 
 const SYNC_INTERVAL_MS = 60_000
 
+export interface SyncProgress {
+  phase: "pushing" | "pulling"
+  batch: number
+  itemsInBatch: number
+  totalSoFar: number
+}
+
 export interface SyncClientOptions {
   db: AsyncDatabase
   localUserId: string
@@ -11,6 +18,7 @@ export interface SyncClientOptions {
   storage: SyncStorage
   onStateChange?: (state: SyncState) => void
   onError?: (error: Error) => void
+  onProgress?: (progress: SyncProgress) => void
 }
 
 export class SyncClient {
@@ -22,6 +30,7 @@ export class SyncClient {
   private intervalId: ReturnType<typeof setInterval> | null = null
   private onStateChange?: (state: SyncState) => void
   private onError?: (error: Error) => void
+  private onProgress?: (progress: SyncProgress) => void
   private lastPullTimestamp: string = "1970-01-01T00:00:00Z"
 
   constructor(opts: SyncClientOptions) {
@@ -31,6 +40,7 @@ export class SyncClient {
     this.storage = opts.storage
     this.onStateChange = opts.onStateChange
     this.onError = opts.onError
+    this.onProgress = opts.onProgress
   }
 
   async init(): Promise<void> {
@@ -88,6 +98,8 @@ export class SyncClient {
 
   private async push(): Promise<void> {
     // Push in batches until all unsynced changes are sent
+    let batch = 0
+    let totalPushed = 0
     while (true) {
       const rows = await this.db.query<{
         id: number
@@ -98,7 +110,7 @@ export class SyncClient {
         created_at: string
       }>(
         `SELECT id, table_name, row_id, operation, data, created_at
-         FROM _sync_log WHERE synced = 0 ORDER BY created_at ASC LIMIT 100`,
+         FROM _sync_log WHERE synced = 0 ORDER BY created_at ASC LIMIT 1000`,
       )
       if (rows.length === 0) break
 
@@ -129,11 +141,17 @@ export class SyncClient {
         `UPDATE _sync_log SET synced = 1 WHERE id IN (${placeholders})`,
         ids,
       )
+
+      batch++
+      totalPushed += rows.length
+      this.onProgress?.({ phase: "pushing", batch, itemsInBatch: rows.length, totalSoFar: totalPushed })
     }
   }
 
   private async pull(): Promise<void> {
     // Pull in batches until all remote changes are applied
+    let batch = 0
+    let totalPulled = 0
     while (true) {
       const params = new URLSearchParams({
         deviceId: this.account.deviceId,
@@ -179,6 +197,10 @@ export class SyncClient {
         `sync_last_pull_${this.account.deviceId}`,
         latest,
       )
+
+      batch++
+      totalPulled += changesets.length
+      this.onProgress?.({ phase: "pulling", batch, itemsInBatch: changesets.length, totalSoFar: totalPulled })
     }
   }
 

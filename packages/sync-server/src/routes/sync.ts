@@ -48,7 +48,7 @@ syncRoutes.get("/pull", async (c) => {
     `SELECT id, device_id, data, created_at FROM sync_changesets
      WHERE user_id = ? AND device_id != ? AND created_at > ?
      ORDER BY created_at ASC
-     LIMIT 100`,
+     LIMIT 1000`,
   )
     .bind(user.userId, deviceId, since)
     .all<{ id: string; device_id: string; data: string; created_at: string }>()

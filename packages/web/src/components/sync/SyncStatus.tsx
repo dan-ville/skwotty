@@ -3,13 +3,15 @@ import { useSync } from "@/lib/sync/sync-context"
 import type { SyncState } from "@skwotty/core"
 
 export function SyncStatus() {
-  const { state, isEnabled, syncNow } = useSync()
+  const { state, isEnabled, progress, syncNow } = useSync()
   const [showTooltip, setShowTooltip] = useState(false)
 
   if (!isEnabled) return null
 
   const icon = syncStateIcon(state)
-  const label = syncStateLabel(state)
+  const label = progress
+    ? `${progress.phase === "pushing" ? "Uploading" : "Downloading"} (${progress.totalSoFar} items)`
+    : syncStateLabel(state)
 
   return (
     <div className="relative">

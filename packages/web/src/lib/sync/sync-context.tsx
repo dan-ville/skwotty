@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { SyncClient } from "@skwotty/core"
-import type { SyncState, SyncAccount } from "@skwotty/core"
+import type { SyncState, SyncAccount, SyncProgress } from "@skwotty/core"
 import { createSQLocalAdapter } from "../sqlocal-adapter"
 import { getSQLocal } from "../database"
 import { getDeviceUserId } from "../device-user"
@@ -49,6 +49,7 @@ interface SyncContextValue {
   account: SyncAccount | null
   isEnabled: boolean
   lastSyncTime: string | null
+  progress: SyncProgress | null
   syncNow: () => Promise<void>
   connect: (account: SyncAccount) => Promise<void>
   disconnect: () => Promise<void>
@@ -59,6 +60,7 @@ const SyncContext = createContext<SyncContextValue>({
   account: null,
   isEnabled: false,
   lastSyncTime: null,
+  progress: null,
   syncNow: async () => {},
   connect: async () => {},
   disconnect: async () => {},
@@ -69,6 +71,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<SyncState>("idle")
   const [account, setAccount] = useState<SyncAccount | null>(getSavedSyncAccount)
   const [lastSyncTime, setLastSyncTime] = useState<string | null>(null)
+  const [progress, setProgress] = useState<SyncProgress | null>(null)
   const clientRef = useRef<SyncClient | null>(null)
 
   // Initialize/teardown sync client when account changes
@@ -92,11 +95,13 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         setState(s)
         if (s === "idle") {
           setLastSyncTime(new Date().toISOString())
+          setProgress(null)
           // Invalidate all queries so remote changes appear in UI
           queryClient.invalidateQueries()
         }
       },
       onError: (err: Error) => console.warn("Sync error:", err.message),
+      onProgress: (p: SyncProgress) => setProgress(p),
     })
 
     clientRef.current = client
@@ -146,6 +151,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
         account,
         isEnabled: !!account,
         lastSyncTime,
+        progress,
         syncNow,
         connect,
         disconnect,

@@ -49,7 +49,7 @@ export * from "./db";
 
 // Sync
 export { SyncClient, recordSyncChange } from "./sync/sync-client";
-export type { SyncClientOptions } from "./sync/sync-client";
+export type { SyncClientOptions, SyncProgress } from "./sync/sync-client";
 export { applyRemoteChangeset } from "./sync/conflict-resolution";
 export type {
   SyncState,
