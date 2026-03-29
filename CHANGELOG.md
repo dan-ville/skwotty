@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.2] - 2026-03-28
+
+### Performance
+- **Sync: transaction batching** — Pull now wraps all changeset inserts in a single SQLite transaction. Previously each INSERT auto-committed with an OPFS flush. Single commit at end of batch is 10-100x faster for bulk syncs.
+- **Sync server: D1 batch writes** — Push endpoint now uses Cloudflare D1's `batch()` API instead of individual `prepare().run()` calls in a loop. Single round-trip to D1 for all changesets.
+
+### Fixed
+- **Sync: pagination stalling** — Replaced `created_at >` cursor with compound cursor `(created_at, id)`. The old query skipped changesets sharing the same timestamp, causing sync to permanently stall (e.g., 88 of 91 workouts synced). Server pull endpoint now accepts `afterId` parameter for precise pagination.
+- **Sync: error resilience** — Individual changeset apply errors are now caught and logged instead of aborting the entire batch. Previously a single bad changeset would stop all remaining changesets from being applied.
+
 ## [0.2.1] - 2026-03-28
 
 ### Fixed
