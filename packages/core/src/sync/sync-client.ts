@@ -31,7 +31,8 @@ export class SyncClient {
   private onStateChange?: (state: SyncState) => void
   private onError?: (error: Error) => void
   private onProgress?: (progress: SyncProgress) => void
-  private lastPullTimestamp: string = "1970-01-01T00:00:00Z"
+  private lastPullTimestamp: string = ""
+  private lastPullId: string = ""
 
   constructor(opts: SyncClientOptions) {
     this.db = opts.db
@@ -58,10 +59,14 @@ export class SyncClient {
     await this.db.execute(`
       CREATE INDEX IF NOT EXISTS idx_sync_log_unsynced ON _sync_log(synced, created_at)
     `)
-    const stored = await this.storage.getItem(
+    const storedTs = await this.storage.getItem(
       `sync_last_pull_${this.account.deviceId}`,
     )
-    if (stored) this.lastPullTimestamp = stored
+    if (storedTs) this.lastPullTimestamp = storedTs
+    const storedId = await this.storage.getItem(
+      `sync_last_pull_id_${this.account.deviceId}`,
+    )
+    if (storedId) this.lastPullId = storedId
   }
 
   start(): void {
@@ -156,6 +161,7 @@ export class SyncClient {
       const params = new URLSearchParams({
         deviceId: this.account.deviceId,
         since: this.lastPullTimestamp,
+        ...(this.lastPullId ? { afterId: this.lastPullId } : {}),
       })
       const res = await fetch(
         `${this.account.serverUrl}/sync/pull?${params}`,
@@ -180,22 +186,37 @@ export class SyncClient {
       const parsed = changesets.map((cs) => JSON.parse(cs.data) as Changeset)
       const sorted = sortChangesetsByDependency(parsed)
 
-      // Disable FK checks during sync — remote data may arrive with
-      // parents missing from this batch (they may come in a later sync)
+      // Apply entire batch in a transaction with FK checks off.
+      // This is 10-100x faster than individual auto-committed inserts
+      // because SQLite only flushes to OPFS once at commit.
       await this.db.execute("PRAGMA foreign_keys = OFF")
       try {
-        for (const changeset of sorted) {
-          await applyRemoteChangeset(this.db, changeset, this.localUserId)
-        }
+        await this.db.transaction(async (tx) => {
+          for (const changeset of sorted) {
+            try {
+              await applyRemoteChangeset(tx, changeset, this.localUserId)
+            } catch (e) {
+              // Log and skip individual failures — don't abort the batch
+              console.warn(`Sync apply failed for ${changeset.table}/${changeset.rowId}:`, e)
+            }
+          }
+        })
       } finally {
         await this.db.execute("PRAGMA foreign_keys = ON")
       }
 
-      const latest = changesets[changesets.length - 1].created_at
-      this.lastPullTimestamp = latest
+      // Use compound cursor (timestamp + id) to avoid skipping changesets
+      // that share the same created_at second
+      const last = changesets[changesets.length - 1]
+      this.lastPullTimestamp = last.created_at
+      this.lastPullId = last.id
       await this.storage.setItem(
         `sync_last_pull_${this.account.deviceId}`,
-        latest,
+        last.created_at,
+      )
+      await this.storage.setItem(
+        `sync_last_pull_id_${this.account.deviceId}`,
+        last.id,
       )
 
       batch++
