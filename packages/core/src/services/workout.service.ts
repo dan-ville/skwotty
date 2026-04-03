@@ -603,9 +603,9 @@ export function createWorkoutService(db: AsyncDatabase) {
           ? new Date(input.startedAt)
           : existing.started_at ? new Date(existing.started_at) : null;
         if (effectiveStartedAt) {
-          const durationSec = Math.floor(
+          const durationSec = Math.max(0, Math.floor(
             (completedAt.getTime() - effectiveStartedAt.getTime()) / 1000
-          );
+          ));
           sets.push("duration_sec = ?"); params.push(durationSec);
         }
 

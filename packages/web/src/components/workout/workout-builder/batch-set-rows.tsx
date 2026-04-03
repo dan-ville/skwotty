@@ -42,8 +42,8 @@ export function BatchSetRows({
         className={cn(
           "grid items-center gap-1.5 px-1 mb-1",
           isBodyweight
-            ? "grid-cols-[2rem_1fr_3rem_2rem_2rem]"
-            : "grid-cols-[2rem_1fr_1fr_3rem_2rem_2rem]",
+            ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2rem_2rem]"
+            : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_2rem]",
         )}
       >
         <span className="text-[10px] font-medium text-muted-foreground text-center">

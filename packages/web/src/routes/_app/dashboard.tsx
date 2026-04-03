@@ -193,7 +193,7 @@ function WorkoutListView({
           <Link
             key={w.id}
             to={`/workout/${w.id}`}
-            className="block rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30"
+            className="block rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30 overflow-hidden"
           >
             <div className="flex items-start justify-between">
               <div className="flex-1">

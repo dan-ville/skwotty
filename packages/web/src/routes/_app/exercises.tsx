@@ -161,7 +161,7 @@ function ExercisesPage() {
             return (
               <div
                 key={ex.id}
-                className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30"
+                className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30 overflow-hidden"
               >
                 <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <Dumbbell className="h-5 w-5 text-primary" />

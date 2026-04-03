@@ -84,14 +84,20 @@ function adaptWorkoutExercise(raw: any): WorkoutExerciseData {
   }
 }
 
+/** DB stores UTC timestamps without 'Z' suffix — ensure they parse as UTC */
+function utc(ts: string | null | undefined): string | null {
+  if (!ts) return null;
+  return ts.endsWith("Z") ? ts : ts.replace(" ", "T") + "Z";
+}
+
 function adaptWorkoutData(raw: any): WorkoutData {
   return {
     id: raw.id,
     name: raw.name,
     description: raw.description || "",
     status: raw.status,
-    startedAt: raw.startedAt,
-    completedAt: raw.completedAt,
+    startedAt: utc(raw.startedAt),
+    completedAt: utc(raw.completedAt),
     durationSec: raw.durationSec,
     notes: raw.notes || "",
     bodyweight: raw.bodyweight,
@@ -108,8 +114,8 @@ function adaptWorkoutListItem(raw: any): WorkoutListItem {
     name: raw.name,
     description: raw.description || "",
     status: raw.status,
-    startedAt: raw.startedAt,
-    completedAt: raw.completedAt,
+    startedAt: utc(raw.startedAt),
+    completedAt: utc(raw.completedAt),
     durationSec: raw.durationSec,
     lastUsedAt: raw.lastUsedAt,
     programWorkoutId: raw.programWorkoutId,

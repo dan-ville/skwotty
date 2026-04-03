@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import {
@@ -143,11 +143,10 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
 
   // ── Timer (live mode) ──
   const isActive = mode === "live" && workout.data?.status === "in_progress"
-  const startTime = workout.data?.startedAt
+  const startTimeMs = workout.data?.startedAt
     ? new Date(workout.data.startedAt).getTime()
     : Date.now()
-  const elapsed = isActive ? Math.floor((Date.now() - startTime) / 1000) : 0
-  const { seconds: timerSeconds } = useTimer(isActive, elapsed)
+  const { seconds: timerSeconds } = useTimer(isActive, startTimeMs)
   const { restSeconds, isResting, startRest, skipRest } = useRestTimer(
     userSettings?.defaultRestSec ?? 90,
   )
@@ -173,6 +172,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   })
 
   // Load existing workout into form (batch mode)
+  const formInitialized = useRef(false)
   const { data: existingData } = useQuery({
     queryKey: ["workout", workoutId],
     queryFn: async () => {
@@ -183,7 +183,8 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   })
 
   useEffect(() => {
-    if (existingData && isBatchMode) {
+    if (existingData && isBatchMode && !formInitialized.current) {
+      formInitialized.current = true
       reset({
         name: existingData.name,
         description: existingData.description || "",
@@ -1000,7 +1001,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         }
       />
 
-      <div className="mb-6 grid grid-cols-3 gap-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard
           icon={<Clock className="h-5 w-5 text-blue-500" />}
           value={

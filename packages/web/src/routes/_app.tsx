@@ -53,7 +53,7 @@ function AppShell() {
         <AppSidebar user={user} />
         <div className="flex flex-1 flex-col">
           <TopBar />
-          <main className="flex-1 pb-20 md:pb-0">
+          <main className="flex-1 pb-20 md:pb-0 overflow-x-hidden">
             <Outlet />
           </main>
           <BottomNav />

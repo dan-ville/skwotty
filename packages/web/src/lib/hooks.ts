@@ -1,26 +1,27 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 
-export function useTimer(isRunning: boolean, initialSeconds: number = 0) {
-  const [seconds, setSeconds] = useState(initialSeconds);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+export function useTimer(isRunning: boolean, startTimeMs: number) {
+  const startTimeMsRef = useRef(startTimeMs);
+  startTimeMsRef.current = startTimeMs;
+
+  const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
-    if (isRunning) {
-      intervalRef.current = setInterval(() => {
-        setSeconds((s) => s + 1);
-      }, 1000);
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
+    if (!isRunning) {
+      setSeconds(0);
+      return;
     }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
+    // Compute from the ref so the interval always reads the latest value
+    const tick = () =>
+      setSeconds(Math.max(0, Math.floor((Date.now() - startTimeMsRef.current) / 1000)));
+
+    tick(); // sync immediately
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
   }, [isRunning]);
 
-  const reset = useCallback(() => setSeconds(0), []);
-
-  return { seconds, reset };
+  return { seconds };
 }
 
 export function useRestTimer(defaultSeconds: number = 90) {

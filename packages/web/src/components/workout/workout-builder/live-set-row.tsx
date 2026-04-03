@@ -59,8 +59,8 @@ export function LiveSetRow({
       className={cn(
         "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors",
         isBodyweight
-          ? "grid-cols-[2rem_1fr_3rem_2.5rem_2rem_2rem]"
-          : "grid-cols-[2rem_1fr_1fr_3rem_2.5rem_2rem_2rem]",
+          ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]"
+          : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]",
         set.completed && "bg-success/5",
       )}
     >

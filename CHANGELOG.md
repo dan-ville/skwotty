@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.4] - 2026-04-03
+
+### Fixed
+- **Timer: timezone bug causing stuck-at-zero** — `toIso()` stored UTC timestamps without the `Z` suffix, so `new Date()` in the browser parsed them as local time. On UTC-5, `startedAt` appeared 5 hours in the future, making elapsed time negative (clamped to 0). Added `utc()` adapter to normalize all DB timestamps to proper ISO 8601 with `Z` suffix.
+- **Timer: didn't persist across page refresh** — Rewrote `useTimer` hook to compute elapsed from the DB-stored `startedAt` timestamp on each tick via a ref, instead of initializing with `useState(initialSeconds)` which ignored updates after mount.
+- **Negative workout durations** — Added `Math.max(0, ...)` guard in the workout completion service to prevent negative `duration_sec` values.
+- **Set delete in batch form (template/planned)** — The `useWorkout` hook's `refetchInterval` shared the same query key as the batch form's data query, causing `reset()` to fire every 30 seconds and wipe unsaved changes. Added a `formInitialized` ref to only populate the form once on initial data load.
+
+### Improved
+- **Mobile responsiveness** — Fixed horizontal overflow on workout and exercise pages at mobile sizes: switched grid columns from `1fr` to `minmax(0,1fr)`, made stat cards responsive (`grid-cols-2 sm:grid-cols-3`), added `overflow-hidden` to card containers, converted read-only set rows to a proper grid layout, and added `overflow-x-hidden` to the app layout.
+
 ## [0.2.3] - 2026-03-29
 
 ### Performance

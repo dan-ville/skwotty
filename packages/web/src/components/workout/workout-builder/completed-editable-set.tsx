@@ -38,7 +38,7 @@ export function EditableSetRowInline({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-lg p-2 transition-colors",
+        "flex items-center gap-2 rounded-lg p-2 transition-colors min-w-0",
         set.completed && "bg-success/5",
       )}
     >
@@ -55,7 +55,7 @@ export function EditableSetRowInline({
               updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
           }}
           className={cn(
-            "h-11 w-20 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
+            "h-11 w-16 min-w-0 flex-1 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
             set.completed ? "border-success/30" : "border-border",
           )}
           placeholder="lbs"
@@ -71,7 +71,7 @@ export function EditableSetRowInline({
             updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
         }}
         className={cn(
-          "h-11 w-16 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
+          "h-11 w-14 min-w-0 flex-1 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
           set.completed ? "border-success/30" : "border-border",
         )}
         placeholder="reps"
