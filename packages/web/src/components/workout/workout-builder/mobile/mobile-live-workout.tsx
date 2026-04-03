@@ -26,6 +26,7 @@ type MobileLiveWorkoutProps = {
   restSeconds: number
   onStartRest: (restSeconds?: number | null) => void
   onSkipRest: () => void
+  onAdjustRest: (delta: number) => void
   onShowComplete: () => void
   onShowCancel: () => void
   onAddExercise: (isWarmup: boolean) => void
@@ -40,6 +41,7 @@ export function MobileLiveWorkout({
   restSeconds,
   onStartRest,
   onSkipRest,
+  onAdjustRest,
   onShowComplete,
   onShowCancel,
   onAddExercise,
@@ -114,7 +116,7 @@ export function MobileLiveWorkout({
       {/* Rest timer — fixed above bottom nav */}
       {isResting && (
         <div className="fixed bottom-14 left-0 right-0 z-40">
-          <StickyRestTimer restSeconds={restSeconds} onSkip={onSkipRest} />
+          <StickyRestTimer restSeconds={restSeconds} onSkip={onSkipRest} onAdjust={onAdjustRest} />
         </div>
       )}
 
