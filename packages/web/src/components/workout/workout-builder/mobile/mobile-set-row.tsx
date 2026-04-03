@@ -1,5 +1,7 @@
 
 import { useState } from "react"
+import { useSortable } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import { Check, Copy, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RpePickerCompact } from "../../rpe-picker"
@@ -35,6 +37,20 @@ export function MobileSetRow({
   const { updateSet } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
+
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: set.id })
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
 
   function completeSet() {
     updateSet.mutate({
@@ -83,21 +99,27 @@ export function MobileSetRow({
 
   return (
     <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
       className={cn(
-        "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors",
+        "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors touch-none",
         isBodyweight
           ? "grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]"
           : "grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]",
         set.completed && "bg-muted/50",
+        isDragging && "z-50 opacity-50 bg-secondary",
       )}
     >
-      <span className="text-center text-xs font-mono text-muted-foreground">
+      <span className="text-center text-xs font-mono text-muted-foreground cursor-grab active:cursor-grabbing">
         {set.setNumber}
       </span>
       {/* Previous set — ghost button to fill */}
       <button
         type="button"
         onClick={fillFromPrevious}
+        onPointerDown={(e) => e.stopPropagation()}
         disabled={!hasPrevious}
         className={cn(
           "h-10 min-w-0 truncate rounded px-1 text-center font-mono text-xs transition-colors",
@@ -117,6 +139,7 @@ export function MobileSetRow({
             if (weight !== set.weight)
               updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
           }}
+          onPointerDown={(e) => e.stopPropagation()}
           className={cn(
             "h-10 w-full min-w-0 bg-transparent px-1 text-center font-mono text-sm outline-none border-b transition-colors",
             set.completed
@@ -136,6 +159,7 @@ export function MobileSetRow({
           if (reps !== set.reps)
             updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
         }}
+        onPointerDown={(e) => e.stopPropagation()}
         className={cn(
           "h-10 w-full min-w-0 bg-transparent px-1 text-center font-mono text-sm outline-none border-b transition-colors",
           set.completed
@@ -154,6 +178,7 @@ export function MobileSetRow({
       />
       <button
         onClick={completeSet}
+        onPointerDown={(e) => e.stopPropagation()}
         className={cn(
           "flex h-8 w-full items-center justify-center rounded-md transition-all",
           set.completed
@@ -165,6 +190,7 @@ export function MobileSetRow({
       </button>
       <button
         onClick={onDuplicate}
+        onPointerDown={(e) => e.stopPropagation()}
         className="flex h-8 w-full items-center justify-center rounded text-muted-foreground/40 transition-colors hover:text-primary"
         title="Duplicate set"
       >
@@ -172,6 +198,7 @@ export function MobileSetRow({
       </button>
       <button
         onClick={onDelete}
+        onPointerDown={(e) => e.stopPropagation()}
         className="flex h-8 w-full items-center justify-center rounded text-muted-foreground/40 transition-colors hover:text-destructive"
       >
         <X className="h-3 w-3" />

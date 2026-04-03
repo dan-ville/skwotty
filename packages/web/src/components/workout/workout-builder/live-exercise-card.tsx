@@ -1,6 +1,19 @@
 
 import { useState } from "react"
 import { useSortable } from "@dnd-kit/sortable"
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import {
   GripVertical,
@@ -33,11 +46,16 @@ export function LiveExerciseCard({
   const [collapsed, setCollapsed] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const { toast } = useToast()
-  const { addSet, deleteSet } = useWorkout(workoutId, {
+  const { addSet, deleteSet, reorderSets } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
   const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
   const completedCount = exercise.sets.filter((s) => s.completed).length
+
+  const setSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  )
 
   const {
     attributes,
@@ -48,6 +66,19 @@ export function LiveExerciseCard({
     isDragging,
   } = useSortable({ id: exercise.id })
   const style = { transform: CSS.Transform.toString(transform), transition }
+
+  function handleSetDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const setIds = exercise.sets.map((s) => s.id)
+    const oldIndex = setIds.indexOf(active.id as string)
+    const newIndex = setIds.indexOf(over.id as string)
+    if (oldIndex === -1 || newIndex === -1) return
+    const reordered = [...setIds]
+    const [moved] = reordered.splice(oldIndex, 1)
+    reordered.splice(newIndex, 0, moved)
+    reorderSets.mutate({ exerciseId: exercise.id, setIds: reordered })
+  }
 
   return (
     <div
@@ -158,36 +189,47 @@ export function LiveExerciseCard({
             <span />
             <span />
           </div>
-          <div className="relative space-y-1">
-            {exercise.sets.map((set) => (
-              <LiveSetRow
-                key={set.id}
-                set={set}
-                exerciseId={exercise.id}
-                workoutId={workoutId}
-                previousSet={previousSets?.find(
-                  (p) => p.setNumber === set.setNumber,
-                )}
-                isBodyweight={exercise.exercise.isBodyweight}
-                weightUnit={exercise.weightUnit ?? "lbs"}
-                onComplete={() => onStartRest(exercise.restSeconds)}
-                onDelete={() =>
-                  deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })
-                }
-                onDuplicate={() =>
-                  addSet.mutate({
-                    exerciseId: exercise.id,
-                    isBodyweight: exercise.exercise.isBodyweight,
-                    setCount: exercise.sets.length,
-                    weight: set.weight,
-                    reps: set.reps,
-                    rpe: set.rpe,
-                    setType: set.setType,
-                  })
-                }
-              />
-            ))}
-          </div>
+          <DndContext
+            sensors={setSensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleSetDragEnd}
+          >
+            <SortableContext
+              items={exercise.sets.map((s) => s.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <div className="relative space-y-1">
+                {exercise.sets.map((set) => (
+                  <LiveSetRow
+                    key={set.id}
+                    set={set}
+                    exerciseId={exercise.id}
+                    workoutId={workoutId}
+                    previousSet={previousSets?.find(
+                      (p) => p.setNumber === set.setNumber,
+                    )}
+                    isBodyweight={exercise.exercise.isBodyweight}
+                    weightUnit={exercise.weightUnit ?? "lbs"}
+                    onComplete={() => onStartRest(exercise.restSeconds)}
+                    onDelete={() =>
+                      deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })
+                    }
+                    onDuplicate={() =>
+                      addSet.mutate({
+                        exerciseId: exercise.id,
+                        isBodyweight: exercise.exercise.isBodyweight,
+                        setCount: exercise.sets.length,
+                        weight: set.weight,
+                        reps: set.reps,
+                        rpe: set.rpe,
+                        setType: set.setType,
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
           <div className="mt-2 flex gap-2 px-2">
             <button
               onClick={() =>

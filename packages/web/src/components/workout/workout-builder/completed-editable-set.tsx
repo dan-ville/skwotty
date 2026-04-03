@@ -1,5 +1,7 @@
 
 import { useState, useEffect } from "react"
+import { useSortable } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import { Check, Copy, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RpePicker } from "../rpe-picker"
@@ -29,6 +31,20 @@ export function EditableSetRowInline({
   const [reps, setReps] = useState(set.reps ?? 0)
   const [rpe, setRpe] = useState<number | null>(set.rpe)
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: set.id })
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
+
   useEffect(() => {
     setWeight(set.weight ?? 0)
     setReps(set.reps ?? 0)
@@ -37,12 +53,17 @@ export function EditableSetRowInline({
 
   return (
     <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
       className={cn(
-        "flex items-center gap-2 rounded-lg p-2 transition-colors min-w-0",
+        "flex items-center gap-2 rounded-lg p-2 transition-colors min-w-0 touch-none",
         set.completed && "bg-success/5",
+        isDragging && "z-50 opacity-50 bg-secondary",
       )}
     >
-      <span className="flex h-8 w-8 items-center justify-center text-xs font-mono text-muted-foreground">
+      <span className="flex h-8 w-8 items-center justify-center text-xs font-mono text-muted-foreground cursor-grab active:cursor-grabbing">
         {set.setNumber}
       </span>
       {!isBodyweight && (
@@ -54,6 +75,7 @@ export function EditableSetRowInline({
             if (weight !== set.weight)
               updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
           }}
+          onPointerDown={(e) => e.stopPropagation()}
           className={cn(
             "h-11 w-16 min-w-0 flex-1 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
             set.completed ? "border-success/30" : "border-border",
@@ -70,6 +92,7 @@ export function EditableSetRowInline({
           if (reps !== set.reps)
             updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
         }}
+        onPointerDown={(e) => e.stopPropagation()}
         className={cn(
           "h-11 w-14 min-w-0 flex-1 rounded-lg border bg-secondary px-2 text-center font-mono text-lg outline-none focus:border-primary",
           set.completed ? "border-success/30" : "border-border",
@@ -96,6 +119,7 @@ export function EditableSetRowInline({
             },
           })
         }}
+        onPointerDown={(e) => e.stopPropagation()}
         className={cn(
           "flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg border transition-all",
           set.completed
@@ -107,6 +131,7 @@ export function EditableSetRowInline({
       </button>
       <button
         onClick={onDuplicate}
+        onPointerDown={(e) => e.stopPropagation()}
         className="flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:text-primary"
         title="Duplicate set"
       >
@@ -114,6 +139,7 @@ export function EditableSetRowInline({
       </button>
       <button
         onClick={onDelete}
+        onPointerDown={(e) => e.stopPropagation()}
         className="flex h-11 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground/50 transition-colors hover:text-destructive"
         title="Delete set"
       >

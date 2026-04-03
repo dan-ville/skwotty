@@ -1,5 +1,7 @@
 
 import { useState } from "react"
+import { useSortable } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import { Check, Copy, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RpePickerCompact } from "../rpe-picker"
@@ -40,6 +42,20 @@ export function LiveSetRow({
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: set.id })
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
+
   function completeSet() {
     updateSet.mutate({
       exerciseId,
@@ -56,15 +72,20 @@ export function LiveSetRow({
 
   return (
     <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
       className={cn(
-        "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors",
+        "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors touch-none",
         isBodyweight
           ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]"
           : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]",
         set.completed && "bg-success/5",
+        isDragging && "z-50 opacity-50 bg-secondary",
       )}
     >
-      <span className="text-center text-xs font-mono text-muted-foreground">
+      <span className="text-center text-xs font-mono text-muted-foreground cursor-grab active:cursor-grabbing">
         {set.setNumber}
       </span>
       {!isBodyweight && (
@@ -76,6 +97,7 @@ export function LiveSetRow({
             if (weight !== set.weight)
               updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
           }}
+          onPointerDown={(e) => e.stopPropagation()}
           className={cn(
             "h-8 w-full rounded border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
             set.completed ? "border-success/30" : "border-border",
@@ -97,6 +119,7 @@ export function LiveSetRow({
           if (reps !== set.reps)
             updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
         }}
+        onPointerDown={(e) => e.stopPropagation()}
         className={cn(
           "h-8 w-full rounded border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
           set.completed ? "border-success/30" : "border-border",
@@ -115,6 +138,7 @@ export function LiveSetRow({
       />
       <button
         onClick={completeSet}
+        onPointerDown={(e) => e.stopPropagation()}
         className={cn(
           "flex h-8 w-full items-center justify-center rounded border transition-all",
           set.completed
@@ -126,6 +150,7 @@ export function LiveSetRow({
       </button>
       <button
         onClick={onDuplicate}
+        onPointerDown={(e) => e.stopPropagation()}
         className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground/50 transition-colors hover:text-primary"
         title="Duplicate set"
       >
@@ -133,6 +158,7 @@ export function LiveSetRow({
       </button>
       <button
         onClick={onDelete}
+        onPointerDown={(e) => e.stopPropagation()}
         className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-destructive"
         title="Delete set"
       >

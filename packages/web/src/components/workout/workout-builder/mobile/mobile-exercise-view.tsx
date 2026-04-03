@@ -1,6 +1,21 @@
 
 import { useState } from "react"
-import { Settings, Plus, Trash2 } from "lucide-react"
+import { useSortable } from "@dnd-kit/sortable"
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import { GripVertical, Settings, Plus, Trash2 } from "lucide-react"
 import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
@@ -24,16 +39,57 @@ export function MobileExerciseView({
 }) {
   const { toast } = useToast()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { addSet, deleteSet } = useWorkout(workoutId, {
+  const { addSet, deleteSet, reorderSets } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
   const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
   const completedCount = exercise.sets.filter((s) => s.completed).length
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: exercise.id })
+
+  const style = { transform: CSS.Transform.toString(transform), transition }
+
+  const setSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  )
+
+  function handleSetDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const setIds = exercise.sets.map((s) => s.id)
+    const oldIndex = setIds.indexOf(active.id as string)
+    const newIndex = setIds.indexOf(over.id as string)
+    if (oldIndex === -1 || newIndex === -1) return
+    const reordered = [...setIds]
+    const [moved] = reordered.splice(oldIndex, 1)
+    reordered.splice(newIndex, 0, moved)
+    reorderSets.mutate({ exerciseId: exercise.id, setIds: reordered })
+  }
+
   return (
-    <div>
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={cn(isDragging && "z-50 opacity-50 bg-background")}
+    >
       {/* Exercise header */}
       <div className="flex items-center gap-2 px-4 py-3">
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary active:cursor-grabbing"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold truncate">
@@ -100,36 +156,47 @@ export function MobileExerciseView({
       </div>
 
       {/* Set rows */}
-      <div className="px-1 space-y-0.5">
-        {exercise.sets.map((set) => (
-          <MobileSetRow
-            key={set.id}
-            set={set}
-            exerciseId={exercise.id}
-            workoutId={workoutId}
-            previousSet={previousSets?.find(
-              (p) => p.setNumber === set.setNumber,
-            )}
-            isBodyweight={exercise.exercise.isBodyweight}
-            weightUnit={exercise.weightUnit ?? "lbs"}
-            onComplete={() => onStartRest(exercise.restSeconds)}
-            onDelete={() =>
-              deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })
-            }
-            onDuplicate={() =>
-              addSet.mutate({
-                exerciseId: exercise.id,
-                isBodyweight: exercise.exercise.isBodyweight,
-                setCount: exercise.sets.length,
-                weight: set.weight,
-                reps: set.reps,
-                rpe: set.rpe,
-                setType: set.setType,
-              })
-            }
-          />
-        ))}
-      </div>
+      <DndContext
+        sensors={setSensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleSetDragEnd}
+      >
+        <SortableContext
+          items={exercise.sets.map((s) => s.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div className="px-1 space-y-0.5">
+            {exercise.sets.map((set) => (
+              <MobileSetRow
+                key={set.id}
+                set={set}
+                exerciseId={exercise.id}
+                workoutId={workoutId}
+                previousSet={previousSets?.find(
+                  (p) => p.setNumber === set.setNumber,
+                )}
+                isBodyweight={exercise.exercise.isBodyweight}
+                weightUnit={exercise.weightUnit ?? "lbs"}
+                onComplete={() => onStartRest(exercise.restSeconds)}
+                onDelete={() =>
+                  deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })
+                }
+                onDuplicate={() =>
+                  addSet.mutate({
+                    exerciseId: exercise.id,
+                    isBodyweight: exercise.exercise.isBodyweight,
+                    setCount: exercise.sets.length,
+                    weight: set.weight,
+                    reps: set.reps,
+                    rpe: set.rpe,
+                    setType: set.setType,
+                  })
+                }
+              />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
 
       {/* Actions */}
       <div className="flex gap-2 px-4 py-3">

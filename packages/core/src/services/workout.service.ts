@@ -907,6 +907,17 @@ export function createWorkoutService(db: AsyncDatabase) {
       await db.execute("DELETE FROM workout_sets WHERE id = ?", [setId]);
     },
 
+    async reorderSets(userId: string, workoutId: string, exerciseId: string, setIds: string[]) {
+      await verifyWorkoutOwnership(userId, workoutId, exerciseId);
+
+      for (let i = 0; i < setIds.length; i++) {
+        await db.execute(
+          "UPDATE workout_sets SET set_number = ? WHERE id = ? AND workout_exercise_id = ?",
+          [i + 1, setIds[i], exerciseId]
+        );
+      }
+    },
+
     // ── Previous workout data ──
 
     async getPreviousSets(userId: string, query: PreviousSetsQuery) {

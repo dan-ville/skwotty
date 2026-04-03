@@ -1,4 +1,17 @@
 
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
 import { X, Check, Timer, Plus, Dumbbell, Flame } from "lucide-react"
 import { formatDuration } from "@/lib/utils"
 import { useWorkout, type WorkoutData } from "@/lib/api"
@@ -35,6 +48,40 @@ export function MobileLiveWorkout({
   const sortedExercises = [...data.exercises].sort((a, b) => a.order - b.order)
   const warmupExercises = sortedExercises.filter((e) => e.isWarmup)
   const workingExercises = sortedExercises.filter((e) => !e.isWarmup)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  )
+
+  function handleExerciseDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+
+    const allExercises = [...data.exercises].sort((a, b) => a.order - b.order)
+    const activeEx = allExercises.find((e) => e.id === active.id)
+    if (!activeEx) return
+
+    // Only reorder within the same section (warmup or working)
+    const sectionExercises = allExercises.filter(
+      (e) => e.isWarmup === activeEx.isWarmup,
+    )
+    const otherExercises = allExercises.filter(
+      (e) => e.isWarmup !== activeEx.isWarmup,
+    )
+    const oldIndex = sectionExercises.findIndex((e) => e.id === active.id)
+    const newIndex = sectionExercises.findIndex((e) => e.id === over.id)
+    if (oldIndex === -1 || newIndex === -1) return
+
+    const reordered = [...sectionExercises]
+    const [moved] = reordered.splice(oldIndex, 1)
+    reordered.splice(newIndex, 0, moved)
+
+    const combined = activeEx.isWarmup
+      ? [...reordered, ...otherExercises]
+      : [...otherExercises, ...reordered]
+    workout.reorderExercises.mutate(combined.map((e) => e.id))
+  }
 
   return (
     <div>
@@ -90,16 +137,66 @@ export function MobileLiveWorkout({
         </div>
       ) : (
         <div className="pb-24">
-          {/* Warm-up section */}
-          {warmupExercises.length > 0 && (
-            <>
-              <div className="flex items-center gap-2 px-4 pt-3 pb-1">
-                <Flame className="h-4 w-4 text-amber-500" />
-                <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-500">
-                  Warm Up
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleExerciseDragEnd}
+          >
+            {/* Warm-up section */}
+            {warmupExercises.length > 0 && (
+              <>
+                <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+                  <Flame className="h-4 w-4 text-amber-500" />
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-500">
+                    Warm Up
+                  </h2>
+                </div>
+                <SortableContext
+                  items={warmupExercises.map((e) => e.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {warmupExercises.map((exercise) => (
+                    <MobileExerciseView
+                      key={exercise.id}
+                      exercise={exercise}
+                      workoutId={workoutId}
+                      onRemove={() => {
+                        if (confirm(`Remove ${exercise.exercise.name}?`))
+                          workout.removeExercise.mutate(exercise.id)
+                      }}
+                      onStartRest={onStartRest}
+                    />
+                  ))}
+                </SortableContext>
+              </>
+            )}
+
+            {/* Add Warm Up button */}
+            <div className="px-4 py-2">
+              <button
+                onClick={() => onAddExercise(true)}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
+              >
+                <Plus className="h-4 w-4" />
+                Add Warm Up
+              </button>
+            </div>
+
+            {/* Working sets section label */}
+            {workingExercises.length > 0 && warmupExercises.length > 0 && (
+              <div className="px-4 pt-2 pb-1">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                  Working Sets
                 </h2>
               </div>
-              {warmupExercises.map((exercise) => (
+            )}
+
+            {/* Working exercises */}
+            <SortableContext
+              items={workingExercises.map((e) => e.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              {workingExercises.map((exercise) => (
                 <MobileExerciseView
                   key={exercise.id}
                   exercise={exercise}
@@ -111,42 +208,8 @@ export function MobileLiveWorkout({
                   onStartRest={onStartRest}
                 />
               ))}
-            </>
-          )}
-
-          {/* Add Warm Up button */}
-          <div className="px-4 py-2">
-            <button
-              onClick={() => onAddExercise(true)}
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
-            >
-              <Plus className="h-4 w-4" />
-              Add Warm Up
-            </button>
-          </div>
-
-          {/* Working sets section label */}
-          {workingExercises.length > 0 && warmupExercises.length > 0 && (
-            <div className="px-4 pt-2 pb-1">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Working Sets
-              </h2>
-            </div>
-          )}
-
-          {/* Working exercises */}
-          {workingExercises.map((exercise) => (
-            <MobileExerciseView
-              key={exercise.id}
-              exercise={exercise}
-              workoutId={workoutId}
-              onRemove={() => {
-                if (confirm(`Remove ${exercise.exercise.name}?`))
-                  workout.removeExercise.mutate(exercise.id)
-              }}
-              onStartRest={onStartRest}
-            />
-          ))}
+            </SortableContext>
+          </DndContext>
 
           {/* Add Exercise button */}
           <div className="px-4 py-2">

@@ -11,6 +11,7 @@ import {
   DndContext,
   closestCenter,
   PointerSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -119,6 +120,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   )
 
   // ── Data hooks (live/completed modes) ──
@@ -1024,25 +1026,54 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         />
       </div>
 
-      <div className="space-y-4">
-        {data.exercises
-          .sort((a, b) => a.order - b.order)
-          .map((ex) =>
-            isEditMode ? (
-              <EditableExerciseCard
-                key={ex.id}
-                exercise={ex}
-                workoutId={workoutId!}
-                onRemove={() => {
-                  if (confirm(`Remove ${ex.exercise.name}?`))
-                    workout.removeExercise.mutate(ex.id)
-                }}
-              />
-            ) : (
+      {isEditMode ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={(event) => {
+            const { active, over } = event
+            if (!over || active.id === over.id) return
+            const sorted = [...data.exercises].sort((a, b) => a.order - b.order)
+            const ids = sorted.map((e) => e.id)
+            const oldIndex = ids.indexOf(active.id as string)
+            const newIndex = ids.indexOf(over.id as string)
+            if (oldIndex === -1 || newIndex === -1) return
+            const reordered = [...ids]
+            const [moved] = reordered.splice(oldIndex, 1)
+            reordered.splice(newIndex, 0, moved)
+            workout.reorderExercises.mutate(reordered)
+          }}
+        >
+          <SortableContext
+            items={[...data.exercises].sort((a, b) => a.order - b.order).map((e) => e.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="space-y-4">
+              {data.exercises
+                .sort((a, b) => a.order - b.order)
+                .map((ex) => (
+                  <EditableExerciseCard
+                    key={ex.id}
+                    exercise={ex}
+                    workoutId={workoutId!}
+                    onRemove={() => {
+                      if (confirm(`Remove ${ex.exercise.name}?`))
+                        workout.removeExercise.mutate(ex.id)
+                    }}
+                  />
+                ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+      ) : (
+        <div className="space-y-4">
+          {data.exercises
+            .sort((a, b) => a.order - b.order)
+            .map((ex) => (
               <ReadOnlyExerciseCard key={ex.id} exercise={ex} />
-            ),
-          )}
-      </div>
+            ))}
+        </div>
+      )}
 
       {isEditMode && (
         <button

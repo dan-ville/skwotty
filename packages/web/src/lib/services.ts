@@ -278,6 +278,13 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       await maybeRecordSyncChange(db, "workout_sets", setId, "DELETE")
     },
 
+    async reorderSets(workoutId: string, exerciseId: string, setIds: string[]): Promise<void> {
+      await (coreWorkouts as any).reorderSets(userId, workoutId, exerciseId, setIds)
+      for (const setId of setIds) {
+        await maybeRecordSyncChange(db, "workout_sets", setId, "UPDATE")
+      }
+    },
+
     async getPrevious(exerciseId: string): Promise<PreviousSetData[]> {
       const result = await coreWorkouts.getPreviousSets(userId, { exerciseId })
       return result.map((r: any) => ({

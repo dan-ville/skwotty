@@ -256,6 +256,37 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
     onError: (err) => options?.onError?.("reorder exercises", err),
   });
 
+  const reorderSets = useMutation({
+    mutationFn: ({
+      exerciseId,
+      setIds,
+    }: {
+      exerciseId: string;
+      setIds: string[];
+    }) => api.workouts.reorderSets(id, exerciseId, setIds),
+    ...optimistic<WorkoutData, { exerciseId: string; setIds: string[] }>(
+      queryClient,
+      key,
+      (old, vars) => ({
+        ...old,
+        exercises: old.exercises.map((ex) =>
+          ex.id === vars.exerciseId
+            ? {
+                ...ex,
+                sets: vars.setIds
+                  .map((setId, index) => {
+                    const s = ex.sets.find((s) => s.id === setId);
+                    return s ? { ...s, setNumber: index + 1 } : undefined;
+                  })
+                  .filter(Boolean) as typeof ex.sets,
+              }
+            : ex,
+        ),
+      }),
+    ),
+    onError: (err) => options?.onError?.("reorder sets", err),
+  });
+
   const removeExercise = useMutation({
     mutationFn: (exerciseEntryId: string) =>
       api.workouts.removeExercise(id, exerciseEntryId),
@@ -316,6 +347,7 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
     addExercise,
     removeExercise,
     reorderExercises,
+    reorderSets,
     updateExerciseSettings,
     start,
     complete,

@@ -1,5 +1,20 @@
 
 import { useFormContext, useFieldArray } from "react-hook-form"
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import { Plus, Copy, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { v4 as uuid } from "uuid"
@@ -16,12 +31,17 @@ export function BatchSetRows({
   weightUnit?: string
 }) {
   const { control, watch, setValue } = useFormContext<WorkoutBuilderFormData>()
-  const { fields, append, remove, insert } = useFieldArray({
+  const { fields, append, remove, insert, move } = useFieldArray({
     control,
     name: `exercises.${exerciseIndex}.sets`,
   })
 
   const sets = watch(`exercises.${exerciseIndex}.sets`)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  )
 
   function duplicateSet(setIndex: number) {
     const current = sets[setIndex]
@@ -33,6 +53,20 @@ export function BatchSetRows({
       weight: current.weight,
       reps: current.reps,
       rpe: current.rpe,
+    })
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const oldIndex = fields.findIndex((f) => f.uid === active.id)
+    const newIndex = fields.findIndex((f) => f.uid === over.id)
+    if (oldIndex === -1 || newIndex === -1) return
+    move(oldIndex, newIndex)
+    // Renumber sets after move
+    const moved = watch(`exercises.${exerciseIndex}.sets`)
+    moved.forEach((_, i) => {
+      setValue(`exercises.${exerciseIndex}.sets.${i}.setNumber`, i + 1)
     })
   }
 
@@ -64,86 +98,34 @@ export function BatchSetRows({
         <span />
       </div>
 
-      {fields.map((field, setIndex) => {
-        const set = sets[setIndex]
-        if (!set) return null
-        return (
-          <div
-            key={field.id}
-            className={cn(
-              "grid items-center gap-1.5 px-1 py-1",
-              isBodyweight
-                ? "grid-cols-[2rem_1fr_3rem_2rem_2rem]"
-                : "grid-cols-[2rem_1fr_1fr_3rem_2rem_2rem]",
-            )}
-          >
-            <span className="text-center text-xs font-mono text-muted-foreground">
-              {setIndex + 1}
-            </span>
-            {!isBodyweight && (
-              <input
-                type="number"
-                value={set.weight ?? ""}
-                onChange={(e) => {
-                  const val =
-                    e.target.value === "" ? null : Number(e.target.value)
-                  setValue(
-                    `exercises.${exerciseIndex}.sets.${setIndex}.weight`,
-                    val,
-                    { shouldDirty: true },
-                  )
-                }}
-                className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
-                placeholder="—"
-                min={0}
-                step={0.5}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={fields.map((f) => f.uid)}
+          strategy={verticalListSortingStrategy}
+        >
+          {fields.map((field, setIndex) => {
+            const set = sets[setIndex]
+            if (!set) return null
+            return (
+              <SortableBatchSetRow
+                key={field.id}
+                uid={field.uid}
+                setIndex={setIndex}
+                exerciseIndex={exerciseIndex}
+                isBodyweight={isBodyweight}
+                set={set}
+                onDuplicate={() => duplicateSet(setIndex)}
+                onRemove={() => remove(setIndex)}
+                canRemove={fields.length > 1}
               />
-            )}
-            <input
-              type="number"
-              value={set.reps ?? ""}
-              onChange={(e) => {
-                const val =
-                  e.target.value === "" ? null : Number(e.target.value)
-                setValue(
-                  `exercises.${exerciseIndex}.sets.${setIndex}.reps`,
-                  val,
-                  { shouldDirty: true },
-                )
-              }}
-              className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
-              placeholder="—"
-              min={1}
-            />
-            <RpePickerCompact
-              value={set.rpe}
-              onChange={(rpe) => {
-                setValue(
-                  `exercises.${exerciseIndex}.sets.${setIndex}.rpe`,
-                  rpe,
-                  { shouldDirty: true },
-                )
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => duplicateSet(setIndex)}
-              className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground/50 transition-colors hover:text-primary"
-              title="Duplicate set"
-            >
-              <Copy className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => remove(setIndex)}
-              disabled={fields.length <= 1}
-              className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-destructive disabled:opacity-30"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )
-      })}
+            )
+          })}
+        </SortableContext>
+      </DndContext>
 
       <button
         type="button"
@@ -161,6 +143,124 @@ export function BatchSetRows({
       >
         <Plus className="h-3.5 w-3.5" />
         Add Set
+      </button>
+    </div>
+  )
+}
+
+function SortableBatchSetRow({
+  uid,
+  setIndex,
+  exerciseIndex,
+  isBodyweight,
+  set,
+  onDuplicate,
+  onRemove,
+  canRemove,
+}: {
+  uid: string
+  setIndex: number
+  exerciseIndex: number
+  isBodyweight: boolean
+  set: { weight: number | null; reps: number | null; rpe: number | null }
+  onDuplicate: () => void
+  onRemove: () => void
+  canRemove: boolean
+}) {
+  const { setValue } = useFormContext<WorkoutBuilderFormData>()
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: uid })
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={cn(
+        "grid items-center gap-1.5 px-1 py-1 rounded-lg touch-none",
+        isBodyweight
+          ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2rem_2rem]"
+          : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_2rem]",
+        isDragging && "z-50 opacity-50 bg-secondary",
+      )}
+    >
+      <span className="text-center text-xs font-mono text-muted-foreground cursor-grab active:cursor-grabbing">
+        {setIndex + 1}
+      </span>
+      {!isBodyweight && (
+        <input
+          type="number"
+          value={set.weight ?? ""}
+          onChange={(e) => {
+            const val =
+              e.target.value === "" ? null : Number(e.target.value)
+            setValue(
+              `exercises.${exerciseIndex}.sets.${setIndex}.weight`,
+              val,
+              { shouldDirty: true },
+            )
+          }}
+          className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
+          placeholder="—"
+          min={0}
+          step={0.5}
+        />
+      )}
+      <input
+        type="number"
+        value={set.reps ?? ""}
+        onChange={(e) => {
+          const val =
+            e.target.value === "" ? null : Number(e.target.value)
+          setValue(
+            `exercises.${exerciseIndex}.sets.${setIndex}.reps`,
+            val,
+            { shouldDirty: true },
+          )
+        }}
+        className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
+        placeholder="—"
+        min={1}
+      />
+      <RpePickerCompact
+        value={set.rpe}
+        onChange={(rpe) => {
+          setValue(
+            `exercises.${exerciseIndex}.sets.${setIndex}.rpe`,
+            rpe,
+            { shouldDirty: true },
+          )
+        }}
+      />
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onDuplicate() }}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground/50 transition-colors hover:text-primary"
+        title="Duplicate set"
+      >
+        <Copy className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onRemove() }}
+        onPointerDown={(e) => e.stopPropagation()}
+        disabled={!canRemove}
+        className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-destructive disabled:opacity-30"
+      >
+        <X className="h-3.5 w-3.5" />
       </button>
     </div>
   )
