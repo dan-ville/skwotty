@@ -100,17 +100,48 @@ async function initDatabaseManually(sq: SQLocal, deviceUserId: string): Promise<
     console.log(`Created device user: ${deviceUserId}`)
   }
 
-  // Seed exercises if empty
+  // Deterministic ID for seed exercises — same name+equipment = same ID on every device
+  function seedExerciseId(name: string, equipment: string): string {
+    const slug = `${name}-${equipment}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "")
+    return `seed-${slug}`
+  }
+
+  // Seed exercises if empty, or migrate existing random IDs to deterministic ones
+  const { defaultExercises } = await import("@skwotty/core")
   const exerciseCount = await sq.sql`SELECT COUNT(*) as count FROM exercises WHERE is_custom = 0`
   if (exerciseCount[0]?.count === 0) {
-    const { defaultExercises } = await import("@skwotty/core")
     for (const ex of defaultExercises) {
       await sq.sql`
         INSERT INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, is_custom, is_bodyweight)
-        VALUES (${crypto.randomUUID()}, NULL, ${ex.name}, ${ex.category}, ${JSON.stringify(ex.primaryMuscles)}, ${JSON.stringify(ex.secondaryMuscles)}, ${ex.equipment}, 0, ${ex.isBodyweight ? 1 : 0})
+        VALUES (${seedExerciseId(ex.name, ex.equipment)}, NULL, ${ex.name}, ${ex.category}, ${JSON.stringify(ex.primaryMuscles)}, ${JSON.stringify(ex.secondaryMuscles)}, ${ex.equipment}, 0, ${ex.isBodyweight ? 1 : 0})
       `
     }
     console.log(`Seeded ${defaultExercises.length} exercises.`)
+  } else {
+    // Migrate existing random-UUID seed exercises to deterministic IDs
+    const needsMigration = await sq.sql`SELECT COUNT(*) as count FROM exercises WHERE is_custom = 0 AND id NOT LIKE 'seed-%'`
+    if (needsMigration[0]?.count > 0) {
+      console.log("Migrating seed exercise IDs to deterministic format...")
+      await sq.exec("PRAGMA foreign_keys = OFF", [])
+      for (const ex of defaultExercises) {
+        const newId = seedExerciseId(ex.name, ex.equipment)
+        const existing = await sq.sql`SELECT id FROM exercises WHERE name = ${ex.name} AND equipment = ${ex.equipment} AND is_custom = 0`
+        if (existing.length > 0) {
+          const oldId = existing[0].id as string
+          if (oldId !== newId) {
+            // Update FK references first
+            await sq.exec("UPDATE workout_exercises SET exercise_id = ? WHERE exercise_id = ?", [newId, oldId])
+            await sq.exec("UPDATE personal_records SET exercise_id = ? WHERE exercise_id = ?", [newId, oldId])
+            // Update the exercise itself
+            await sq.exec("UPDATE exercises SET id = ? WHERE id = ?", [newId, oldId])
+            // Update _sync_log references
+            await sq.exec("UPDATE _sync_log SET row_id = ? WHERE table_name = 'exercises' AND row_id = ?", [newId, oldId])
+          }
+        }
+      }
+      await sq.exec("PRAGMA foreign_keys = ON", [])
+      console.log("Seed exercise ID migration complete.")
+    }
   }
 }
 

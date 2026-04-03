@@ -84,6 +84,15 @@ export function generateId(): string {
   return crypto.randomUUID()
 }
 
+/**
+ * Generate a deterministic ID for a seed exercise.
+ * Same name + equipment always produces the same ID across all devices.
+ */
+export function seedExerciseId(name: string, equipment: string): string {
+  const slug = `${name}-${equipment}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "")
+  return `seed-${slug}`
+}
+
 export function seedExercises(db: SqliteDatabase, userId: string | null = null): number {
   const existing = db.get<{ count: number }>(
     "SELECT COUNT(*) as count FROM exercises WHERE is_custom = 0"
@@ -98,7 +107,7 @@ export function seedExercises(db: SqliteDatabase, userId: string | null = null):
       `INSERT INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, is_custom, is_bodyweight)
        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
       [
-        generateId(),
+        seedExerciseId(ex.name, ex.equipment),
         userId,
         ex.name,
         ex.category,

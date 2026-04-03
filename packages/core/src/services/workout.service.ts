@@ -369,10 +369,10 @@ export function createWorkoutService(db: AsyncDatabase) {
       const placeholders = workoutIds.map(() => "?").join(",");
 
       // Query 2: all exercises for these workouts (with exercise name via JOIN)
-      const exerciseRows = await db.query<WorkoutExerciseRow & { exercise_name: string; exercise_equipment: string; exercise_is_bodyweight: number }>(
+      const exerciseRows = await db.query<WorkoutExerciseRow & { exercise_name: string | null; exercise_equipment: string | null; exercise_is_bodyweight: number | null }>(
         `SELECT we.*, e.name AS exercise_name, e.equipment AS exercise_equipment, e.is_bodyweight AS exercise_is_bodyweight
          FROM workout_exercises we
-         JOIN exercises e ON e.id = we.exercise_id
+         LEFT JOIN exercises e ON e.id = we.exercise_id
          WHERE we.workout_id IN (${placeholders})
          ORDER BY we."order" ASC`,
         workoutIds,

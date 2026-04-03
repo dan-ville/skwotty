@@ -1,6 +1,6 @@
 export { initLocalDatabase, generateId } from "./local-database"
 export { runMigrations, runMigrationsAsync, SCHEMA_V1, migrations } from "./migrations"
-export { seedExercises, defaultExercises } from "./seed-exercises"
+export { seedExercises, defaultExercises, seedExerciseId } from "./seed-exercises"
 export { initAsyncLocalDatabase } from "./async-local-database"
 export type { AsyncDatabase } from "./async-database"
 export type { AsyncLocalDatabaseOptions } from "./async-local-database"

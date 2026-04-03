@@ -125,7 +125,7 @@ function adaptWorkoutListItem(raw: any): WorkoutListItem {
       order: ex.order,
       exercise: {
         name: ex.exercise?.name ?? "",
-        equipment: ex.exercise?.equipment,
+        equipment: ex.exercise?.equipment ?? "",
       },
       sets: (ex.sets || []).map((s: any) => ({
         setType: s.setType,
@@ -209,13 +209,31 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       const result = await coreWorkouts.create(userId, input as any)
       if (result) {
         await maybeRecordSyncChange(db, "workouts", result.id, "INSERT", result as unknown as Record<string, unknown>)
+        // Also record child rows so they sync to other devices
+        for (const ex of result.exercises || []) {
+          await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
+          for (const set of ex.sets || []) {
+            await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
+          }
+        }
       }
       return adaptWorkoutData(result)
     },
 
     async update(id: string, input: UpdateWorkoutInput): Promise<WorkoutData> {
       const result = await coreWorkouts.update(userId, id, input as any)
-      await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
+      if (result) {
+        await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
+        // If exercises were provided (batch save), record child rows for sync
+        if (input.exercises) {
+          for (const ex of result.exercises || []) {
+            await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
+            for (const set of ex.sets || []) {
+              await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
+            }
+          }
+        }
+      }
       return adaptWorkoutData(result)
     },
 
@@ -327,6 +345,12 @@ export function createLocalServices(sq: SQLocal, userId: string) {
       })
       if (result) {
         await maybeRecordSyncChange(db, "workouts", result.id, "INSERT", result as unknown as Record<string, unknown>)
+        for (const ex of result.exercises || []) {
+          await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
+          for (const set of ex.sets || []) {
+            await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
+          }
+        }
       }
       return adaptWorkoutData(result)
     },
@@ -349,7 +373,16 @@ export function createLocalServices(sq: SQLocal, userId: string) {
           })),
         })),
       })
-      await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
+      if (result) {
+        await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
+        // Record child rows for sync (template update deletes and recreates exercises/sets)
+        for (const ex of result.exercises || []) {
+          await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
+          for (const set of ex.sets || []) {
+            await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
+          }
+        }
+      }
       return adaptWorkoutData(result)
     },
     async remove(id: string): Promise<void> {
