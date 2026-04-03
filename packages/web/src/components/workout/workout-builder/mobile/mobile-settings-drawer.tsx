@@ -29,8 +29,6 @@ export function MobileSettingsDrawer({
   const totalRest = exercise.restSeconds ?? 0
   const [restMin, setRestMin] = useState(Math.floor(totalRest / 60))
   const [restSec, setRestSec] = useState(totalRest % 60)
-  const [notes, setNotes] = useState(exercise.notes ?? "")
-
   const saveRest = (min: number, sec: number) => {
     const total = min * 60 + sec
     const parsed = total === 0 ? null : total
@@ -38,15 +36,6 @@ export function MobileSettingsDrawer({
       updateExerciseSettings.mutate({
         exerciseEntryId: exercise.id,
         data: { restSeconds: parsed },
-      })
-    }
-  }
-
-  const saveNotes = () => {
-    if (notes !== (exercise.notes ?? "")) {
-      updateExerciseSettings.mutate({
-        exerciseEntryId: exercise.id,
-        data: { notes },
       })
     }
   }
@@ -115,21 +104,6 @@ export function MobileSettingsDrawer({
                 </button>
               ))}
             </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1.5">
-              Notes
-            </label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              onBlur={saveNotes}
-              placeholder="Optional notes..."
-              maxLength={250}
-              rows={2}
-              className="w-full resize-none rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none focus:border-primary"
-            />
           </div>
         </div>
       </SheetContent>

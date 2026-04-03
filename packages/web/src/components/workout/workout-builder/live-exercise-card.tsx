@@ -22,6 +22,7 @@ import {
   Settings,
   ChevronDown,
   ChevronUp,
+  Timer,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
@@ -45,8 +46,9 @@ export function LiveExerciseCard({
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [notes, setNotes] = useState(exercise.notes ?? "")
   const { toast } = useToast()
-  const { addSet, deleteSet, reorderSets } = useWorkout(workoutId, {
+  const { addSet, deleteSet, reorderSets, updateExerciseSettings } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
   const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
@@ -152,10 +154,31 @@ export function LiveExerciseCard({
         </button>
       </div>
 
-      {/* Notes — always visible when present */}
-      {exercise.notes ? (
-        <p className="mx-4 mb-2 text-sm text-muted-foreground italic">{exercise.notes}</p>
-      ) : null}
+      {/* Inline notes + rest timer */}
+      <div className="px-4 pb-2 space-y-1">
+        <input
+          type="text"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          onBlur={() => {
+            if (notes !== (exercise.notes ?? "")) {
+              updateExerciseSettings.mutate({
+                exerciseEntryId: exercise.id,
+                data: { notes },
+              })
+            }
+          }}
+          placeholder="Add notes..."
+          maxLength={250}
+          className="w-full bg-transparent text-sm text-muted-foreground placeholder:text-muted-foreground/40 outline-none truncate"
+        />
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Timer className="h-3.5 w-3.5" />
+          <span className="font-mono">
+            Rest: {exercise.restSeconds ? `${Math.floor(exercise.restSeconds / 60)}m ${exercise.restSeconds % 60}s` : "Off"}
+          </span>
+        </div>
+      </div>
 
       {showSettings && (
         <LiveExerciseSettingsPanel exercise={exercise} workoutId={workoutId} />

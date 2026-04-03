@@ -9,6 +9,7 @@ import {
   Trash2,
   Link2,
   Settings,
+  Timer,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { supersetColors } from "../constants"
@@ -171,52 +172,24 @@ export function BatchExerciseCard({
               <span className="text-xs text-muted-foreground">s</span>
             </div>
           </div>
-          <div className="mt-2">
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Notes
-            </label>
-            <textarea
-              {...register(`exercises.${index}.notes`)}
-              placeholder="Optional"
-              maxLength={250}
-              rows={1}
-              onInput={(e) => {
-                const el = e.currentTarget
-                el.style.height = "auto"
-                el.style.height = el.scrollHeight + "px"
-              }}
-              className="min-h-9 w-full resize-none overflow-hidden rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none focus:border-primary"
-            />
-          </div>
         </div>
       )}
 
-      {/* Notes — always visible */}
-      <div className="px-4">
-        {item.notes ? (
-          <textarea
-            {...register(`exercises.${index}.notes`)}
-            maxLength={250}
-            rows={1}
-            onInput={(e) => {
-              const el = e.currentTarget
-              el.style.height = "auto"
-              el.style.height = el.scrollHeight + "px"
-            }}
-            className="min-h-8 w-full resize-none overflow-hidden rounded-lg border border-border bg-secondary/30 px-3 py-1.5 text-sm text-muted-foreground outline-none focus:border-primary"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setValue(`exercises.${index}.notes`, " ", { shouldDirty: true })
-              // Focus will happen on next render
-            }}
-            className="mb-1 text-xs text-muted-foreground/60 hover:text-primary transition-colors"
-          >
-            + Add note
-          </button>
-        )}
+      {/* Inline notes + rest timer */}
+      <div className="px-4 space-y-1">
+        <input
+          type="text"
+          {...register(`exercises.${index}.notes`)}
+          placeholder="Add notes..."
+          maxLength={250}
+          className="w-full bg-transparent text-sm text-muted-foreground placeholder:text-muted-foreground/40 outline-none truncate"
+        />
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Timer className="h-3.5 w-3.5" />
+          <span className="font-mono">
+            Rest: {item.restSeconds ? `${Math.floor(item.restSeconds / 60)}m ${item.restSeconds % 60}s` : "Off"}
+          </span>
+        </div>
       </div>
 
       <div className="px-4 pb-4">

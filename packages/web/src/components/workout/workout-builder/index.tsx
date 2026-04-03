@@ -149,7 +149,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
     ? new Date(workout.data.startedAt).getTime()
     : Date.now()
   const { seconds: timerSeconds } = useTimer(isActive, startTimeMs)
-  const { restSeconds, isResting, startRest, skipRest } = useRestTimer(
+  const { restSeconds, isResting, startRest, skipRest, adjustRest } = useRestTimer(
     userSettings?.defaultRestSec ?? 90,
   )
 
@@ -656,6 +656,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             restSeconds={restSeconds}
             onStartRest={handleStartRest}
             onSkipRest={skipRest}
+            onAdjustRest={adjustRest}
             onShowComplete={() => setShowComplete(true)}
             onShowCancel={() => setShowCancel(true)}
             onAddExercise={(isWarmup) => {
@@ -759,7 +760,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         </div>
 
         {isResting && (
-          <RestTimerBanner restSeconds={restSeconds} onSkip={skipRest} />
+          <RestTimerBanner restSeconds={restSeconds} onSkip={skipRest} onAdjust={adjustRest} />
         )}
 
         <DndContext

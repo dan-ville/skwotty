@@ -142,27 +142,45 @@ export function DeleteWorkoutModal({
 export function RestTimerBanner({
   restSeconds,
   onSkip,
+  onAdjust,
 }: {
   restSeconds: number
   onSkip: () => void
+  onAdjust: (delta: number) => void
 }) {
   return (
-    <div className="mb-4 flex items-center justify-between rounded-xl bg-blue-500/10 border border-blue-500/20 p-4">
-      <div className="flex items-center gap-3">
-        <Pause className="h-5 w-5 text-blue-500" />
-        <div>
-          <p className="text-sm font-medium text-blue-500">Rest Timer</p>
-          <p className="font-mono text-2xl font-bold">
-            {formatDuration(restSeconds)}
-          </p>
+    <div className="mb-4 rounded-xl bg-blue-500/10 border border-blue-500/20 p-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Pause className="h-5 w-5 text-blue-500" />
+          <div>
+            <p className="text-sm font-medium text-blue-500">Rest Timer</p>
+            <p className="font-mono text-2xl font-bold">
+              {formatDuration(restSeconds)}
+            </p>
+          </div>
         </div>
       </div>
-      <button
-        onClick={onSkip}
-        className="rounded-lg bg-blue-500/20 px-4 py-2 text-sm font-medium text-blue-500"
-      >
-        Skip
-      </button>
+      <div className="mt-3 flex gap-2">
+        <button
+          onClick={() => onAdjust(-15)}
+          className="flex h-10 flex-1 items-center justify-center rounded-lg border border-blue-500/20 font-mono text-sm font-medium text-blue-500 transition-colors hover:bg-blue-500/10"
+        >
+          -15
+        </button>
+        <button
+          onClick={() => onAdjust(15)}
+          className="flex h-10 flex-1 items-center justify-center rounded-lg border border-blue-500/20 font-mono text-sm font-medium text-blue-500 transition-colors hover:bg-blue-500/10"
+        >
+          +15
+        </button>
+        <button
+          onClick={onSkip}
+          className="flex h-10 flex-1 items-center justify-center rounded-lg bg-blue-500 text-sm font-semibold text-white transition-colors hover:bg-blue-600"
+        >
+          Skip
+        </button>
+      </div>
     </div>
   )
 }

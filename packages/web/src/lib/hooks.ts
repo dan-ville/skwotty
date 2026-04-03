@@ -61,7 +61,11 @@ export function useRestTimer(defaultSeconds: number = 90) {
     setIsResting(false);
   }, []);
 
-  return { restSeconds, isResting, startRest, skipRest };
+  const adjustRest = useCallback((delta: number) => {
+    setRestSeconds((s) => Math.max(0, s + delta));
+  }, []);
+
+  return { restSeconds, isResting, startRest, skipRest, adjustRest };
 }
 
 export function useLocalStorage<T>(key: string, initialValue: T) {

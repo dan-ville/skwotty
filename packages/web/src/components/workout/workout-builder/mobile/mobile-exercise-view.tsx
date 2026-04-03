@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { GripVertical, Settings, Plus, Trash2 } from "lucide-react"
+import { GripVertical, Settings, Plus, Trash2, Timer } from "lucide-react"
 import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
@@ -39,7 +39,8 @@ export function MobileExerciseView({
 }) {
   const { toast } = useToast()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const { addSet, deleteSet, reorderSets } = useWorkout(workoutId, {
+  const [notes, setNotes] = useState(exercise.notes ?? "")
+  const { addSet, deleteSet, reorderSets, updateExerciseSettings } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
   const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
@@ -117,14 +118,31 @@ export function MobileExerciseView({
         </button>
       </div>
 
-      {/* Notes (if any) */}
-      {exercise.notes && (
-        <div className="px-4 pb-2">
-          <p className="text-xs text-muted-foreground italic">
-            {exercise.notes}
-          </p>
+      {/* Inline notes + rest timer */}
+      <div className="px-4 pb-2 space-y-1">
+        <input
+          type="text"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          onBlur={() => {
+            if (notes !== (exercise.notes ?? "")) {
+              updateExerciseSettings.mutate({
+                exerciseEntryId: exercise.id,
+                data: { notes },
+              })
+            }
+          }}
+          placeholder="Add notes..."
+          maxLength={250}
+          className="w-full bg-transparent text-sm text-muted-foreground placeholder:text-muted-foreground/40 outline-none truncate"
+        />
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Timer className="h-3.5 w-3.5" />
+          <span className="font-mono">
+            Rest: {exercise.restSeconds ? `${Math.floor(exercise.restSeconds / 60)}m ${exercise.restSeconds % 60}s` : "Off"}
+          </span>
         </div>
-      )}
+      </div>
 
       {/* Column headers */}
       <div

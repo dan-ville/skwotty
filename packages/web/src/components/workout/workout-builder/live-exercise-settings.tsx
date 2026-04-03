@@ -19,8 +19,6 @@ export function LiveExerciseSettingsPanel({
   const totalRest = exercise.restSeconds ?? 0
   const [restMin, setRestMin] = useState(Math.floor(totalRest / 60))
   const [restSec, setRestSec] = useState(totalRest % 60)
-  const [notes, setNotes] = useState(exercise.notes ?? "")
-
   const saveRest = (min: number, sec: number) => {
     const total = min * 60 + sec
     const parsed = total === 0 ? null : total
@@ -28,15 +26,6 @@ export function LiveExerciseSettingsPanel({
       updateExerciseSettings.mutate({
         exerciseEntryId: exercise.id,
         data: { restSeconds: parsed },
-      })
-    }
-  }
-
-  const saveNotes = () => {
-    if (notes !== (exercise.notes ?? "")) {
-      updateExerciseSettings.mutate({
-        exerciseEntryId: exercise.id,
-        data: { notes },
       })
     }
   }
@@ -105,25 +94,6 @@ export function LiveExerciseSettingsPanel({
             ))}
           </div>
         </div>
-      </div>
-      <div className="mt-2">
-        <label className="block text-xs font-medium text-muted-foreground mb-1">
-          Notes
-        </label>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          onBlur={saveNotes}
-          placeholder="Optional"
-          maxLength={250}
-          rows={1}
-          onInput={(e) => {
-            const el = e.currentTarget
-            el.style.height = "auto"
-            el.style.height = el.scrollHeight + "px"
-          }}
-          className="min-h-9 w-full resize-none overflow-hidden rounded-lg border border-border bg-secondary px-3 py-2 text-sm outline-none focus:border-primary"
-        />
       </div>
     </div>
   )
