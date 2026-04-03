@@ -163,16 +163,16 @@ export function RestTimerBanner({
       </div>
       <div className="mt-3 flex gap-2">
         <button
-          onClick={() => onAdjust(-15)}
+          onClick={() => onAdjust(-10)}
           className="flex h-10 flex-1 items-center justify-center rounded-lg border border-blue-500/20 font-mono text-sm font-medium text-blue-500 transition-colors hover:bg-blue-500/10"
         >
-          -15
+          -10
         </button>
         <button
-          onClick={() => onAdjust(15)}
+          onClick={() => onAdjust(10)}
           className="flex h-10 flex-1 items-center justify-center rounded-lg border border-blue-500/20 font-mono text-sm font-medium text-blue-500 transition-colors hover:bg-blue-500/10"
         >
-          +15
+          +10
         </button>
         <button
           onClick={onSkip}

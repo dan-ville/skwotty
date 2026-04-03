@@ -24,16 +24,16 @@ export function StickyRestTimer({
       </div>
       <div className="flex gap-2">
         <button
-          onClick={() => onAdjust(-15)}
+          onClick={() => onAdjust(-10)}
           className="flex h-9 flex-1 items-center justify-center rounded-lg border border-blue-500/20 font-mono text-sm font-medium text-blue-500"
         >
-          -15
+          -10
         </button>
         <button
-          onClick={() => onAdjust(15)}
+          onClick={() => onAdjust(10)}
           className="flex h-9 flex-1 items-center justify-center rounded-lg border border-blue-500/20 font-mono text-sm font-medium text-blue-500"
         >
-          +15
+          +10
         </button>
         <button
           onClick={onSkip}
