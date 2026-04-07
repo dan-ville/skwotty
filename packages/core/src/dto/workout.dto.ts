@@ -77,6 +77,8 @@ export const updateExerciseDto = z.object({
   notes: z.string().optional(),
   restSeconds: z.number().nullable().optional(),
   weightUnit: z.string().optional(),
+  isBodyweight: z.boolean().optional(),
+  trackDuration: z.boolean().optional(),
 });
 
 export type UpdateExerciseDto = z.infer<typeof updateExerciseDto>;

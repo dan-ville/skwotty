@@ -93,6 +93,13 @@ async function initDatabaseManually(sq: SQLocal, deviceUserId: string): Promise<
     console.log("Applied migration v2: Media table")
   }
 
+  if (currentVersion < 3) {
+    await sq.exec(`ALTER TABLE workout_exercises ADD COLUMN is_bodyweight INTEGER NOT NULL DEFAULT 0`, [])
+    await sq.exec(`ALTER TABLE workout_exercises ADD COLUMN track_duration INTEGER NOT NULL DEFAULT 0`, [])
+    await sq.sql`INSERT INTO _schema_version (version) VALUES (3)`
+    console.log("Applied migration v3: bodyweight + duration per workout exercise")
+  }
+
   // Create device user if doesn't exist
   const existingUser = await sq.sql`SELECT id FROM users WHERE id = ${deviceUserId}`
   if (existingUser.length === 0) {

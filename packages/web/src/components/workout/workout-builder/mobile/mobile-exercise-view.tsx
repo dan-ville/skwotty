@@ -148,7 +148,7 @@ export function MobileExerciseView({
       <div
         className={cn(
           "grid items-center gap-1.5 px-2 py-1.5",
-          exercise.exercise.isBodyweight
+          exercise.isBodyweight
             ? "grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]"
             : "grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]",
         )}
@@ -159,13 +159,13 @@ export function MobileExerciseView({
         <span className="text-[10px] font-medium text-muted-foreground text-center">
           Prev
         </span>
-        {!exercise.exercise.isBodyweight && (
+        {!exercise.isBodyweight && (
           <span className="text-[10px] font-medium text-muted-foreground text-center">
             Weight
           </span>
         )}
         <span className="text-[10px] font-medium text-muted-foreground text-center">
-          Reps
+          {exercise.trackDuration ? "Sec" : "Reps"}
         </span>
         <span />
         <span />
@@ -193,7 +193,8 @@ export function MobileExerciseView({
                 previousSet={previousSets?.find(
                   (p) => p.setNumber === set.setNumber,
                 )}
-                isBodyweight={exercise.exercise.isBodyweight}
+                isBodyweight={exercise.isBodyweight}
+                trackDuration={exercise.trackDuration}
                 weightUnit={exercise.weightUnit ?? "lbs"}
                 onComplete={() => onStartRest(exercise.restSeconds)}
                 onDelete={() =>
@@ -202,7 +203,7 @@ export function MobileExerciseView({
                 onDuplicate={() =>
                   addSet.mutate({
                     exerciseId: exercise.id,
-                    isBodyweight: exercise.exercise.isBodyweight,
+                    isBodyweight: exercise.isBodyweight,
                     setCount: exercise.sets.length,
                     weight: set.weight,
                     reps: set.reps,
@@ -222,7 +223,7 @@ export function MobileExerciseView({
           onClick={() =>
             addSet.mutate({
               exerciseId: exercise.id,
-              isBodyweight: exercise.exercise.isBodyweight,
+              isBodyweight: exercise.isBodyweight,
               setCount: exercise.sets.length,
             })
           }

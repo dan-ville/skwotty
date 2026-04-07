@@ -189,7 +189,7 @@ export function LiveExerciseCard({
           <div
             className={cn(
               "grid items-center gap-1.5 px-1 py-2",
-              exercise.exercise.isBodyweight
+              exercise.isBodyweight
                 ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]"
                 : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]",
             )}
@@ -197,13 +197,13 @@ export function LiveExerciseCard({
             <span className="text-[10px] font-medium text-muted-foreground text-center">
               Set
             </span>
-            {!exercise.exercise.isBodyweight && (
+            {!exercise.isBodyweight && (
               <span className="text-[10px] font-medium text-muted-foreground text-center">
                 {exercise.weightUnit === "kg" ? "kg" : "lbs"}
               </span>
             )}
             <span className="text-[10px] font-medium text-muted-foreground text-center">
-              Reps
+              {exercise.trackDuration ? "Sec" : "Reps"}
             </span>
             <span className="text-[10px] font-medium text-muted-foreground text-center">
               RPE
@@ -231,7 +231,8 @@ export function LiveExerciseCard({
                     previousSet={previousSets?.find(
                       (p) => p.setNumber === set.setNumber,
                     )}
-                    isBodyweight={exercise.exercise.isBodyweight}
+                    isBodyweight={exercise.isBodyweight}
+                    trackDuration={exercise.trackDuration}
                     weightUnit={exercise.weightUnit ?? "lbs"}
                     onComplete={() => onStartRest(exercise.restSeconds)}
                     onDelete={() =>
@@ -240,7 +241,7 @@ export function LiveExerciseCard({
                     onDuplicate={() =>
                       addSet.mutate({
                         exerciseId: exercise.id,
-                        isBodyweight: exercise.exercise.isBodyweight,
+                        isBodyweight: exercise.isBodyweight,
                         setCount: exercise.sets.length,
                         weight: set.weight,
                         reps: set.reps,
@@ -258,7 +259,7 @@ export function LiveExerciseCard({
               onClick={() =>
                 addSet.mutate({
                   exerciseId: exercise.id,
-                  isBodyweight: exercise.exercise.isBodyweight,
+                  isBodyweight: exercise.isBodyweight,
                   setCount: exercise.sets.length,
                 })
               }

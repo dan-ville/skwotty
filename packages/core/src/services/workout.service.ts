@@ -42,6 +42,8 @@ interface WorkoutExerciseRow {
   is_warmup: number;
   rest_seconds: number | null;
   weight_unit: string;
+  is_bodyweight: number;
+  track_duration: number;
 }
 
 interface WorkoutSetRow {
@@ -139,6 +141,8 @@ function mapWorkoutExerciseRow(row: WorkoutExerciseRow, exercise: ExerciseRow | 
     isWarmup: !!row.is_warmup,
     restSeconds: row.rest_seconds,
     weightUnit: row.weight_unit,
+    isBodyweight: !!row.is_bodyweight,
+    trackDuration: !!row.track_duration,
     exercise: exercise ? mapExerciseRow(exercise) : null,
     sets: sets.map(mapSetRow),
   };
@@ -419,6 +423,8 @@ export function createWorkoutService(db: AsyncDatabase) {
             isWarmup: !!we.is_warmup,
             restSeconds: we.rest_seconds,
             weightUnit: we.weight_unit,
+            isBodyweight: !!we.is_bodyweight,
+            trackDuration: !!we.track_duration,
             exercise: {
               id: we.exercise_id,
               name: we.exercise_name,
@@ -666,8 +672,8 @@ export function createWorkoutService(db: AsyncDatabase) {
       const numSets = input.sets || 3;
 
       await db.execute(
-        `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, is_warmup)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO workout_exercises (id, workout_id, exercise_id, "order", superset_group, notes, is_warmup, is_bodyweight)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           weId,
           workoutId,
@@ -676,6 +682,7 @@ export function createWorkoutService(db: AsyncDatabase) {
           input.supersetGroup ?? null,
           input.notes || "",
           input.isWarmup ? 1 : 0,
+          exercise.is_bodyweight ? 1 : 0,
         ]
       );
 
@@ -714,6 +721,8 @@ export function createWorkoutService(db: AsyncDatabase) {
       if (input.notes !== undefined) { setClauses.push("notes = ?"); params.push(input.notes); }
       if (input.restSeconds !== undefined) { setClauses.push("rest_seconds = ?"); params.push(input.restSeconds); }
       if (input.weightUnit !== undefined) { setClauses.push("weight_unit = ?"); params.push(input.weightUnit); }
+      if (input.isBodyweight !== undefined) { setClauses.push("is_bodyweight = ?"); params.push(input.isBodyweight ? 1 : 0); }
+      if (input.trackDuration !== undefined) { setClauses.push("track_duration = ?"); params.push(input.trackDuration ? 1 : 0); }
 
       if (setClauses.length > 0) {
         params.push(exerciseId);

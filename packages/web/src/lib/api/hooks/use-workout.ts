@@ -106,6 +106,7 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
                   reps: vars.reps ?? null,
                   rpe: vars.rpe ?? null,
                   rir: null,
+                  durationSec: null,
                   completed: false,
                   isBodyweight: vars.isBodyweight,
                 },
@@ -183,6 +184,8 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
           isWarmup: vars.isWarmup ?? false,
           restSeconds: null,
           weightUnit: "lbs",
+          isBodyweight: vars.exerciseInfo.isBodyweight ?? false,
+          trackDuration: false,
           exercise: {
             id: vars.exerciseInfo.id,
             name: vars.exerciseInfo.name,
@@ -198,6 +201,7 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
               reps: null,
               rpe: null,
               rir: null,
+              durationSec: null,
               completed: false,
               isBodyweight: vars.exerciseInfo.isBodyweight ?? false,
             },
@@ -233,6 +237,12 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
               }),
               ...(vars.data.notes !== undefined && {
                 notes: vars.data.notes,
+              }),
+              ...(vars.data.isBodyweight !== undefined && {
+                isBodyweight: vars.data.isBodyweight,
+              }),
+              ...(vars.data.trackDuration !== undefined && {
+                trackDuration: vars.data.trackDuration,
               }),
             }
           : ex,

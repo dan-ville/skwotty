@@ -94,6 +94,34 @@ export function LiveExerciseSettingsPanel({
             ))}
           </div>
         </div>
+        <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground cursor-pointer">
+          <input
+            type="checkbox"
+            checked={exercise.isBodyweight}
+            onChange={(e) =>
+              updateExerciseSettings.mutate({
+                exerciseEntryId: exercise.id,
+                data: { isBodyweight: e.target.checked },
+              })
+            }
+            className="h-4 w-4 rounded border-border accent-primary"
+          />
+          Bodyweight
+        </label>
+        <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground cursor-pointer">
+          <input
+            type="checkbox"
+            checked={exercise.trackDuration}
+            onChange={(e) =>
+              updateExerciseSettings.mutate({
+                exerciseEntryId: exercise.id,
+                data: { trackDuration: e.target.checked },
+              })
+            }
+            className="h-4 w-4 rounded border-border accent-primary"
+          />
+          Duration
+        </label>
       </div>
     </div>
   )

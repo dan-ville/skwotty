@@ -105,6 +105,37 @@ export function MobileSettingsDrawer({
               ))}
             </div>
           </div>
+
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={exercise.isBodyweight}
+                onChange={(e) =>
+                  updateExerciseSettings.mutate({
+                    exerciseEntryId: exercise.id,
+                    data: { isBodyweight: e.target.checked },
+                  })
+                }
+                className="h-5 w-5 rounded border-border accent-primary"
+              />
+              Bodyweight
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={exercise.trackDuration}
+                onChange={(e) =>
+                  updateExerciseSettings.mutate({
+                    exerciseEntryId: exercise.id,
+                    data: { trackDuration: e.target.checked },
+                  })
+                }
+                className="h-5 w-5 rounded border-border accent-primary"
+              />
+              Duration
+            </label>
+          </div>
         </div>
       </SheetContent>
     </Sheet>

@@ -12,6 +12,7 @@ export type SetData = {
   reps: number | null;
   rpe: number | null;
   rir: number | null;
+  durationSec: number | null;
   completed: boolean;
   isBodyweight: boolean;
 };
@@ -24,6 +25,8 @@ export type WorkoutExerciseData = {
   isWarmup: boolean;
   restSeconds: number | null;
   weightUnit: string;
+  isBodyweight: boolean;
+  trackDuration: boolean;
   exercise: {
     id: string;
     name: string;
@@ -220,7 +223,7 @@ export type UserSettings = {
 // ── Mutation input types ──
 
 export type UpdateSetInput = Partial<
-  Pick<SetData, "weight" | "reps" | "rpe" | "rir" | "completed" | "setType">
+  Pick<SetData, "weight" | "reps" | "rpe" | "rir" | "durationSec" | "completed" | "setType">
 >;
 
 export type AddSetInput = {
@@ -242,6 +245,8 @@ export type UpdateExerciseSettingsInput = {
   restSeconds?: number | null;
   weightUnit?: string;
   notes?: string;
+  isBodyweight?: boolean;
+  trackDuration?: boolean;
 };
 
 export type PreviousSetData = {

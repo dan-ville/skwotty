@@ -103,7 +103,7 @@ export function EditableExerciseCard({
       <div className="border-t border-border px-2 pb-3">
         <div className="flex items-center gap-2 px-2 py-2 text-xs font-medium text-muted-foreground min-w-0">
           <span className="w-8 shrink-0 text-center">Set</span>
-          {!exercise.exercise.isBodyweight && (
+          {!exercise.isBodyweight && (
             <span className="flex-1 min-w-0 text-center">Weight</span>
           )}
           <span className="mx-2 shrink-0" />
@@ -129,14 +129,14 @@ export function EditableExerciseCard({
                   set={set}
                   exerciseId={exercise.id}
                   workoutId={workoutId}
-                  isBodyweight={exercise.exercise.isBodyweight}
+                  isBodyweight={exercise.isBodyweight}
                   onDelete={() =>
                     deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })
                   }
                   onDuplicate={() =>
                     addSet.mutate({
                       exerciseId: exercise.id,
-                      isBodyweight: exercise.exercise.isBodyweight,
+                      isBodyweight: exercise.isBodyweight,
                       setCount: exercise.sets.length,
                       weight: set.weight,
                       reps: set.reps,
@@ -154,7 +154,7 @@ export function EditableExerciseCard({
             onClick={() =>
               addSet.mutate({
                 exerciseId: exercise.id,
-                isBodyweight: exercise.exercise.isBodyweight,
+                isBodyweight: exercise.isBodyweight,
                 setCount: exercise.sets.length,
               })
             }

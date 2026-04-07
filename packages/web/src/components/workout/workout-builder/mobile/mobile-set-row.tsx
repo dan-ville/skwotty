@@ -17,6 +17,7 @@ export function MobileSetRow({
   onDelete,
   onDuplicate,
   isBodyweight,
+  trackDuration,
   weightUnit,
 }: {
   set: SetData
@@ -27,11 +28,13 @@ export function MobileSetRow({
   onDelete: () => void
   onDuplicate: () => void
   isBodyweight: boolean
+  trackDuration?: boolean
   weightUnit: string
 }) {
   const { toast } = useToast()
   const [weight, setWeight] = useState(set.weight ?? 0)
   const [reps, setReps] = useState(set.reps ?? 0)
+  const [durationSec, setDurationSec] = useState(set.durationSec ?? 0)
   const [rpe, setRpe] = useState<number | null>(set.rpe)
 
   const { updateSet } = useWorkout(workoutId, {
@@ -151,24 +154,45 @@ export function MobileSetRow({
           step={2.5}
         />
       )}
-      <input
-        type="number"
-        value={reps || ""}
-        onChange={(e) => setReps(parseInt(e.target.value) || 0)}
-        onBlur={() => {
-          if (reps !== set.reps)
-            updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
-        }}
-        onPointerDown={(e) => e.stopPropagation()}
-        className={cn(
-          "h-10 w-full min-w-0 bg-transparent px-1 text-center font-mono text-sm outline-none border-b transition-colors",
-          set.completed
-            ? "border-success/30"
-            : "border-transparent focus:border-primary",
-        )}
-        placeholder="reps"
-        min={1}
-      />
+      {trackDuration ? (
+        <input
+          type="number"
+          value={durationSec || ""}
+          onChange={(e) => setDurationSec(parseInt(e.target.value) || 0)}
+          onBlur={() => {
+            if (durationSec !== set.durationSec)
+              updateSet.mutate({ exerciseId, setId: set.id, data: { durationSec } })
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className={cn(
+            "h-10 w-full min-w-0 bg-transparent px-1 text-center font-mono text-sm outline-none border-b transition-colors",
+            set.completed
+              ? "border-success/30"
+              : "border-transparent focus:border-primary",
+          )}
+          placeholder="sec"
+          min={0}
+        />
+      ) : (
+        <input
+          type="number"
+          value={reps || ""}
+          onChange={(e) => setReps(parseInt(e.target.value) || 0)}
+          onBlur={() => {
+            if (reps !== set.reps)
+              updateSet.mutate({ exerciseId, setId: set.id, data: { reps } })
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          className={cn(
+            "h-10 w-full min-w-0 bg-transparent px-1 text-center font-mono text-sm outline-none border-b transition-colors",
+            set.completed
+              ? "border-success/30"
+              : "border-transparent focus:border-primary",
+          )}
+          placeholder="reps"
+          min={1}
+        />
+      )}
       <RpePickerCompact
         value={rpe}
         onChange={(v) => {

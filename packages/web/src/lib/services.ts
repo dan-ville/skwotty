@@ -60,6 +60,7 @@ function adaptSet(raw: any): SetData {
     reps: raw.reps,
     rpe: raw.rpe,
     rir: raw.rir,
+    durationSec: raw.durationSec ?? null,
     completed: !!raw.completed,
     isBodyweight: !!raw.isBodyweight,
   }
@@ -74,6 +75,8 @@ function adaptWorkoutExercise(raw: any): WorkoutExerciseData {
     isWarmup: !!raw.isWarmup,
     restSeconds: raw.restSeconds,
     weightUnit: raw.weightUnit || "lbs",
+    isBodyweight: !!raw.isBodyweight,
+    trackDuration: !!raw.trackDuration,
     exercise: {
       id: raw.exercise?.id ?? raw.exerciseId,
       name: raw.exercise?.name ?? "",

@@ -34,6 +34,7 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
   workout_exercises: new Set([
     "id", "workout_id", "exercise_id", "order", "superset_group",
     "notes", "is_warmup", "rest_seconds", "weight_unit",
+    "is_bodyweight", "track_duration",
   ]),
   workout_sets: new Set([
     "id", "workout_exercise_id", "set_number", "set_type", "weight",
