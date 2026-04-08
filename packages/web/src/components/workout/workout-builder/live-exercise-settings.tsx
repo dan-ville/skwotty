@@ -3,6 +3,7 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
 import { useWorkout, type WorkoutExerciseData } from "@/lib/api"
+import { Switch } from "@/components/ui/switch"
 
 export function LiveExerciseSettingsPanel({
   exercise,
@@ -94,31 +95,29 @@ export function LiveExerciseSettingsPanel({
             ))}
           </div>
         </div>
-        <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground cursor-pointer">
-          <input
-            type="checkbox"
+        <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground cursor-pointer">
+          <Switch
+            size="sm"
             checked={exercise.isBodyweight}
-            onChange={(e) =>
+            onCheckedChange={(checked) =>
               updateExerciseSettings.mutate({
                 exerciseEntryId: exercise.id,
-                data: { isBodyweight: e.target.checked },
+                data: { isBodyweight: !!checked },
               })
             }
-            className="h-4 w-4 rounded border-border accent-primary"
           />
           Bodyweight
         </label>
-        <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground cursor-pointer">
-          <input
-            type="checkbox"
+        <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground cursor-pointer">
+          <Switch
+            size="sm"
             checked={exercise.trackDuration}
-            onChange={(e) =>
+            onCheckedChange={(checked) =>
               updateExerciseSettings.mutate({
                 exerciseEntryId: exercise.id,
-                data: { trackDuration: e.target.checked },
+                data: { trackDuration: !!checked },
               })
             }
-            className="h-4 w-4 rounded border-border accent-primary"
           />
           Duration
         </label>

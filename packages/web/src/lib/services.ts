@@ -90,7 +90,8 @@ function adaptWorkoutExercise(raw: any): WorkoutExerciseData {
 /** DB stores UTC timestamps without 'Z' suffix — ensure they parse as UTC */
 function utc(ts: string | null | undefined): string | null {
   if (!ts) return null;
-  return ts.endsWith("Z") ? ts : ts.replace(" ", "T") + "Z";
+  if (ts.endsWith("Z")) return ts;
+  return ts.replace(" ", "T") + "Z";
 }
 
 function adaptWorkoutData(raw: any): WorkoutData {
@@ -265,10 +266,12 @@ export function createLocalServices(sq: SQLocal, userId: string) {
     },
 
     async updateExerciseSettings(workoutId: string, exerciseEntryId: string, input: UpdateExerciseSettingsInput): Promise<void> {
-      await coreWorkouts.updateExercise(userId, workoutId, exerciseEntryId, {
+      await (coreWorkouts as any).updateExercise(userId, workoutId, exerciseEntryId, {
         restSeconds: input.restSeconds,
         weightUnit: input.weightUnit,
         notes: input.notes,
+        isBodyweight: input.isBodyweight,
+        trackDuration: input.trackDuration,
       })
     },
 

@@ -3,6 +3,7 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
 import { useWorkout, type WorkoutExerciseData } from "@/lib/api"
+import { Switch } from "@/components/ui/switch"
 import {
   Sheet,
   SheetContent,
@@ -106,32 +107,28 @@ export function MobileSettingsDrawer({
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground cursor-pointer">
-              <input
-                type="checkbox"
+              <Switch
                 checked={exercise.isBodyweight}
-                onChange={(e) =>
+                onCheckedChange={(checked) =>
                   updateExerciseSettings.mutate({
                     exerciseEntryId: exercise.id,
-                    data: { isBodyweight: e.target.checked },
+                    data: { isBodyweight: !!checked },
                   })
                 }
-                className="h-5 w-5 rounded border-border accent-primary"
               />
               Bodyweight
             </label>
             <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground cursor-pointer">
-              <input
-                type="checkbox"
+              <Switch
                 checked={exercise.trackDuration}
-                onChange={(e) =>
+                onCheckedChange={(checked) =>
                   updateExerciseSettings.mutate({
                     exerciseEntryId: exercise.id,
-                    data: { trackDuration: e.target.checked },
+                    data: { trackDuration: !!checked },
                   })
                 }
-                className="h-5 w-5 rounded border-border accent-primary"
               />
               Duration
             </label>

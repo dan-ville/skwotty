@@ -100,6 +100,27 @@ async function initDatabaseManually(sq: SQLocal, deviceUserId: string): Promise<
     console.log("Applied migration v3: bodyweight + duration per workout exercise")
   }
 
+  // Normalize non-ISO timestamps (e.g. "26 Feb 2026, 17:51" from imports)
+  // Runs every init — only touches rows that don't match ISO format
+  {
+    const badStarted = await sq.sql`SELECT id, started_at FROM workouts WHERE started_at IS NOT NULL AND started_at NOT LIKE '____-__-__%'`
+    for (const row of badStarted as any[]) {
+      const parsed = new Date(row.started_at)
+      if (!isNaN(parsed.getTime())) {
+        const iso = parsed.toISOString().replace("T", " ").replace("Z", "").slice(0, 19)
+        await sq.exec(`UPDATE workouts SET started_at = ? WHERE id = ?`, [iso, row.id])
+      }
+    }
+    const badCompleted = await sq.sql`SELECT id, completed_at FROM workouts WHERE completed_at IS NOT NULL AND completed_at NOT LIKE '____-__-__%'`
+    for (const row of badCompleted as any[]) {
+      const parsed = new Date(row.completed_at)
+      if (!isNaN(parsed.getTime())) {
+        const iso = parsed.toISOString().replace("T", " ").replace("Z", "").slice(0, 19)
+        await sq.exec(`UPDATE workouts SET completed_at = ? WHERE id = ?`, [iso, row.id])
+      }
+    }
+  }
+
   // Create device user if doesn't exist
   const existingUser = await sq.sql`SELECT id FROM users WHERE id = ${deviceUserId}`
   if (existingUser.length === 0) {
