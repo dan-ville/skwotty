@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
 import { useWorkout, type WorkoutExerciseData } from "@/lib/api"
 import { Switch } from "@/components/ui/switch"
+import { NotesTextarea } from "@/components/ui/notes-textarea"
 import {
   Sheet,
   SheetContent,
@@ -27,6 +28,7 @@ export function MobileSettingsDrawer({
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
 
+  const [notes, setNotes] = useState(exercise.notes ?? "")
   const totalRest = exercise.restSeconds ?? 0
   const [restMin, setRestMin] = useState(Math.floor(totalRest / 60))
   const [restSec, setRestSec] = useState(totalRest % 60)
@@ -48,6 +50,26 @@ export function MobileSettingsDrawer({
           <SheetTitle>Exercise Settings</SheetTitle>
         </SheetHeader>
         <div className="space-y-4 p-4">
+          <div>
+            <label className="text-sm font-medium text-muted-foreground mb-1.5 block">
+              Notes
+            </label>
+            <NotesTextarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              variant="panel"
+              rows={3}
+              onBlur={() => {
+                if (notes !== (exercise.notes ?? "")) {
+                  updateExerciseSettings.mutate({
+                    exerciseEntryId: exercise.id,
+                    data: { notes },
+                  })
+                }
+              }}
+            />
+          </div>
+
           <div className="flex items-center gap-3">
             <label className="text-sm font-medium text-muted-foreground w-12">
               Rest

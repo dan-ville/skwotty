@@ -130,6 +130,7 @@ export const workoutBuilderFormSchema = z.object({
         exerciseName: z.string(),
         equipment: z.string(),
         isBodyweight: z.boolean(),
+        weightUnit: z.string().optional(),
         order: z.number(),
         restSeconds: z.number().min(0),
         supersetGroup: z.number().nullable(),

@@ -923,9 +923,11 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                 type="text"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                onBlur={() => {
-                  if (editName.trim() && editName !== data.name)
-                    api.workouts.update(workoutId!, { name: editName.trim() })
+                onBlur={async () => {
+                  if (editName.trim() && editName !== data.name) {
+                    const updated = await api.workouts.update(workoutId!, { name: editName.trim() })
+                    queryClient.setQueryData(queryKeys.workouts.detail(workoutId!), updated)
+                  }
                 }}
                 className="w-full rounded-lg border border-border bg-secondary px-3 py-1.5 text-xl font-bold outline-none focus:border-primary"
               />

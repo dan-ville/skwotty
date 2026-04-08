@@ -66,6 +66,16 @@ export function ExercisePickerModal({
               <p className="mt-1 text-sm text-muted-foreground/70">
                 Try a different search term or create a custom exercise
               </p>
+              {onCreateNew && (
+                <button
+                  type="button"
+                  onClick={onCreateNew}
+                  className="mt-4 flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Create "{searchQuery.trim() || "New Exercise"}"
+                </button>
+              )}
             </div>
           ) : (
             exercises.map((ex) => (

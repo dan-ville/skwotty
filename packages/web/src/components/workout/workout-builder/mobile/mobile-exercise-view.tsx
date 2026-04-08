@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils"
 import { MobileSetRow } from "./mobile-set-row"
 import { MobileSettingsDrawer } from "./mobile-settings-drawer"
+import { NotesTextarea } from "@/components/ui/notes-textarea"
 
 export function MobileExerciseView({
   exercise,
@@ -120,8 +121,7 @@ export function MobileExerciseView({
 
       {/* Inline notes + rest timer */}
       <div className="px-4 pb-2 space-y-1">
-        <input
-          type="text"
+        <NotesTextarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           onBlur={() => {
@@ -132,9 +132,6 @@ export function MobileExerciseView({
               })
             }
           }}
-          placeholder="Add notes..."
-          maxLength={250}
-          className="w-full bg-transparent text-sm text-muted-foreground placeholder:text-muted-foreground/40 outline-none truncate"
         />
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Timer className="h-3.5 w-3.5" />

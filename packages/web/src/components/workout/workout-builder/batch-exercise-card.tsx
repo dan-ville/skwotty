@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils"
 import { supersetColors } from "../constants"
 import { BatchSetRows } from "./batch-set-rows"
+import { NotesTextarea } from "@/components/ui/notes-textarea"
 import type { WorkoutBuilderFormData } from "./types"
 
 export function BatchExerciseCard({
@@ -177,23 +178,27 @@ export function BatchExerciseCard({
 
       {/* Inline notes + rest timer */}
       <div className="px-4 space-y-1">
-        <input
-          type="text"
-          {...register(`exercises.${index}.notes`)}
-          placeholder="Add notes..."
-          maxLength={250}
-          className="w-full bg-transparent text-sm text-muted-foreground placeholder:text-muted-foreground/40 outline-none truncate"
+        <NotesTextarea
+          value={watch(`exercises.${index}.notes`) ?? ""}
+          onChange={(e) => setValue(`exercises.${index}.notes`, e.target.value)}
         />
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Timer className="h-3.5 w-3.5" />
           <span className="font-mono">
-            Rest: {item.restSeconds ? `${Math.floor(item.restSeconds / 60)}m ${item.restSeconds % 60}s` : "Off"}
+            Rest:{" "}
+            {item.restSeconds
+              ? `${Math.floor(item.restSeconds / 60)}m ${item.restSeconds % 60}s`
+              : "Off"}
           </span>
         </div>
       </div>
 
       <div className="px-4 pb-4">
-        <BatchSetRows exerciseIndex={index} isBodyweight={item.isBodyweight} weightUnit={item.weightUnit ?? "lbs"} />
+        <BatchSetRows
+          exerciseIndex={index}
+          isBodyweight={item.isBodyweight}
+          weightUnit={item.weightUnit ?? "lbs"}
+        />
       </div>
     </div>
   )
