@@ -252,6 +252,7 @@ export function BottomNav() {
     queryFn: () => api.workouts.list(),
     staleTime: 5_000,
     refetchOnWindowFocus: true,
+    enabled: !!localStorage.getItem("skwotty_session"),
   })
   const activeWorkout = workouts?.find((w) => w.status === "in_progress")
   const isOnLivePage = pathname?.includes("/live")

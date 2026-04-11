@@ -4,14 +4,24 @@ import { AppSidebar, BottomNav, TopBar } from "@/components/layout/nav"
 import { ToastProvider } from "@/components/ui/toast"
 import { CommandPalette } from "@/components/plugins/CommandPalette"
 import { PluginManagerProvider } from "@/plugins/context"
-import { createRemoteServices } from "@/lib/services"
+import { createRemoteServices, isAuthenticated } from "@/lib/services"
 import { initApi } from "@/lib/api"
 import { useState, useEffect } from "react"
 import type { LocalServices } from "@/lib/services"
 
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     initApi()
+    // Allow the account page without auth (it handles login)
+    if (location.pathname === "/account") return
+    // Redirect to account page if not authenticated
+    if (!isAuthenticated()) {
+      throw new Error("REDIRECT_TO_ACCOUNT")
+    }
+  },
+  onError: () => {
+    // TanStack Router catches beforeLoad errors — redirect to /account
+    window.location.href = "/account"
   },
   component: AppLayout,
 })

@@ -43,13 +43,21 @@ export function getApiBaseUrl() {
   return API_BASE_URL
 }
 
+class NotAuthenticatedError extends Error {
+  constructor() { super("Not authenticated") }
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const sessionId = getSessionId()
+  if (!sessionId) {
+    throw new NotAuthenticatedError()
+  }
+
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      ...(sessionId ? { Authorization: `Bearer ${sessionId}` } : {}),
+      Authorization: `Bearer ${sessionId}`,
       ...init?.headers,
     },
   })
@@ -63,6 +71,10 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return json.data as T
+}
+
+export function isAuthenticated(): boolean {
+  return !!getSessionId()
 }
 
 function qs(params: Record<string, string | number | undefined | null>): string {

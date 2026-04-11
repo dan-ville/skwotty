@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { queryKeys } from "../keys";
 import { api } from "../client";
+import { isAuthenticated } from "../../services";
 import type { WorkoutListItem, CreateWorkoutInput } from "../types";
 
 export function useWorkouts() {
@@ -11,6 +12,7 @@ export function useWorkouts() {
   const query = useQuery<WorkoutListItem[]>({
     queryKey: queryKeys.workouts.all,
     queryFn: () => api.workouts.list(),
+    enabled: isAuthenticated(),
   });
 
   function hasActiveWorkout(): boolean {
