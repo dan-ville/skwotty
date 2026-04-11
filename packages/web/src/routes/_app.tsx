@@ -27,12 +27,13 @@ function AppLayout() {
 }
 
 function AppShell() {
-  const sessionId = typeof window !== "undefined" ? localStorage.getItem("skwotty_session") : null
+  const userJson = typeof window !== "undefined" ? localStorage.getItem("skwotty_user") : null
+  const user = userJson ? JSON.parse(userJson) : null
 
   return (
     <ToastProvider>
       <SidebarProvider>
-        <AppSidebar user={{ name: "User" }} />
+        <AppSidebar user={{ name: user?.name || user?.email || "User", email: user?.email }} />
         <div className="flex flex-1 flex-col">
           <TopBar />
           <main className="flex-1 pb-20 md:pb-0 overflow-x-hidden">

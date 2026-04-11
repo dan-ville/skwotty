@@ -1,75 +1,67 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useState, useCallback, useEffect } from "react"
-import { useSync } from "@/lib/sync/sync-context"
-import { getSyncServerUrl, getGoogleClientId } from "@/lib/sync/config"
-import type { SyncAccount } from "@skwotty/core"
+import { useState, useEffect } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { getApiBaseUrl, setSessionId } from "@/lib/services"
 
 export const Route = createFileRoute("/_app/account")({
   component: AccountPage,
 })
 
-function AccountPage() {
-  const { account, isEnabled, state, lastSyncTime, syncNow, disconnect, connect } = useSync()
+function getGoogleClientId(): string | undefined {
+  return (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || undefined
+}
 
-  if (isEnabled && account) {
-    return <ConnectedView account={account} state={state} lastSyncTime={lastSyncTime} syncNow={syncNow} disconnect={disconnect} />
+function AccountPage() {
+  const sessionId = localStorage.getItem("skwotty_session")
+  const userJson = localStorage.getItem("skwotty_user")
+  const user = userJson ? JSON.parse(userJson) : null
+
+  if (sessionId && user) {
+    return <ConnectedView user={user} />
   }
 
-  return <AuthView connect={connect} />
+  return <AuthView />
 }
 
 // ── Connected view ──
 
-function ConnectedView({
-  account,
-  state,
-  lastSyncTime,
-  syncNow,
-  disconnect,
-}: {
-  account: SyncAccount
-  state: string
-  lastSyncTime: string | null
-  syncNow: () => Promise<void>
-  disconnect: () => Promise<void>
-}) {
+function ConnectedView({ user }: { user: { id: string; email: string; name?: string } }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  async function handleLogout() {
+    try {
+      await fetch(`${getApiBaseUrl()}/v1/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("skwotty_session")}` },
+      })
+    } catch {}
+    setSessionId(null)
+    localStorage.removeItem("skwotty_user")
+    queryClient.clear()
+    navigate({ to: "/account" })
+  }
+
   return (
     <div className="mx-auto max-w-md p-6 space-y-6">
-      <h1 className="text-2xl font-bold">Sync Account</h1>
+      <h1 className="text-2xl font-bold">Account</h1>
 
       <div className="rounded-xl border border-border bg-card p-6 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-lg">
-            {"\u2601\uFE0F"}
+          <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-lg font-bold">
+            {(user.name || user.email || "U").charAt(0).toUpperCase()}
           </div>
           <div>
-            <p className="font-medium">Sync enabled</p>
-            <p className="text-sm text-muted-foreground">
-              {account.email && <span className="block">{account.email}</span>}
-              {state === "syncing" ? "Syncing..." : state === "error" ? "Sync error" : "Your data syncs across devices"}
-            </p>
+            <p className="font-medium">{user.name || "User"}</p>
+            <p className="text-sm text-muted-foreground">{user.email}</p>
           </div>
         </div>
 
-        {lastSyncTime && (
-          <p className="text-sm text-muted-foreground">
-            Last synced: {new Date(lastSyncTime).toLocaleTimeString()}
-          </p>
-        )}
-
         <button
-          onClick={() => syncNow()}
-          disabled={state === "syncing"}
-          className="w-full rounded-lg border border-border px-4 py-2 text-sm hover:bg-secondary transition-colors disabled:opacity-50"
-        >
-          {state === "syncing" ? "Syncing..." : "Sync Now"}
-        </button>
-
-        <button
-          onClick={() => disconnect()}
+          onClick={handleLogout}
           className="w-full rounded-lg border border-destructive/30 px-4 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
         >
-          Disconnect & Logout
+          Log Out
         </button>
       </div>
     </div>
@@ -80,28 +72,24 @@ function ConnectedView({
 
 type AuthMode = "login" | "signup"
 
-function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void> }) {
+function AuthView() {
   const [mode, setMode] = useState<AuthMode>("login")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
 
-  const serverUrl = getSyncServerUrl()
+  const apiUrl = getApiBaseUrl()
   const googleClientId = getGoogleClientId()
 
-  const handleConnect = useCallback(async (userId: string, sessionId: string, userEmail?: string, userName?: string) => {
-    await connect({
-      serverUrl,
-      sessionId,
-      userId,
-      deviceId: crypto.randomUUID(),
-      email: userEmail || "",
-      name: userName || "",
-    })
+  async function handleAuthSuccess(sessionId: string, user: { id: string; email: string; name?: string | null }) {
+    setSessionId(sessionId)
+    localStorage.setItem("skwotty_user", JSON.stringify(user))
+    queryClient.clear()
     navigate({ to: "/dashboard" })
-  }, [connect, serverUrl, navigate])
+  }
 
   // Handle Google OAuth redirect return
   useEffect(() => {
@@ -112,31 +100,26 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
     const accessToken = params.get("access_token")
     if (!accessToken) return
 
-    // Clear the hash immediately
     window.history.replaceState(null, "", window.location.pathname + window.location.search)
 
     setLoading(true)
     ;(async () => {
       try {
-        console.log("[Auth] Got Google token from redirect, exchanging with sync server...")
-        const res = await fetch(`${serverUrl}/auth/oauth/google`, {
+        const res = await fetch(`${apiUrl}/v1/auth/google`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ access_token: accessToken }),
+          body: JSON.stringify({ token: accessToken }),
         })
 
         if (!res.ok) {
           const data = await res.json().catch(() => ({}))
-          throw new Error((data as any).error || `Google auth failed: ${res.status}`)
+          throw new Error((data as any).error?.message || `Google auth failed: ${res.status}`)
         }
 
-        const { userId, sessionId, email: userEmail, name } = (await res.json()) as {
-          userId: string; sessionId: string; email: string; name?: string
-        }
-        console.log("[Auth] Got session, connecting...", { userId, email: userEmail, name })
-        await handleConnect(userId, sessionId, userEmail, name)
+        const { data } = await res.json()
+        await handleAuthSuccess(data.sessionId, data.user)
       } catch (err) {
-        console.error("[Auth] Error:", err)
+        console.error("[Auth] Google error:", err)
         setError(err instanceof Error ? err.message : "Google sign-in failed")
       } finally {
         setLoading(false)
@@ -150,8 +133,8 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
     setError(null)
 
     try {
-      const endpoint = mode === "signup" ? "/auth/signup" : "/auth/login"
-      const res = await fetch(`${serverUrl}${endpoint}`, {
+      const endpoint = mode === "signup" ? "/v1/auth/signup" : "/v1/auth/login"
+      const res = await fetch(`${apiUrl}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -159,11 +142,11 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        throw new Error((data as any).error || `Request failed: ${res.status}`)
+        throw new Error((data as any).error?.message || `Request failed: ${res.status}`)
       }
 
-      const { userId, sessionId, email: userEmail } = (await res.json()) as { userId: string; sessionId: string; email: string }
-      await handleConnect(userId, sessionId, userEmail)
+      const { data } = await res.json()
+      await handleAuthSuccess(data.sessionId, data.user)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong")
     } finally {
@@ -188,13 +171,10 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
     <div className="mx-auto max-w-md p-6 space-y-6">
       <h1 className="text-2xl font-bold">{mode === "login" ? "Log In" : "Create Account"}</h1>
       <p className="text-muted-foreground text-sm">
-        {mode === "login"
-          ? "Sign in to sync your workout data across devices."
-          : "Create an account to sync your workout data across devices. Your data stays on your device \u2014 sync is optional."}
+        Sign in to access your workout data.
       </p>
 
       <div className="rounded-xl border border-border bg-card p-6 space-y-4">
-        {/* Google OAuth */}
         {googleClientId && (
           <button
             type="button"
@@ -221,7 +201,6 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
           </div>
         </div>
 
-        {/* Email/password form */}
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block text-sm font-medium mb-1">Email</label>
@@ -242,9 +221,9 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={8}
+              minLength={6}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              placeholder="Min 8 characters"
+              placeholder="Min 6 characters"
             />
           </div>
 
@@ -261,7 +240,6 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
           </button>
         </form>
 
-        {/* Toggle login/signup */}
         <p className="text-center text-sm text-muted-foreground">
           {mode === "login" ? (
             <>
