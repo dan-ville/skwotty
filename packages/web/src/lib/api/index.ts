@@ -12,4 +12,5 @@ export {
   useAnalytics,
   useUser,
   usePreviousExercise,
+  useApiKeys,
 } from "./hooks";

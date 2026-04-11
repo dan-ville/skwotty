@@ -1,20 +1,7 @@
 /**
- * Local service layer — wraps @skwotty/core async services with the SQLocal adapter.
- * Binds userId at creation time so hooks don't need to pass it.
- * Adapts method names and signatures to match the existing hook API surface.
+ * Remote service layer — wraps the Skwotty API with fetch calls.
+ * Same interface as the old local services so hooks don't need to change.
  */
-import type { SQLocal } from "sqlocal"
-import { createSQLocalAdapter } from "./sqlocal-adapter"
-import {
-  createWorkoutService,
-  createExerciseService,
-  createTemplateService,
-  createUserService,
-  createAnalyticsService,
-  createCoachingService,
-  createProgramService,
-} from "@skwotty/core"
-import { maybeRecordSyncChange } from "./sync/sync-recorder"
 import type {
   Exercise,
   WorkoutData,
@@ -33,17 +20,66 @@ import type {
   UpdateExerciseSettingsInput,
 } from "./api/types"
 
-// ── Response shape adapters ──
-// Core services return richer objects (with userId, workoutExerciseId, etc.)
-// The web types expect a simpler shape. These adapters trim the response.
+const API_BASE_URL = import.meta.env.VITE_API_URL || "https://skwotty-api.dvillegaspro.workers.dev"
+
+function getSessionId(): string | null {
+  try {
+    const stored = localStorage.getItem("skwotty_session")
+    return stored || null
+  } catch {
+    return null
+  }
+}
+
+export function setSessionId(sessionId: string | null) {
+  if (sessionId) {
+    localStorage.setItem("skwotty_session", sessionId)
+  } else {
+    localStorage.removeItem("skwotty_session")
+  }
+}
+
+export function getApiBaseUrl() {
+  return API_BASE_URL
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const sessionId = getSessionId()
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(sessionId ? { Authorization: `Bearer ${sessionId}` } : {}),
+      ...init?.headers,
+    },
+  })
+
+  if (res.status === 204) return undefined as T
+
+  const json = await res.json()
+
+  if (!res.ok) {
+    throw new Error(json?.error?.message || `API error ${res.status}`)
+  }
+
+  return json.data as T
+}
+
+function qs(params: Record<string, string | number | undefined | null>): string {
+  const entries = Object.entries(params).filter(([, v]) => v != null && v !== "")
+  if (entries.length === 0) return ""
+  return "?" + entries.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&")
+}
+
+// ── Adapt API responses to match web types ──
 
 function adaptExercise(raw: any): Exercise {
   return {
     id: raw.id,
     name: raw.name,
     category: raw.category,
-    primaryMuscles: raw.primaryMuscles,
-    secondaryMuscles: raw.secondaryMuscles,
+    primaryMuscles: typeof raw.primaryMuscles === "string" ? raw.primaryMuscles : JSON.stringify(raw.primaryMuscles || []),
+    secondaryMuscles: typeof raw.secondaryMuscles === "string" ? raw.secondaryMuscles : JSON.stringify(raw.secondaryMuscles || []),
     equipment: raw.equipment,
     instructions: raw.instructions || "",
     isCustom: !!raw.isCustom,
@@ -87,27 +123,20 @@ function adaptWorkoutExercise(raw: any): WorkoutExerciseData {
   }
 }
 
-/** DB stores UTC timestamps without 'Z' suffix — ensure they parse as UTC */
-function utc(ts: string | null | undefined): string | null {
-  if (!ts) return null;
-  if (ts.endsWith("Z")) return ts;
-  return ts.replace(" ", "T") + "Z";
-}
-
 function adaptWorkoutData(raw: any): WorkoutData {
   return {
     id: raw.id,
     name: raw.name,
     description: raw.description || "",
     status: raw.status,
-    startedAt: utc(raw.startedAt),
-    completedAt: utc(raw.completedAt),
+    startedAt: raw.startedAt,
+    completedAt: raw.completedAt,
     durationSec: raw.durationSec,
     notes: raw.notes || "",
     bodyweight: raw.bodyweight,
-    lastUsedAt: raw.lastUsedAt,
+    lastUsedAt: raw.lastUsedAt ?? raw.createdAt,
     sourceWorkoutId: raw.sourceWorkoutId,
-    programWorkoutId: raw.programWorkoutId,
+    programWorkoutId: raw.programWorkoutId ?? null,
     exercises: (raw.exercises || []).map(adaptWorkoutExercise),
   }
 }
@@ -118,11 +147,11 @@ function adaptWorkoutListItem(raw: any): WorkoutListItem {
     name: raw.name,
     description: raw.description || "",
     status: raw.status,
-    startedAt: utc(raw.startedAt),
-    completedAt: utc(raw.completedAt),
+    startedAt: raw.startedAt,
+    completedAt: raw.completedAt,
     durationSec: raw.durationSec,
-    lastUsedAt: raw.lastUsedAt,
-    programWorkoutId: raw.programWorkoutId,
+    lastUsedAt: raw.lastUsedAt ?? raw.createdAt,
+    programWorkoutId: raw.programWorkoutId ?? null,
     sourceWorkoutId: raw.sourceWorkoutId,
     exercises: (raw.exercises || []).map((ex: any) => ({
       id: ex.id,
@@ -145,7 +174,7 @@ function adaptUserSettings(raw: any): UserSettings {
   return {
     id: raw.id,
     name: raw.name,
-    email: "",
+    email: raw.email || "",
     createdAt: raw.createdAt,
     unitSystem: raw.unitSystem,
     defaultRestSec: raw.defaultRestSec,
@@ -159,320 +188,202 @@ function adaptUserSettings(raw: any): UserSettings {
   }
 }
 
-export function createLocalServices(sq: SQLocal, userId: string) {
-  const db = createSQLocalAdapter(sq)
-  const coreExercises = createExerciseService(db)
-  const coreWorkouts = createWorkoutService(db)
-  const coreTemplates = createTemplateService(db)
-  const coreAnalytics = createAnalyticsService(db)
-  const coreProgramsSvc = createProgramService(db)
+// ── Service factories ──
 
-  // User service needs password deps — provide no-ops for local-first (no passwords)
-  const coreUser = createUserService(db, {
-    compare: async () => false,
-    hash: async (plain: string) => plain,
-  })
-
-  // Coaching service needs email deps — provide a no-op for local-first
-  const coreCoaching = createCoachingService(db, {
-    sendCoachingInviteEmail: async () => {},
-  })
-
-  // ── exercises — hooks call: list(filters?), create(input), remove(id) ──
+export function createRemoteServices() {
   const exercises = {
     async list(filters?: { search?: string; category?: string; muscle?: string; equipment?: string }): Promise<Exercise[]> {
-      const result = await coreExercises.list(userId, filters || {})
+      const result = await apiFetch<any[]>(`/v1/exercises${qs(filters || {})}`)
       return result.map(adaptExercise)
     },
-
     async create(input: CreateExerciseInput): Promise<Exercise> {
-      const result = await coreExercises.create(userId, input as any)
-      await maybeRecordSyncChange(db, "exercises", result.id, "INSERT", result as unknown as Record<string, unknown>)
+      const result = await apiFetch<any>("/v1/exercises", {
+        method: "POST",
+        body: JSON.stringify(input),
+      })
       return adaptExercise(result)
     },
-
     async remove(id: string): Promise<void> {
-      await coreExercises.delete(userId, id)
-      await maybeRecordSyncChange(db, "exercises", id, "DELETE")
+      await apiFetch<void>(`/v1/exercises/${id}`, { method: "DELETE" })
     },
   }
 
-  // ── workouts — hooks call many methods; all pre-bound to userId ──
   const workouts = {
     async list(status?: string): Promise<WorkoutListItem[]> {
-      const result = await coreWorkouts.listFast(userId, { status })
+      const result = await apiFetch<any[]>(`/v1/workouts${qs({ status, limit: "100" })}`)
       return result.map(adaptWorkoutListItem)
     },
-
     async getById(id: string): Promise<WorkoutData> {
-      const result = await coreWorkouts.getById(userId, id)
+      const result = await apiFetch<any>(`/v1/workouts/${id}`)
       return adaptWorkoutData(result)
     },
-
     async create(input: CreateWorkoutInput): Promise<WorkoutData> {
-      const result = await coreWorkouts.create(userId, input as any)
-      if (result) {
-        await maybeRecordSyncChange(db, "workouts", result.id, "INSERT", result as unknown as Record<string, unknown>)
-        // Also record child rows so they sync to other devices
-        for (const ex of result.exercises || []) {
-          await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
-          for (const set of ex.sets || []) {
-            await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
-          }
-        }
-      }
-      return adaptWorkoutData(result)
-    },
-
-    async update(id: string, input: UpdateWorkoutInput): Promise<WorkoutData> {
-      const result = await coreWorkouts.update(userId, id, input as any)
-      if (result) {
-        await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
-        // If exercises were provided (batch save), record child rows for sync
-        if (input.exercises) {
-          for (const ex of result.exercises || []) {
-            await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
-            for (const set of ex.sets || []) {
-              await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
-            }
-          }
-        }
-      }
-      return adaptWorkoutData(result)
-    },
-
-    async remove(id: string): Promise<void> {
-      await coreWorkouts.delete(userId, id)
-      await maybeRecordSyncChange(db, "workouts", id, "DELETE")
-    },
-
-    async addExercise(workoutId: string, input: AddExerciseInput): Promise<WorkoutExerciseData> {
-      const result = await coreWorkouts.addExercise(userId, workoutId, {
-        exerciseId: input.exerciseId,
-        isWarmup: input.isWarmup,
-        supersetGroup: undefined,
-        notes: undefined,
-        sets: undefined,
+      const result = await apiFetch<any>("/v1/workouts", {
+        method: "POST",
+        body: JSON.stringify(input),
       })
-      if (result) {
-        await maybeRecordSyncChange(db, "workout_exercises", result.id, "INSERT", result as unknown as Record<string, unknown>)
-      }
+      return adaptWorkoutData(result)
+    },
+    async update(id: string, input: UpdateWorkoutInput): Promise<WorkoutData> {
+      const result = await apiFetch<any>(`/v1/workouts/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(input),
+      })
+      return adaptWorkoutData(result)
+    },
+    async remove(id: string): Promise<void> {
+      await apiFetch<void>(`/v1/workouts/${id}`, { method: "DELETE" })
+    },
+    async addExercise(workoutId: string, input: AddExerciseInput): Promise<WorkoutExerciseData> {
+      const result = await apiFetch<any>(`/v1/workouts/${workoutId}/exercises`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      })
       return adaptWorkoutExercise(result)
     },
-
     async removeExercise(workoutId: string, exerciseEntryId: string): Promise<void> {
-      await coreWorkouts.deleteExercise(userId, workoutId, exerciseEntryId)
-      await maybeRecordSyncChange(db, "workout_exercises", exerciseEntryId, "DELETE")
+      await apiFetch<void>(`/v1/workouts/${workoutId}/exercises/${exerciseEntryId}`, {
+        method: "DELETE",
+      })
     },
-
     async updateExerciseSettings(workoutId: string, exerciseEntryId: string, input: UpdateExerciseSettingsInput): Promise<void> {
-      await (coreWorkouts as any).updateExercise(userId, workoutId, exerciseEntryId, {
-        restSeconds: input.restSeconds,
-        weightUnit: input.weightUnit,
-        notes: input.notes,
-        isBodyweight: input.isBodyweight,
-        trackDuration: input.trackDuration,
+      await apiFetch<void>(`/v1/workouts/${workoutId}/exercises/${exerciseEntryId}`, {
+        method: "PUT",
+        body: JSON.stringify(input),
       })
     },
-
     async reorderExercises(workoutId: string, exerciseIds: string[]): Promise<void> {
-      await coreWorkouts.reorderExercises(userId, workoutId, { exerciseIds })
-    },
-
-    async addSet(workoutId: string, exerciseEntryId: string, input: AddSetInput): Promise<SetData> {
-      const result = await coreWorkouts.addSet(userId, workoutId, exerciseEntryId, {
-        setType: input.setType as any,
-        weight: input.weight ?? undefined,
-        reps: input.reps ?? undefined,
-        rpe: input.rpe ?? undefined,
-        isBodyweight: input.isBodyweight,
-      })
-      await maybeRecordSyncChange(db, "workout_sets", result.id, "INSERT", result as unknown as Record<string, unknown>)
-      return adaptSet(result)
-    },
-
-    async updateSet(_workoutId: string, _exerciseEntryId: string, setId: string, input: UpdateSetInput): Promise<SetData> {
-      const result = await coreWorkouts.updateSet(userId, _workoutId, _exerciseEntryId, setId, input as any)
-      await maybeRecordSyncChange(db, "workout_sets", setId, "UPDATE", result as unknown as Record<string, unknown>)
-      return adaptSet(result)
-    },
-
-    async deleteSet(_workoutId: string, _exerciseEntryId: string, setId: string): Promise<void> {
-      await coreWorkouts.deleteSet(userId, _workoutId, _exerciseEntryId, setId)
-      await maybeRecordSyncChange(db, "workout_sets", setId, "DELETE")
-    },
-
-    async reorderSets(workoutId: string, exerciseId: string, setIds: string[]): Promise<void> {
-      await (coreWorkouts as any).reorderSets(userId, workoutId, exerciseId, setIds)
-      for (const setId of setIds) {
-        await maybeRecordSyncChange(db, "workout_sets", setId, "UPDATE")
+      // Reorder by updating each exercise's order
+      for (let i = 0; i < exerciseIds.length; i++) {
+        await apiFetch<void>(`/v1/workouts/${workoutId}/exercises/${exerciseIds[i]}`, {
+          method: "PUT",
+          body: JSON.stringify({ order: i }),
+        })
       }
     },
-
+    async addSet(workoutId: string, exerciseEntryId: string, input: AddSetInput): Promise<SetData> {
+      const result = await apiFetch<any>(`/v1/workouts/${workoutId}/exercises/${exerciseEntryId}/sets`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      })
+      return adaptSet(result)
+    },
+    async updateSet(workoutId: string, exerciseEntryId: string, setId: string, input: UpdateSetInput): Promise<SetData> {
+      const result = await apiFetch<any>(`/v1/workouts/${workoutId}/exercises/${exerciseEntryId}/sets/${setId}`, {
+        method: "PUT",
+        body: JSON.stringify(input),
+      })
+      return adaptSet(result)
+    },
+    async deleteSet(workoutId: string, exerciseEntryId: string, setId: string): Promise<void> {
+      await apiFetch<void>(`/v1/workouts/${workoutId}/exercises/${exerciseEntryId}/sets/${setId}`, {
+        method: "DELETE",
+      })
+    },
+    async reorderSets(workoutId: string, exerciseId: string, setIds: string[]): Promise<void> {
+      // Reorder by updating each set's setNumber
+      for (let i = 0; i < setIds.length; i++) {
+        await apiFetch<void>(`/v1/workouts/${workoutId}/exercises/${exerciseId}/sets/${setIds[i]}`, {
+          method: "PUT",
+          body: JSON.stringify({ setNumber: i + 1 }),
+        })
+      }
+    },
     async getPrevious(exerciseId: string): Promise<PreviousSetData[]> {
-      const result = await coreWorkouts.getPreviousSets(userId, { exerciseId })
-      return result.map((r: any) => ({
-        setNumber: r.setNumber,
-        weight: r.weight,
-        reps: r.reps,
-        rpe: r.rpe,
-      }))
+      // Get the most recent completed workout that used this exercise
+      const workoutsList = await apiFetch<any[]>(`/v1/workouts${qs({ status: "completed", limit: "10" })}`)
+      for (const w of workoutsList) {
+        const ex = w.exercises?.find((e: any) => e.exerciseId === exerciseId || e.exercise?.id === exerciseId)
+        if (ex) {
+          return (ex.sets || []).map((s: any) => ({
+            setNumber: s.setNumber,
+            weight: s.weight,
+            reps: s.reps,
+            rpe: s.rpe,
+          }))
+        }
+      }
+      return []
     },
   }
 
-  // ── templates — hooks call: list(), create(input), update(id, input), remove(id) ──
   const templates = {
     async list(): Promise<WorkoutListItem[]> {
-      const result = await coreTemplates.list(userId)
+      const result = await apiFetch<any[]>("/v1/templates?limit=100")
       return result.map(adaptWorkoutListItem)
     },
     async getById(id: string): Promise<WorkoutData> {
-      const result = await coreTemplates.getById(userId, id)
+      const result = await apiFetch<any>(`/v1/templates/${id}`)
       return adaptWorkoutData(result)
     },
     async create(input: CreateWorkoutInput): Promise<WorkoutData> {
-      const result = await coreTemplates.create(userId, {
-        name: input.name || "New Template",
-        description: input.description || "",
-        exercises: (input.exercises || []).map((ex, i) => ({
-          exerciseId: ex.exerciseId,
-          order: ex.order ?? i,
-          supersetGroup: ex.supersetGroup,
-          notes: ex.notes,
-          restSeconds: ex.restSeconds,
-          sets: ex.sets?.map((s) => ({
-            setNumber: s.setNumber,
-            setType: (s.setType || "working") as "working",
-            weight: s.weight ?? undefined,
-            reps: s.reps ?? undefined,
-            rpe: s.rpe ?? undefined,
-          })),
-        })),
+      const result = await apiFetch<any>("/v1/templates", {
+        method: "POST",
+        body: JSON.stringify({
+          name: input.name || "New Template",
+          description: input.description || "",
+          exercises: input.exercises,
+        }),
       })
-      if (result) {
-        await maybeRecordSyncChange(db, "workouts", result.id, "INSERT", result as unknown as Record<string, unknown>)
-        for (const ex of result.exercises || []) {
-          await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
-          for (const set of ex.sets || []) {
-            await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
-          }
-        }
-      }
       return adaptWorkoutData(result)
     },
     async update(id: string, input: UpdateWorkoutInput): Promise<WorkoutData> {
-      const result = await coreTemplates.update(userId, id, {
-        name: input.name,
-        description: input.description,
-        exercises: input.exercises?.map((ex, i) => ({
-          exerciseId: ex.exerciseId,
-          order: ex.order ?? i,
-          supersetGroup: ex.supersetGroup,
-          notes: ex.notes,
-          restSeconds: ex.restSeconds,
-          sets: ex.sets?.map((s) => ({
-            setNumber: s.setNumber,
-            setType: (s.setType || "working") as "working",
-            weight: s.weight ?? undefined,
-            reps: s.reps ?? undefined,
-            rpe: s.rpe ?? undefined,
-          })),
-        })),
+      const result = await apiFetch<any>(`/v1/templates/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(input),
       })
-      if (result) {
-        await maybeRecordSyncChange(db, "workouts", id, "UPDATE", result as unknown as Record<string, unknown>)
-        // Record child rows for sync (template update deletes and recreates exercises/sets)
-        for (const ex of result.exercises || []) {
-          await maybeRecordSyncChange(db, "workout_exercises", ex.id, "INSERT", ex as unknown as Record<string, unknown>)
-          for (const set of ex.sets || []) {
-            await maybeRecordSyncChange(db, "workout_sets", set.id, "INSERT", set as unknown as Record<string, unknown>)
-          }
-        }
-      }
       return adaptWorkoutData(result)
     },
     async remove(id: string): Promise<void> {
-      await coreTemplates.delete(userId, id)
-      await maybeRecordSyncChange(db, "workouts", id, "DELETE")
+      await apiFetch<void>(`/v1/templates/${id}`, { method: "DELETE" })
     },
   }
 
-  // ── user — hooks call: getSettings(), updateSettings(data) ──
   const user = {
     async getSettings(): Promise<UserSettings> {
-      const result = await coreUser.getSettings(userId)
+      const result = await apiFetch<any>("/v1/me")
       return adaptUserSettings(result)
     },
-
     async updateSettings(data: Partial<UserSettings>): Promise<UserSettings> {
-      const result = await coreUser.updateSettings(userId, data as any)
+      const result = await apiFetch<any>("/v1/me", {
+        method: "PUT",
+        body: JSON.stringify(data),
+      })
       return adaptUserSettings(result)
     },
   }
 
-  // ── analytics — hooks call: getAll() ──
   const analytics = {
     async getAll(): Promise<AnalyticsData> {
-      const result = await coreAnalytics.getAnalytics(userId)
-      // Core returns slightly different shape; adapt to match web's AnalyticsData
+      // Analytics endpoint not yet implemented — return empty data
       return {
-        volumeOverTime: result.volumeOverTime.map((v: any) => ({
-          date: v.date ?? "",
-          workoutName: v.workoutName ?? "",
-          totalVolume: v.totalVolume ?? 0,
-          totalSets: v.totalSets ?? 0,
-          totalReps: v.totalReps ?? 0,
-          durationSec: v.durationSec,
-        })),
-        personalRecords: result.personalRecords,
-        frequency: result.frequency,
-        muscleDistribution: result.muscleDistribution,
+        volumeOverTime: [],
+        personalRecords: [],
+        frequency: { workoutsPerWeek: 0, totalWorkouts: 0, weeklyBreakdown: [] },
+        muscleDistribution: {},
       }
     },
   }
 
-  // ── coaching — hooks call: listClients(), getInvites(), invite(email), acceptInvite(id), declineInvite(id) ──
   const coaching = {
-    async listClients() {
-      return coreCoaching.listClients(userId) as any
-    },
-    async getInvites() {
-      return coreCoaching.listInvites(userId) as any
-    },
-    async invite(email: string) {
-      return coreCoaching.inviteClient(userId, { email }) as any
-    },
-    async acceptInvite(id: string) {
-      return coreCoaching.acceptInvite(userId, id) as any
-    },
-    async declineInvite(id: string) {
-      return coreCoaching.declineInvite(userId, id) as any
-    },
+    async listClients(): Promise<any[]> { return [] },
+    async getInvites(): Promise<any> { return { sent: [], received: [] } },
+    async invite(_email: string): Promise<any> { return {} },
+    async acceptInvite(_id: string): Promise<any> { return {} },
+    async declineInvite(_id: string): Promise<any> { return {} },
   }
 
-  // ── programs — hooks call: list(), getById(id), create(input), update(id, input), remove(id), startWorkout(programId, programWorkoutId) ──
   const programs = {
-    async list() {
-      return coreProgramsSvc.list(userId) as any
-    },
-    async getById(id: string) {
-      return coreProgramsSvc.getById(userId, id) as any
-    },
-    async create(input: any) {
-      return coreProgramsSvc.create(userId, input) as any
-    },
-    async update(id: string, input: any) {
-      return coreProgramsSvc.update(userId, id, input) as any
-    },
-    async remove(id: string) {
-      return coreProgramsSvc.delete(userId, id)
-    },
-    async startWorkout(programId: string, programWorkoutId: string) {
-      return coreProgramsSvc.startWorkout(userId, programId, { programWorkoutId }) as any
-    },
+    async list() { return [] },
+    async getById(_id: string) { return {} as any },
+    async create(_input: any) { return {} as any },
+    async update(_id: string, _input: any) { return {} as any },
+    async remove(_id: string) {},
+    async startWorkout(_programId: string, _programWorkoutId: string) { return {} as any },
   }
 
   return { exercises, workouts, templates, user, analytics, coaching, programs }
 }
 
-export type LocalServices = ReturnType<typeof createLocalServices>
+// Keep the type name for backward compatibility
+export type LocalServices = ReturnType<typeof createRemoteServices>

@@ -97,8 +97,8 @@ function AuthView({ connect }: { connect: (account: SyncAccount) => Promise<void
       sessionId,
       userId,
       deviceId: crypto.randomUUID(),
-      email: userEmail,
-      name: userName,
+      email: userEmail || "",
+      name: userName || "",
     })
     navigate({ to: "/dashboard" })
   }, [connect, serverUrl, navigate])

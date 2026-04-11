@@ -43,4 +43,7 @@ export const queryKeys = {
     roles: ["user", "roles"] as const,
     settings: ["user-settings"] as const,
   },
+  apiKeys: {
+    all: ["api-keys"] as const,
+  },
 } as const;

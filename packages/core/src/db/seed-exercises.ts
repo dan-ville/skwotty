@@ -1,4 +1,3 @@
-import type { SqliteDatabase } from "./migrations"
 
 export interface SeedExercise {
   name: string
@@ -93,32 +92,3 @@ export function seedExerciseId(name: string, equipment: string): string {
   return `seed-${slug}`
 }
 
-export function seedExercises(db: SqliteDatabase, userId: string | null = null): number {
-  const existing = db.get<{ count: number }>(
-    "SELECT COUNT(*) as count FROM exercises WHERE is_custom = 0"
-  )
-  if (existing && existing.count > 0) {
-    return 0 // Already seeded
-  }
-
-  let count = 0
-  for (const ex of defaultExercises) {
-    db.run(
-      `INSERT INTO exercises (id, user_id, name, category, primary_muscles, secondary_muscles, equipment, is_custom, is_bodyweight)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-      [
-        seedExerciseId(ex.name, ex.equipment),
-        userId,
-        ex.name,
-        ex.category,
-        JSON.stringify(ex.primaryMuscles),
-        JSON.stringify(ex.secondaryMuscles),
-        ex.equipment,
-        ex.isBodyweight ? 1 : 0,
-      ]
-    )
-    count++
-  }
-
-  return count
-}

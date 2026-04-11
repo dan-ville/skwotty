@@ -337,3 +337,16 @@ export type UpdateProgramInput = {
     sourceWorkoutId?: string;
   }[];
 };
+
+// API Keys
+export type ApiKey = {
+  id: string
+  name: string
+  keyPrefix: string
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+export type ApiKeyWithSecret = ApiKey & {
+  key: string
+}

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
-import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileText, Check, AlertCircle, Loader2 } from "lucide-react"
-import { useUser } from "@/lib/api"
+import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileText, Check, AlertCircle, Loader2, Key, Copy, Plus, Trash2 } from "lucide-react"
+import { useUser, useApiKeys } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
 import { Switch } from "@/components/ui/switch"
@@ -64,6 +64,7 @@ function SettingsPage() {
             })
           }
         />
+        <ApiKeysSection />
         <DataSection />
       </div>
     </div>
@@ -304,6 +305,164 @@ function DisplaySection({
           />
         </div>
       </div>
+    </div>
+  )
+}
+
+// ── API Keys Section ──
+
+function ApiKeysSection() {
+  const { toast } = useToast()
+  const { data: keys, isLoading, create, revoke } = useApiKeys()
+  const [newKeyName, setNewKeyName] = useState("")
+  const [showCreate, setShowCreate] = useState(false)
+  const [createdKey, setCreatedKey] = useState<string | null>(null)
+
+  const hasSyncAccount = typeof window !== "undefined" && !!localStorage.getItem("sync_account")
+  if (!hasSyncAccount) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="mb-4 flex items-center gap-2">
+          <Key className="h-5 w-5 text-muted-foreground" />
+          <h2 className="font-semibold">API Keys</h2>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Connect a sync account to generate API keys.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Key className="h-5 w-5 text-muted-foreground" />
+          <h2 className="font-semibold">API Keys</h2>
+        </div>
+        {!showCreate && !createdKey && (
+          <button
+            onClick={() => setShowCreate(true)}
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            Generate Key
+          </button>
+        )}
+      </div>
+
+      {showCreate && !createdKey && (
+        <div className="mb-4 space-y-3 rounded-lg border border-border bg-secondary/30 p-3">
+          <input
+            type="text"
+            value={newKeyName}
+            onChange={(e) => setNewKeyName(e.target.value)}
+            placeholder="Key name (e.g. 'my script', 'zapier')"
+            className="h-11 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
+            autoFocus
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                if (!newKeyName.trim()) return
+                create.mutate(
+                  { name: newKeyName.trim() },
+                  {
+                    onSuccess: (data) => {
+                      setCreatedKey(data.key)
+                      setShowCreate(false)
+                      setNewKeyName("")
+                    },
+                    onError: () => toast("Failed to create key", "error"),
+                  },
+                )
+              }}
+              disabled={!newKeyName.trim() || create.isPending}
+              className="flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50"
+            >
+              Generate
+            </button>
+            <button
+              onClick={() => {
+                setShowCreate(false)
+                setNewKeyName("")
+              }}
+              className="flex h-10 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {createdKey && (
+        <div className="mb-4 space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+          <p className="text-sm font-medium text-amber-500">
+            Copy this key now — it won't be shown again.
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 rounded-lg bg-secondary px-3 py-2 font-mono text-sm break-all">
+              {createdKey}
+            </code>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(createdKey)
+                toast("Copied to clipboard", "success")
+              }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-secondary"
+            >
+              <Copy className="h-4 w-4" />
+            </button>
+          </div>
+          <button
+            onClick={() => setCreatedKey(null)}
+            className="text-sm text-muted-foreground hover:text-foreground"
+          >
+            Done
+          </button>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex justify-center py-4">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        </div>
+      ) : !keys?.length ? (
+        <p className="text-sm text-muted-foreground">
+          No API keys yet. Generate one to get started.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {keys.map((k) => (
+            <div
+              key={k.id}
+              className="flex items-center justify-between rounded-lg border border-border bg-secondary/30 px-3 py-2"
+            >
+              <div className="min-w-0">
+                <p className="font-medium text-sm truncate">{k.name}</p>
+                <p className="text-xs text-muted-foreground font-mono">
+                  {k.keyPrefix} · Created{" "}
+                  {new Date(k.createdAt).toLocaleDateString()}
+                  {k.lastUsedAt &&
+                    ` · Last used ${new Date(k.lastUsedAt).toLocaleDateString()}`}
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  if (confirm("Revoke this API key? This cannot be undone."))
+                    revoke.mutate(k.id, {
+                      onSuccess: () => toast("Key revoked", "success"),
+                      onError: () => toast("Failed to revoke", "error"),
+                    })
+                }}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

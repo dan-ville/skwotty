@@ -1,0 +1,54 @@
+import { Hono } from "hono"
+import { cors } from "hono/cors"
+import type { AppEnv } from "./types"
+import { authMiddleware } from "./middleware/auth"
+import { rateLimitMiddleware } from "./middleware/rate-limit"
+import { authRoutes } from "./routes/auth"
+import { keysRoutes } from "./routes/keys"
+import { workoutsRoutes } from "./routes/workouts"
+import { exercisesRoutes } from "./routes/exercises"
+import { templatesRoutes } from "./routes/templates"
+import { userRoutes } from "./routes/user"
+import { mediaRoutes } from "./routes/media"
+import { error } from "./lib/response"
+import { createDb } from "./db/connection"
+import { seedExercises } from "./db/seed"
+
+const app = new Hono<AppEnv>()
+
+app.use("*", cors())
+
+app.get("/health", (c) => c.json({ ok: true }))
+
+// Seed endpoint (run once after deploy)
+app.post("/seed", async (c) => {
+  const db = createDb(c.env.DATABASE_URL)
+  const count = await seedExercises(db)
+  return c.json({ seeded: count })
+})
+
+// Auth routes (no auth required)
+app.route("/v1/auth", authRoutes)
+
+// All other /v1/* routes require auth + rate limiting
+app.use("/v1/*", authMiddleware)
+app.use("/v1/*", rateLimitMiddleware)
+
+app.route("/v1/keys", keysRoutes)
+app.route("/v1/workouts", workoutsRoutes)
+app.route("/v1/exercises", exercisesRoutes)
+app.route("/v1/templates", templatesRoutes)
+app.route("/v1/me", userRoutes)
+app.route("/v1/media", mediaRoutes)
+
+// Global error handler
+app.onError((err, c) => {
+  if (err.name === "ZodError") {
+    const zodErr = err as any
+    return error(c, "validation_error", zodErr.errors?.map((e: any) => e.message).join(", ") ?? err.message, 400)
+  }
+  console.error("Unhandled error:", err)
+  return error(c, "internal_error", "Internal server error", 500)
+})
+
+export default app
