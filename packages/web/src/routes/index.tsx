@@ -122,7 +122,7 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
 
   function handleGoogleLogin() {
     if (!googleClientId) return
-    const redirectUri = window.location.origin + "/"
+    const redirectUri = window.location.origin
     const params = new URLSearchParams({
       client_id: googleClientId,
       redirect_uri: redirectUri,
