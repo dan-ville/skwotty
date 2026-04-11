@@ -37,8 +37,6 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { queryKeys, api } from "@/lib/api"
-import { SyncStatus } from "@/components/sync/SyncStatus"
-import { useSync } from "@/lib/sync/sync-context"
 
 type NavItem = {
   href: string;
@@ -96,12 +94,12 @@ interface AppSidebarProps {
     name?: string | null;
     email?: string | null;
   };
+  onLogout?: () => void;
 }
 
-export function AppSidebar({ user }: AppSidebarProps) {
+export function AppSidebar({ user, onLogout }: AppSidebarProps) {
   const { pathname } = useLocation();
   const navItems = useNavItems();
-  const { isEnabled, disconnect } = useSync();
 
   return (
     <Sidebar collapsible="icon">
@@ -158,7 +156,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
 
       <SidebarFooter>
         <div className="hidden md:flex justify-center px-2 py-1">
-          <SyncStatus />
         </div>
         <div className="px-3 py-1 group-data-[collapsible=icon]:hidden">
           <span className="text-[10px] font-mono text-muted-foreground/60">
@@ -220,13 +217,13 @@ export function AppSidebar({ user }: AppSidebarProps) {
                 <DropdownMenuItem asChild>
                   <Link to="/account" className="cursor-pointer">
                     <Cloud className="mr-2 h-4 w-4" />
-                    Sync Account
+                    Account
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {isEnabled && (
+                {onLogout && (
                   <DropdownMenuItem
-                    onClick={() => disconnect()}
+                    onClick={onLogout}
                     className="cursor-pointer text-destructive focus:text-destructive"
                   >
                     <LogOut className="mr-2 h-4 w-4" />
