@@ -322,7 +322,6 @@ export function TopBar() {
           <span className="text-lg font-bold tracking-tight">Skwotty</span>
         </div>
       </div>
-      <SyncStatus />
     </header>
   );
 }
