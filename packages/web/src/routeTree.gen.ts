@@ -20,6 +20,7 @@ import { Route as AppPluginsRouteImport } from './routes/_app/plugins'
 import { Route as AppExercisesRouteImport } from './routes/_app/exercises'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppCoachingRouteImport } from './routes/_app/coaching'
+import { Route as AppApiKeysRouteImport } from './routes/_app/api-keys'
 import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppCoachingIndexRouteImport } from './routes/_app/coaching/index'
@@ -88,6 +89,11 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
 const AppCoachingRoute = AppCoachingRouteImport.update({
   id: '/coaching',
   path: '/coaching',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApiKeysRoute = AppApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/migrate': typeof MigrateRoute
   '/account': typeof AppAccountRoute
   '/analytics': typeof AppAnalyticsRoute
+  '/api-keys': typeof AppApiKeysRoute
   '/coaching': typeof AppCoachingRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
   '/exercises': typeof AppExercisesRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/migrate': typeof MigrateRoute
   '/account': typeof AppAccountRoute
   '/analytics': typeof AppAnalyticsRoute
+  '/api-keys': typeof AppApiKeysRoute
   '/dashboard': typeof AppDashboardRoute
   '/exercises': typeof AppExercisesRoute
   '/plugins': typeof AppPluginsRouteWithChildren
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/migrate': typeof MigrateRoute
   '/_app/account': typeof AppAccountRoute
   '/_app/analytics': typeof AppAnalyticsRoute
+  '/_app/api-keys': typeof AppApiKeysRoute
   '/_app/coaching': typeof AppCoachingRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/exercises': typeof AppExercisesRoute
@@ -255,6 +264,7 @@ export interface FileRouteTypes {
     | '/migrate'
     | '/account'
     | '/analytics'
+    | '/api-keys'
     | '/coaching'
     | '/dashboard'
     | '/exercises'
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/migrate'
     | '/account'
     | '/analytics'
+    | '/api-keys'
     | '/dashboard'
     | '/exercises'
     | '/plugins'
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/migrate'
     | '/_app/account'
     | '/_app/analytics'
+    | '/_app/api-keys'
     | '/_app/coaching'
     | '/_app/dashboard'
     | '/_app/exercises'
@@ -416,6 +428,13 @@ declare module '@tanstack/react-router' {
       path: '/coaching'
       fullPath: '/coaching'
       preLoaderRoute: typeof AppCoachingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/api-keys': {
+      id: '/_app/api-keys'
+      path: '/api-keys'
+      fullPath: '/api-keys'
+      preLoaderRoute: typeof AppApiKeysRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/analytics': {
@@ -601,6 +620,7 @@ const AppWorkoutIdRouteWithChildren = AppWorkoutIdRoute._addFileChildren(
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppAnalyticsRoute: typeof AppAnalyticsRoute
+  AppApiKeysRoute: typeof AppApiKeysRoute
   AppCoachingRoute: typeof AppCoachingRouteWithChildren
   AppDashboardRoute: typeof AppDashboardRoute
   AppExercisesRoute: typeof AppExercisesRoute
@@ -615,6 +635,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppAnalyticsRoute: AppAnalyticsRoute,
+  AppApiKeysRoute: AppApiKeysRoute,
   AppCoachingRoute: AppCoachingRouteWithChildren,
   AppDashboardRoute: AppDashboardRoute,
   AppExercisesRoute: AppExercisesRoute,

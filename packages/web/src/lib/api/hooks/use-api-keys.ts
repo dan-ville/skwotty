@@ -6,19 +6,12 @@ function getApiBaseUrl(): string {
   return localStorage.getItem("api-server-url") || "https://skwotty-api.dvillegaspro.workers.dev"
 }
 
-function getSyncSessionId(): string | null {
-  try {
-    const stored = localStorage.getItem("sync_account")
-    if (!stored) return null
-    const parsed = JSON.parse(stored)
-    return parsed?.sessionId || null
-  } catch {
-    return null
-  }
+function getSessionId(): string | null {
+  return localStorage.getItem("skwotty_session")
 }
 
 function getAuthHeaders(): HeadersInit {
-  const sessionId = getSyncSessionId() || ""
+  const sessionId = getSessionId() || ""
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${sessionId}`,
@@ -46,7 +39,7 @@ export function useApiKeys() {
   const query = useQuery<ApiKey[]>({
     queryKey: key,
     queryFn: () => fetchApi<ApiKey[]>("/v1/keys"),
-    enabled: !!getSyncSessionId(),
+    enabled: !!getSessionId(),
   })
 
   const create = useMutation<ApiKeyWithSecret, Error, { name: string }>({
