@@ -2,6 +2,10 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { SkwottyClient } from "./client.js"
+import { registerUserTools } from "./tools/user.js"
+import { registerExerciseTools } from "./tools/exercises.js"
+import { registerTemplateTools } from "./tools/templates.js"
+import { registerWorkoutTools } from "./tools/workouts.js"
 
 const DEFAULT_API_URL = "https://skwotty-api.dvillegaspro.workers.dev"
 
@@ -19,7 +23,10 @@ const server = new McpServer({
   version: "0.1.0",
 })
 
-// Tools will be registered here in subsequent tasks
+registerUserTools(server, client)
+registerExerciseTools(server, client)
+registerTemplateTools(server, client)
+registerWorkoutTools(server, client)
 
 const transport = new StdioServerTransport()
 await server.connect(transport)
