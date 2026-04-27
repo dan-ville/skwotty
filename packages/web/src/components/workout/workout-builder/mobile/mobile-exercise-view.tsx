@@ -243,6 +243,16 @@ export function MobileExerciseView({
         onClose={() => setSettingsOpen(false)}
         exercise={exercise}
         workoutId={workoutId}
+        notes={notes}
+        onNotesChange={setNotes}
+        onNotesSave={() => {
+          if (notes !== (exercise.notes ?? "")) {
+            updateExerciseSettings.mutate({
+              exerciseEntryId: exercise.id,
+              data: { notes },
+            })
+          }
+        }}
       />
     </div>
   )

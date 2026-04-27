@@ -17,18 +17,23 @@ export function MobileSettingsDrawer({
   onClose,
   exercise,
   workoutId,
+  notes,
+  onNotesChange,
+  onNotesSave,
 }: {
   open: boolean
   onClose: () => void
   exercise: WorkoutExerciseData
   workoutId: string
+  notes: string
+  onNotesChange: (value: string) => void
+  onNotesSave: () => void
 }) {
   const { toast } = useToast()
   const { updateExerciseSettings } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
 
-  const [notes, setNotes] = useState(exercise.notes ?? "")
   const totalRest = exercise.restSeconds ?? 0
   const [restMin, setRestMin] = useState(Math.floor(totalRest / 60))
   const [restSec, setRestSec] = useState(totalRest % 60)
@@ -56,17 +61,10 @@ export function MobileSettingsDrawer({
             </label>
             <NotesTextarea
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => onNotesChange(e.target.value)}
               variant="panel"
               rows={3}
-              onBlur={() => {
-                if (notes !== (exercise.notes ?? "")) {
-                  updateExerciseSettings.mutate({
-                    exerciseEntryId: exercise.id,
-                    data: { notes },
-                  })
-                }
-              }}
+              onBlur={onNotesSave}
             />
           </div>
 

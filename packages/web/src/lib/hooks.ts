@@ -27,41 +27,55 @@ export function useTimer(isRunning: boolean, startTimeMs: number) {
 export function useRestTimer(defaultSeconds: number = 90) {
   const [restSeconds, setRestSeconds] = useState(0);
   const [isResting, setIsResting] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const endTimeRef = useRef<number>(0);
 
-  useEffect(() => {
-    if (isResting && restSeconds > 0) {
-      intervalRef.current = setInterval(() => {
-        setRestSeconds((s) => {
-          if (s <= 1) {
-            setIsResting(false);
-            return 0;
-          }
-          return s - 1;
-        });
-      }, 1000);
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
+  const sync = useCallback(() => {
+    const remaining = Math.ceil((endTimeRef.current - Date.now()) / 1000);
+    if (remaining <= 0) {
+      setRestSeconds(0);
+      setIsResting(false);
+    } else {
+      setRestSeconds(remaining);
     }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+  }, []);
+
+  // Tick every second using timestamp-based calculation
+  useEffect(() => {
+    if (!isResting) return;
+    sync();
+    const id = setInterval(sync, 1000);
+    return () => clearInterval(id);
+  }, [isResting, sync]);
+
+  // Recalculate immediately when tab becomes visible again
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && isResting) {
+        sync();
+      }
     };
-  }, [isResting, restSeconds]);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isResting, sync]);
 
   const startRest = useCallback(
     (seconds?: number) => {
-      setRestSeconds(seconds ?? defaultSeconds);
+      const dur = seconds ?? defaultSeconds;
+      endTimeRef.current = Date.now() + dur * 1000;
+      setRestSeconds(dur);
       setIsResting(true);
     },
     [defaultSeconds]
   );
 
   const skipRest = useCallback(() => {
+    endTimeRef.current = 0;
     setRestSeconds(0);
     setIsResting(false);
   }, []);
 
   const adjustRest = useCallback((delta: number) => {
+    endTimeRef.current = Math.max(Date.now(), endTimeRef.current + delta * 1000);
     setRestSeconds((s) => Math.max(0, s + delta));
   }, []);
 
