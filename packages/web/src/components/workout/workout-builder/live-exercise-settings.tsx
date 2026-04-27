@@ -4,20 +4,13 @@ import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
 import { useWorkout, type WorkoutExerciseData } from "@/lib/api"
 import { Switch } from "@/components/ui/switch"
-import { NotesTextarea } from "@/components/ui/notes-textarea"
 
 export function LiveExerciseSettingsPanel({
   exercise,
   workoutId,
-  notes,
-  onNotesChange,
-  onNotesSave,
 }: {
   exercise: WorkoutExerciseData
   workoutId: string
-  notes: string
-  onNotesChange: (value: string) => void
-  onNotesSave: () => void
 }) {
   const { toast } = useToast()
   const { updateExerciseSettings } = useWorkout(workoutId, {
@@ -40,12 +33,6 @@ export function LiveExerciseSettingsPanel({
 
   return (
     <div className="border-t border-border bg-secondary/30 px-4 py-3 mx-4 mb-2 rounded-lg space-y-3">
-      <NotesTextarea
-        value={notes}
-        onChange={(e) => onNotesChange(e.target.value)}
-        variant="panel"
-        onBlur={onNotesSave}
-      />
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
           <label className="text-xs font-medium text-muted-foreground">

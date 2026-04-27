@@ -178,20 +178,7 @@ export function LiveExerciseCard({
       </div>
 
       {showSettings && (
-        <LiveExerciseSettingsPanel
-          exercise={exercise}
-          workoutId={workoutId}
-          notes={notes}
-          onNotesChange={setNotes}
-          onNotesSave={() => {
-            if (notes !== (exercise.notes ?? "")) {
-              updateExerciseSettings.mutate({
-                exerciseEntryId: exercise.id,
-                data: { notes },
-              })
-            }
-          }}
-        />
+        <LiveExerciseSettingsPanel exercise={exercise} workoutId={workoutId} />
       )}
 
       {!collapsed && (
