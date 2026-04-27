@@ -12,6 +12,20 @@ function getGoogleClientId(): string | undefined {
   return (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || undefined
 }
 
+/** The production origin registered in Google OAuth Console. */
+const PRODUCTION_ORIGIN =
+  (import.meta as any).env?.VITE_PRODUCTION_ORIGIN || "https://skwotty.vercel.app"
+
+function isPreviewDeployment(): boolean {
+  const host = window.location.hostname
+  // Vercel previews: <project>-<hash>-<scope>.vercel.app or <project>-git-<branch>-<scope>.vercel.app
+  // Production: exact match with PRODUCTION_ORIGIN
+  return (
+    host.endsWith(".vercel.app") &&
+    window.location.origin !== PRODUCTION_ORIGIN
+  )
+}
+
 function LandingPage() {
   const { isAuthenticated, login } = useAuth()
   const navigate = useNavigate()
@@ -58,6 +72,22 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
   const apiUrl = getApiBaseUrl()
   const googleClientId = getGoogleClientId()
 
+  // Handle auth data forwarded from production to preview via query params
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search)
+    const sessionId = search.get("auth_session")
+    const userJson = search.get("auth_user")
+    if (!sessionId || !userJson) return
+
+    window.history.replaceState(null, "", window.location.pathname)
+    try {
+      const user = JSON.parse(userJson)
+      onLogin(sessionId, user)
+    } catch {
+      setError("Failed to restore session from redirect")
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Handle Google OAuth redirect return
   useEffect(() => {
     const hash = window.location.hash
@@ -66,6 +96,16 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
     const params = new URLSearchParams(hash.substring(1))
     const accessToken = params.get("access_token")
     if (!accessToken) return
+
+    // Check if this login was initiated from a preview deployment
+    const stateRaw = params.get("state")
+    let previewOrigin: string | null = null
+    if (stateRaw) {
+      try {
+        const state = JSON.parse(decodeURIComponent(stateRaw))
+        if (state.previewOrigin) previewOrigin = state.previewOrigin
+      } catch { /* not a JSON state, ignore */ }
+    }
 
     window.history.replaceState(null, "", window.location.pathname + window.location.search)
 
@@ -84,6 +124,16 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
         }
 
         const { data } = await res.json()
+
+        // If login was initiated from a preview, redirect back there with auth data
+        if (previewOrigin && previewOrigin !== window.location.origin) {
+          const redirect = new URL("/", previewOrigin)
+          redirect.searchParams.set("auth_session", data.sessionId)
+          redirect.searchParams.set("auth_user", JSON.stringify(data.user))
+          window.location.href = redirect.toString()
+          return
+        }
+
         onLogin(data.sessionId, data.user)
       } catch (err) {
         setError(err instanceof Error ? err.message : "Google sign-in failed")
@@ -122,7 +172,8 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
 
   function handleGoogleLogin() {
     if (!googleClientId) return
-    const redirectUri = window.location.origin
+    const preview = isPreviewDeployment()
+    const redirectUri = preview ? PRODUCTION_ORIGIN : window.location.origin
     const params = new URLSearchParams({
       client_id: googleClientId,
       redirect_uri: redirectUri,
@@ -130,6 +181,10 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
       scope: "email profile",
       prompt: "select_account",
     })
+    // Pass preview origin through OAuth state so production can redirect back
+    if (preview) {
+      params.set("state", encodeURIComponent(JSON.stringify({ previewOrigin: window.location.origin })))
+    }
     window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`
   }
 
