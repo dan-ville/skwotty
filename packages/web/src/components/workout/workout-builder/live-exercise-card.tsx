@@ -23,6 +23,7 @@ import {
   ChevronDown,
   ChevronUp,
   Timer,
+  ArrowLeftRight,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
@@ -36,14 +37,18 @@ export function LiveExerciseCard({
   exercise,
   workoutId,
   onRemove,
+  onReplace,
   onStartRest,
   isWarmupCard,
+  reorderMode,
 }: {
   exercise: WorkoutExerciseData
   workoutId: string
   onRemove: () => void
+  onReplace?: () => void
   onStartRest: (restSeconds?: number | null) => void
   isWarmupCard?: boolean
+  reorderMode?: boolean
 }) {
   const [collapsed, setCollapsed] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -99,14 +104,16 @@ export function LiveExerciseCard({
       )}
     >
       <div className="flex w-full items-center gap-3 p-4">
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          className="flex h-10 w-10 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary active:cursor-grabbing"
-        >
-          <GripVertical className="h-5 w-5" />
-        </button>
+        {reorderMode && (
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            className="flex h-10 w-10 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary active:cursor-grabbing"
+          >
+            <GripVertical className="h-5 w-5" />
+          </button>
+        )}
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="flex flex-1 items-center gap-3"
@@ -138,42 +145,44 @@ export function LiveExerciseCard({
             <ChevronUp className="h-4 w-4 text-muted-foreground" />
           )}
         </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            setShowSettings(!showSettings)
-          }}
-          className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
-            showSettings
-              ? "bg-primary/10 text-primary"
-              : "text-muted-foreground hover:text-foreground",
+        <div className="flex items-center gap-0.5">
+          {onReplace && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onReplace()
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+              title="Replace exercise"
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+            </button>
           )}
-          title="Exercise settings"
-        >
-          <Settings className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Inline notes + rest timer */}
-      <div className="px-4 pb-2 space-y-1">
-        <NotesTextarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          onBlur={() => {
-            if (notes !== (exercise.notes ?? "")) {
-              updateExerciseSettings.mutate({
-                exerciseEntryId: exercise.id,
-                data: { notes },
-              })
-            }
-          }}
-        />
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Timer className="h-3.5 w-3.5" />
-          <span className="font-mono">
-            Rest: {exercise.restSeconds ? `${Math.floor(exercise.restSeconds / 60)}m ${exercise.restSeconds % 60}s` : "Off"}
-          </span>
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              onRemove()
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive transition-colors"
+            title="Remove exercise"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              setShowSettings(!showSettings)
+            }}
+            className={cn(
+              "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+              showSettings
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            title="Exercise settings"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
@@ -182,6 +191,28 @@ export function LiveExerciseCard({
       )}
 
       {!collapsed && (
+        <>
+        {/* Inline notes + rest timer */}
+        <div className="px-4 pb-2 space-y-1">
+          <NotesTextarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={() => {
+              if (notes !== (exercise.notes ?? "")) {
+                updateExerciseSettings.mutate({
+                  exerciseEntryId: exercise.id,
+                  data: { notes },
+                })
+              }
+            }}
+          />
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Timer className="h-3.5 w-3.5" />
+            <span className="font-mono">
+              Rest: {exercise.restSeconds ? `${Math.floor(exercise.restSeconds / 60)}m ${exercise.restSeconds % 60}s` : "Off"}
+            </span>
+          </div>
+        </div>
         <div className="border-t border-border px-2 pb-3">
           <div
             className={cn(
@@ -209,15 +240,8 @@ export function LiveExerciseCard({
             <span />
             <span />
           </div>
-          <DndContext
-            sensors={setSensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleSetDragEnd}
-          >
-            <SortableContext
-              items={exercise.sets.map((s) => s.id)}
-              strategy={verticalListSortingStrategy}
-            >
+          {(() => {
+            const setRows = (
               <div className="relative space-y-1">
                 {exercise.sets.map((set) => (
                   <LiveSetRow
@@ -249,9 +273,23 @@ export function LiveExerciseCard({
                   />
                 ))}
               </div>
-            </SortableContext>
-          </DndContext>
-          <div className="mt-2 flex gap-2 px-2">
+            )
+            return reorderMode ? (
+              <DndContext
+                sensors={setSensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleSetDragEnd}
+              >
+                <SortableContext
+                  items={exercise.sets.map((s) => s.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {setRows}
+                </SortableContext>
+              </DndContext>
+            ) : setRows
+          })()}
+          <div className="mt-2 px-2">
             <button
               onClick={() =>
                 addSet.mutate({
@@ -260,19 +298,14 @@ export function LiveExerciseCard({
                   setCount: exercise.sets.length,
                 })
               }
-              className="flex h-10 flex-1 items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary hover:text-primary"
+              className="flex h-10 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary hover:text-primary"
             >
               <Plus className="h-4 w-4" />
               Add Set
             </button>
-            <button
-              onClick={onRemove}
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
           </div>
         </div>
+        </>
       )}
     </div>
   )

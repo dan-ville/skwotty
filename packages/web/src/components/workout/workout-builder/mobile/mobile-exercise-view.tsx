@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { GripVertical, Settings, Plus, Trash2, Timer } from "lucide-react"
+import { GripVertical, Settings, Plus, Trash2, Timer, ArrowLeftRight } from "lucide-react"
 import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
@@ -31,12 +31,16 @@ export function MobileExerciseView({
   exercise,
   workoutId,
   onRemove,
+  onReplace,
   onStartRest,
+  reorderMode,
 }: {
   exercise: WorkoutExerciseData
   workoutId: string
   onRemove: () => void
+  onReplace?: () => void
   onStartRest: (restSeconds?: number | null) => void
+  reorderMode?: boolean
 }) {
   const { toast } = useToast()
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -84,14 +88,16 @@ export function MobileExerciseView({
     >
       {/* Exercise header */}
       <div className="flex items-center gap-2 px-4 py-3">
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary active:cursor-grabbing"
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
+        {reorderMode && (
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary active:cursor-grabbing"
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+        )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-bold truncate">
@@ -111,12 +117,30 @@ export function MobileExerciseView({
             </span>
           </div>
         </div>
-        <button
-          onClick={() => setSettingsOpen(true)}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
-        >
-          <Settings className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-0.5 shrink-0">
+          {onReplace && (
+            <button
+              onClick={onReplace}
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+              title="Replace exercise"
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            onClick={onRemove}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive transition-colors"
+            title="Remove exercise"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Inline notes + rest timer */}
@@ -171,15 +195,8 @@ export function MobileExerciseView({
       </div>
 
       {/* Set rows */}
-      <DndContext
-        sensors={setSensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleSetDragEnd}
-      >
-        <SortableContext
-          items={exercise.sets.map((s) => s.id)}
-          strategy={verticalListSortingStrategy}
-        >
+      {(() => {
+        const setRows = (
           <div className="px-1 space-y-0.5">
             {exercise.sets.map((set) => (
               <MobileSetRow
@@ -211,11 +228,25 @@ export function MobileExerciseView({
               />
             ))}
           </div>
-        </SortableContext>
-      </DndContext>
+        )
+        return reorderMode ? (
+          <DndContext
+            sensors={setSensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleSetDragEnd}
+          >
+            <SortableContext
+              items={exercise.sets.map((s) => s.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              {setRows}
+            </SortableContext>
+          </DndContext>
+        ) : setRows
+      })()}
 
       {/* Actions */}
-      <div className="flex gap-2 px-4 py-3">
+      <div className="px-4 py-3">
         <button
           onClick={() =>
             addSet.mutate({
@@ -224,16 +255,10 @@ export function MobileExerciseView({
               setCount: exercise.sets.length,
             })
           }
-          className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary hover:text-primary"
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary hover:text-primary"
         >
           <Plus className="h-4 w-4" />
           Add Set
-        </button>
-        <button
-          onClick={onRemove}
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10"
-        >
-          <Trash2 className="h-4 w-4" />
         </button>
       </div>
 

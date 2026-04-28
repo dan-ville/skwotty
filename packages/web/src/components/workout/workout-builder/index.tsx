@@ -33,6 +33,7 @@ import {
   Pencil,
   Trash2,
   Share2,
+  ArrowUpDown,
 } from "lucide-react"
 import {
   cn,
@@ -100,6 +101,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   // ── Live mode state ──
   const [showComplete, setShowComplete] = useState(false)
   const [showCancel, setShowCancel] = useState(false)
+  const [reorderMode, setReorderMode] = useState(false)
 
   // ── Completed mode state ──
   const [isEditMode, setIsEditMode] = useState(false)
@@ -654,6 +656,8 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             timerSeconds={timerSeconds}
             isResting={isResting}
             restSeconds={restSeconds}
+            reorderMode={reorderMode}
+            onToggleReorder={() => setReorderMode(!reorderMode)}
             onStartRest={handleStartRest}
             onSkipRest={skipRest}
             onAdjustRest={adjustRest}
@@ -742,6 +746,18 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             </div>
             <div className="flex items-center gap-2">
               <button
+                onClick={() => setReorderMode(!reorderMode)}
+                className={cn(
+                  "flex h-11 w-11 items-center justify-center rounded-xl border transition-colors",
+                  reorderMode
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
+                title={reorderMode ? "Done reordering" : "Reorder exercises"}
+              >
+                <ArrowUpDown className="h-5 w-5" />
+              </button>
+              <button
                 onClick={() => setShowCancel(true)}
                 className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
                 title="Cancel workout"
@@ -763,12 +779,8 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
           <RestTimerBanner restSeconds={restSeconds} onSkip={skipRest} onAdjust={adjustRest} />
         )}
 
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleLiveDragEnd}
-        >
-          {warmupExercises.length > 0 && (
+        {(() => {
+          const renderWarmup = () => warmupExercises.length > 0 && (
             <div className="mb-4">
               <div className="mb-2 flex items-center gap-2">
                 <Flame className="h-4 w-4 text-amber-500" />
@@ -776,58 +788,33 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                   Warm Up
                 </h2>
               </div>
-              <SortableContext
-                items={warmupExercises.map((e) => e.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                <div className="space-y-4">
-                  {warmupExercises.map((exercise) => (
-                    <LiveExerciseCard
-                      key={exercise.id}
-                      exercise={exercise}
-                      workoutId={workoutId!}
-                      isWarmupCard
-                      onRemove={() => {
-                        if (confirm(`Remove ${exercise.exercise.name}?`))
-                          workout.removeExercise.mutate(exercise.id)
-                      }}
-                      onStartRest={handleStartRest}
-                    />
-                  ))}
-                </div>
-              </SortableContext>
+              <div className="space-y-4">
+                {warmupExercises.map((exercise) => (
+                  <LiveExerciseCard
+                    key={exercise.id}
+                    exercise={exercise}
+                    workoutId={workoutId!}
+                    isWarmupCard
+                    reorderMode={reorderMode}
+                    onRemove={() => {
+                      if (confirm(`Remove ${exercise.exercise.name}?`))
+                        workout.removeExercise.mutate(exercise.id)
+                    }}
+                    onStartRest={handleStartRest}
+                  />
+                ))}
+              </div>
             </div>
-          )}
+          )
 
-          <button
-            onClick={() => {
-              setIsWarmupPicker(true)
-              setShowExercisePicker(true)
-            }}
-            className="mb-6 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
-          >
-            <Plus className="h-4 w-4" />
-            Add Warm Up
-          </button>
-
-          {workingExercises.length > 0 && warmupExercises.length > 0 && (
-            <div className="mb-2 flex items-center gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Working Sets
-              </h2>
-            </div>
-          )}
-
-          <SortableContext
-            items={workingExercises.map((e) => e.id)}
-            strategy={verticalListSortingStrategy}
-          >
+          const renderWorking = () => (
             <div className="space-y-4">
               {workingExercises.map((exercise) => (
                 <LiveExerciseCard
                   key={exercise.id}
                   exercise={exercise}
                   workoutId={workoutId!}
+                  reorderMode={reorderMode}
                   onRemove={() => {
                     if (confirm(`Remove ${exercise.exercise.name}?`))
                       workout.removeExercise.mutate(exercise.id)
@@ -836,8 +823,74 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                 />
               ))}
             </div>
-          </SortableContext>
-        </DndContext>
+          )
+
+          return reorderMode ? (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleLiveDragEnd}
+            >
+              <SortableContext
+                items={warmupExercises.map((e) => e.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {renderWarmup()}
+              </SortableContext>
+
+              <button
+                onClick={() => {
+                  setIsWarmupPicker(true)
+                  setShowExercisePicker(true)
+                }}
+                className="mb-6 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
+              >
+                <Plus className="h-4 w-4" />
+                Add Warm Up
+              </button>
+
+              {workingExercises.length > 0 && warmupExercises.length > 0 && (
+                <div className="mb-2 flex items-center gap-2">
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    Working Sets
+                  </h2>
+                </div>
+              )}
+
+              <SortableContext
+                items={workingExercises.map((e) => e.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {renderWorking()}
+              </SortableContext>
+            </DndContext>
+          ) : (
+            <>
+              {renderWarmup()}
+
+              <button
+                onClick={() => {
+                  setIsWarmupPicker(true)
+                  setShowExercisePicker(true)
+                }}
+                className="mb-6 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-500/40 text-sm font-medium text-amber-500/70 transition-colors hover:border-amber-500 hover:text-amber-500"
+              >
+                <Plus className="h-4 w-4" />
+                Add Warm Up
+              </button>
+
+              {workingExercises.length > 0 && warmupExercises.length > 0 && (
+                <div className="mb-2 flex items-center gap-2">
+                  <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                    Working Sets
+                  </h2>
+                </div>
+              )}
+
+              {renderWorking()}
+            </>
+          )
+        })()}
 
         <button
           onClick={() => {
