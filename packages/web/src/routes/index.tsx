@@ -29,13 +29,69 @@ function isPreviewDeployment(): boolean {
 function LandingPage() {
   const { isAuthenticated, login } = useAuth()
   const navigate = useNavigate()
+  const [proxyInProgress, setProxyInProgress] = useState(false)
 
-  // If already authenticated, redirect to dashboard
+  // Priority: handle OAuth proxy redirect for preview deployments.
+  // This must run BEFORE the isAuthenticated redirect, because
+  // production may already have a session but needs to bounce back
+  // to the preview with fresh auth data.
   useEffect(() => {
-    if (isAuthenticated) {
+    const hash = window.location.hash
+    if (!hash.includes("access_token")) return
+
+    const params = new URLSearchParams(hash.substring(1))
+    const accessToken = params.get("access_token")
+    const stateRaw = params.get("state")
+    if (!accessToken || !stateRaw) return
+
+    let previewOrigin: string | null = null
+    try {
+      const state = JSON.parse(decodeURIComponent(stateRaw))
+      if (state.previewOrigin) previewOrigin = state.previewOrigin
+    } catch { /* not a JSON state */ }
+
+    if (!previewOrigin || previewOrigin === window.location.origin) return
+
+    // This is a proxy request — process token and redirect back to preview
+    setProxyInProgress(true)
+    window.history.replaceState(null, "", window.location.pathname)
+
+    const apiUrl = getApiBaseUrl()
+    ;(async () => {
+      try {
+        const res = await fetch(`${apiUrl}/v1/auth/google`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: accessToken }),
+        })
+        if (!res.ok) throw new Error("Auth failed")
+        const { data } = await res.json()
+
+        const redirect = new URL("/", previewOrigin)
+        redirect.searchParams.set("auth_session", data.sessionId)
+        redirect.searchParams.set("auth_user", JSON.stringify(data.user))
+        window.location.href = redirect.toString()
+      } catch {
+        // If proxy fails, fall through to normal flow
+        setProxyInProgress(false)
+      }
+    })()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // If already authenticated (and not mid-proxy), redirect to dashboard
+  useEffect(() => {
+    if (isAuthenticated && !proxyInProgress) {
       navigate({ to: "/dashboard" })
     }
-  }, [isAuthenticated, navigate])
+  }, [isAuthenticated, proxyInProgress, navigate])
+
+  if (proxyInProgress) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <p className="text-muted-foreground">Redirecting back to preview...</p>
+      </div>
+    )
+  }
 
   if (isAuthenticated) return null
 
@@ -88,7 +144,7 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Handle Google OAuth redirect return
+  // Handle Google OAuth redirect return (non-proxy case — direct login on this origin)
   useEffect(() => {
     const hash = window.location.hash
     if (!hash.includes("access_token")) return
@@ -97,14 +153,13 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
     const accessToken = params.get("access_token")
     if (!accessToken) return
 
-    // Check if this login was initiated from a preview deployment
+    // If there's a state with previewOrigin, the top-level proxy handler deals with it
     const stateRaw = params.get("state")
-    let previewOrigin: string | null = null
     if (stateRaw) {
       try {
         const state = JSON.parse(decodeURIComponent(stateRaw))
-        if (state.previewOrigin) previewOrigin = state.previewOrigin
-      } catch { /* not a JSON state, ignore */ }
+        if (state.previewOrigin && state.previewOrigin !== window.location.origin) return
+      } catch { /* not a JSON state, proceed normally */ }
     }
 
     window.history.replaceState(null, "", window.location.pathname + window.location.search)
@@ -124,16 +179,6 @@ function AuthForm({ onLogin }: { onLogin: (sessionId: string, user: { id: string
         }
 
         const { data } = await res.json()
-
-        // If login was initiated from a preview, redirect back there with auth data
-        if (previewOrigin && previewOrigin !== window.location.origin) {
-          const redirect = new URL("/", previewOrigin)
-          redirect.searchParams.set("auth_session", data.sessionId)
-          redirect.searchParams.set("auth_user", JSON.stringify(data.user))
-          window.location.href = redirect.toString()
-          return
-        }
-
         onLogin(data.sessionId, data.user)
       } catch (err) {
         setError(err instanceof Error ? err.message : "Google sign-in failed")
