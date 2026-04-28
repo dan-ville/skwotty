@@ -23,7 +23,7 @@ import {
   ChevronDown,
   ChevronUp,
   Timer,
-  ArrowLeftRight,
+  Pencil,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
@@ -155,7 +155,7 @@ export function LiveExerciseCard({
               className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
               title="Replace exercise"
             >
-              <ArrowLeftRight className="h-4 w-4" />
+              <Pencil className="h-3.5 w-3.5" />
             </button>
           )}
           <button

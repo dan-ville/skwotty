@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { GripVertical, Settings, Plus, Trash2, Timer, ArrowLeftRight } from "lucide-react"
+import { GripVertical, Settings, Plus, Trash2, Timer, Pencil } from "lucide-react"
 import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
@@ -124,7 +124,7 @@ export function MobileExerciseView({
               className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
               title="Replace exercise"
             >
-              <ArrowLeftRight className="h-4 w-4" />
+              <Pencil className="h-3.5 w-3.5" />
             </button>
           )}
           <button

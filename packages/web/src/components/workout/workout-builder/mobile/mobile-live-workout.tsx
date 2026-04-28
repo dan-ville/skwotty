@@ -27,6 +27,7 @@ type MobileLiveWorkoutProps = {
   restSeconds: number
   reorderMode: boolean
   onToggleReorder: () => void
+  onReplaceExercise: (exerciseEntryId: string) => void
   onStartRest: (restSeconds?: number | null) => void
   onSkipRest: () => void
   onAdjustRest: (delta: number) => void
@@ -44,6 +45,7 @@ export function MobileLiveWorkout({
   restSeconds,
   reorderMode,
   onToggleReorder,
+  onReplaceExercise,
   onStartRest,
   onSkipRest,
   onAdjustRest,
@@ -169,6 +171,7 @@ export function MobileLiveWorkout({
                   if (confirm(`Remove ${exercise.exercise.name}?`))
                     workout.removeExercise.mutate(exercise.id)
                 }}
+                onReplace={() => onReplaceExercise(exercise.id)}
                 onStartRest={onStartRest}
               />
             )
