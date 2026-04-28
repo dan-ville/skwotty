@@ -29,66 +29,65 @@ function isPreviewDeployment(): boolean {
 function LandingPage() {
   const { isAuthenticated, login } = useAuth()
   const navigate = useNavigate()
-  const [proxyInProgress, setProxyInProgress] = useState(false)
 
-  // Priority: handle OAuth proxy redirect for preview deployments.
-  // This must run BEFORE the isAuthenticated redirect, because
-  // production may already have a session but needs to bounce back
-  // to the preview with fresh auth data.
-  useEffect(() => {
+  // Synchronously detect proxy redirect on first render so we can
+  // block the isAuthenticated redirect before any effects fire.
+  const [isProxyRequest] = useState(() => {
     const hash = window.location.hash
-    if (!hash.includes("access_token")) return
-
+    if (!hash.includes("access_token")) return false
     const params = new URLSearchParams(hash.substring(1))
-    const accessToken = params.get("access_token")
     const stateRaw = params.get("state")
-    if (!accessToken || !stateRaw) return
-
-    let previewOrigin: string | null = null
+    if (!stateRaw) return false
     try {
       const state = JSON.parse(decodeURIComponent(stateRaw))
-      if (state.previewOrigin) previewOrigin = state.previewOrigin
-    } catch { /* not a JSON state */ }
+      return !!(state.previewOrigin && state.previewOrigin !== window.location.origin)
+    } catch { return false }
+  })
 
-    if (!previewOrigin || previewOrigin === window.location.origin) return
+  // Process proxy redirect: exchange token and bounce back to preview
+  useEffect(() => {
+    if (!isProxyRequest) return
 
-    // This is a proxy request — process token and redirect back to preview
-    setProxyInProgress(true)
+    const hash = window.location.hash
+    const params = new URLSearchParams(hash.substring(1))
+    const accessToken = params.get("access_token")!
+    const state = JSON.parse(decodeURIComponent(params.get("state")!))
+    const previewOrigin = state.previewOrigin as string
+
     window.history.replaceState(null, "", window.location.pathname)
 
     const apiUrl = getApiBaseUrl()
     ;(async () => {
-      try {
-        const res = await fetch(`${apiUrl}/v1/auth/google`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: accessToken }),
-        })
-        if (!res.ok) throw new Error("Auth failed")
-        const { data } = await res.json()
-
-        const redirect = new URL("/", previewOrigin)
-        redirect.searchParams.set("auth_session", data.sessionId)
-        redirect.searchParams.set("auth_user", JSON.stringify(data.user))
-        window.location.href = redirect.toString()
-      } catch {
-        // If proxy fails, fall through to normal flow
-        setProxyInProgress(false)
+      const res = await fetch(`${apiUrl}/v1/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: accessToken }),
+      })
+      if (!res.ok) {
+        // Fallback: just reload without hash so normal flow takes over
+        window.location.href = window.location.pathname
+        return
       }
-    })()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+      const { data } = await res.json()
 
-  // If already authenticated (and not mid-proxy), redirect to dashboard
+      const redirect = new URL("/", previewOrigin)
+      redirect.searchParams.set("auth_session", data.sessionId)
+      redirect.searchParams.set("auth_user", JSON.stringify(data.user))
+      window.location.href = redirect.toString()
+    })()
+  }, [isProxyRequest])
+
+  // If already authenticated (and NOT a proxy bounce), redirect to dashboard
   useEffect(() => {
-    if (isAuthenticated && !proxyInProgress) {
+    if (isAuthenticated && !isProxyRequest) {
       navigate({ to: "/dashboard" })
     }
-  }, [isAuthenticated, proxyInProgress, navigate])
+  }, [isAuthenticated, isProxyRequest, navigate])
 
-  if (proxyInProgress) {
+  if (isProxyRequest) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <p className="text-muted-foreground">Redirecting back to preview...</p>
+        <p className="text-muted-foreground">Redirecting...</p>
       </div>
     )
   }
