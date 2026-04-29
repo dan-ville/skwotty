@@ -23,7 +23,6 @@ import {
   ChevronDown,
   ChevronUp,
   Timer,
-  Pencil,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
@@ -37,7 +36,6 @@ export function LiveExerciseCard({
   exercise,
   workoutId,
   onRemove,
-  onReplace,
   onStartRest,
   isWarmupCard,
   reorderMode,
@@ -45,7 +43,6 @@ export function LiveExerciseCard({
   exercise: WorkoutExerciseData
   workoutId: string
   onRemove: () => void
-  onReplace?: () => void
   onStartRest: (restSeconds?: number | null) => void
   isWarmupCard?: boolean
   reorderMode?: boolean
@@ -146,18 +143,6 @@ export function LiveExerciseCard({
           )}
         </button>
         <div className="flex items-center gap-0.5">
-          {onReplace && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                onReplace()
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
-              title="Replace exercise"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          )}
           <button
             onClick={(e) => {
               e.stopPropagation()

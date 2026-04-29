@@ -102,11 +102,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   const [showComplete, setShowComplete] = useState(false)
   const [showCancel, setShowCancel] = useState(false)
   const [reorderMode, setReorderMode] = useState(false)
-  const [replacingExerciseId, setReplacingExerciseId] = useState<string | null>(null)
   const closeExercisePicker = () => {
     setShowExercisePicker(false)
     setSearchQuery("")
-    setReplacingExerciseId(null)
   }
 
   // ── Completed mode state ──
@@ -389,45 +387,6 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   }) {
     if (isBatchMode) {
       addExercise(ex as Exercise)
-    } else if (replacingExerciseId) {
-      // Replace: remove old exercise, add new one, reorder to same position
-      const oldEntryId = replacingExerciseId
-      const allExercises = workout.data?.exercises ?? []
-      const oldOrder = allExercises.find((e) => e.id === oldEntryId)?.order ?? allExercises.length
-      const isWarmup = allExercises.find((e) => e.id === oldEntryId)?.isWarmup ?? false
-
-      workout.removeExercise.mutate(oldEntryId, {
-        onSuccess: () => {
-          workout.addExercise.mutate(
-            {
-              exerciseId: ex.id,
-              isWarmup,
-              exerciseInfo: {
-                id: ex.id,
-                name: ex.name,
-                equipment: ex.equipment,
-                isBodyweight: ex.isBodyweight,
-              },
-            },
-            {
-              onSuccess: () => {
-                // Reorder so the new exercise takes the old one's position
-                const current = workout.data?.exercises ?? []
-                const newEntry = current.find(
-                  (e) => e.exercise.id === ex.id,
-                )
-                if (newEntry && current.length > 1) {
-                  const sorted = [...current].sort((a, b) => a.order - b.order)
-                  const withoutNew = sorted.filter((e) => e.id !== newEntry.id)
-                  withoutNew.splice(Math.min(oldOrder, withoutNew.length), 0, newEntry)
-                  workout.reorderExercises.mutate(withoutNew.map((e) => e.id))
-                }
-                closeExercisePicker()
-              },
-            },
-          )
-        },
-      })
     } else {
       workout.addExercise.mutate(
         {
@@ -697,10 +656,6 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             restSeconds={restSeconds}
             reorderMode={reorderMode}
             onToggleReorder={() => setReorderMode(!reorderMode)}
-            onReplaceExercise={(id) => {
-              setReplacingExerciseId(id)
-              setShowExercisePicker(true)
-            }}
             onStartRest={handleStartRest}
             onSkipRest={skipRest}
             onAdjustRest={adjustRest}
@@ -840,10 +795,6 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                       if (confirm(`Remove ${exercise.exercise.name}?`))
                         workout.removeExercise.mutate(exercise.id)
                     }}
-                    onReplace={() => {
-                      setReplacingExerciseId(exercise.id)
-                      setShowExercisePicker(true)
-                    }}
                     onStartRest={handleStartRest}
                   />
                 ))}
@@ -862,10 +813,6 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                   onRemove={() => {
                     if (confirm(`Remove ${exercise.exercise.name}?`))
                       workout.removeExercise.mutate(exercise.id)
-                  }}
-                  onReplace={() => {
-                    setReplacingExerciseId(exercise.id)
-                    setShowExercisePicker(true)
                   }}
                   onStartRest={handleStartRest}
                 />
