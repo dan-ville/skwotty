@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { eq, and, desc, gte, lte } from "drizzle-orm"
+import { eq, and, desc, gte, lte, inArray } from "drizzle-orm"
 import {
   createWorkoutDto, updateWorkoutDto, listWorkoutsQuery,
   addExerciseDto, updateWorkoutExerciseDto, addSetDto, updateSetDto,
@@ -12,7 +12,7 @@ import { success, error, paginated, noContent, parsePagination } from "../lib/re
 
 export const workoutsRoutes = new Hono<AppEnv>()
 
-// Helper: load a workout with all exercises and sets
+// Helper: load a single workout with exercises and sets (3 queries, not N+1)
 async function loadWorkout(db: ReturnType<typeof createDb>, workoutId: string) {
   const [workout] = await db.select().from(workouts).where(eq(workouts.id, workoutId)).limit(1)
   if (!workout) return null
@@ -23,25 +23,80 @@ async function loadWorkout(db: ReturnType<typeof createDb>, workoutId: string) {
     .where(eq(workoutExercises.workoutId, workoutId))
     .orderBy(workoutExercises.order)
 
-  const exercisesWithSets = await Promise.all(
-    weRows.map(async (we) => {
-      const sets = await db
-        .select()
-        .from(workoutSets)
-        .where(eq(workoutSets.workoutExerciseId, we.id))
-        .orderBy(workoutSets.setNumber)
+  if (weRows.length === 0) return { ...workout, exercises: [] }
 
-      const [exercise] = await db
-        .select()
-        .from(exercises)
-        .where(eq(exercises.id, we.exerciseId))
-        .limit(1)
+  const weIds = weRows.map((we) => we.id)
+  const exerciseIds = [...new Set(weRows.map((we) => we.exerciseId))]
 
-      return { ...we, exercise: exercise ?? null, sets }
-    }),
-  )
+  const [allSets, allExercises] = await Promise.all([
+    db.select().from(workoutSets).where(inArray(workoutSets.workoutExerciseId, weIds)).orderBy(workoutSets.setNumber),
+    db.select().from(exercises).where(inArray(exercises.id, exerciseIds)),
+  ])
 
-  return { ...workout, exercises: exercisesWithSets }
+  const setsMap = new Map<string, typeof allSets>()
+  for (const s of allSets) {
+    const arr = setsMap.get(s.workoutExerciseId) ?? []
+    arr.push(s)
+    setsMap.set(s.workoutExerciseId, arr)
+  }
+  const exerciseMap = new Map(allExercises.map((e) => [e.id, e]))
+
+  return {
+    ...workout,
+    exercises: weRows.map((we) => ({
+      ...we,
+      exercise: exerciseMap.get(we.exerciseId) ?? null,
+      sets: setsMap.get(we.id) ?? [],
+    })),
+  }
+}
+
+// Helper: load multiple workouts in batch (4 queries total regardless of count)
+async function loadWorkoutsBatch(db: ReturnType<typeof createDb>, workoutRows: typeof workouts.$inferSelect[]) {
+  if (workoutRows.length === 0) return []
+
+  const workoutIds = workoutRows.map((w) => w.id)
+
+  const weRows = await db
+    .select()
+    .from(workoutExercises)
+    .where(inArray(workoutExercises.workoutId, workoutIds))
+    .orderBy(workoutExercises.order)
+
+  if (weRows.length === 0) {
+    return workoutRows.map((w) => ({ ...w, exercises: [] }))
+  }
+
+  const weIds = weRows.map((we) => we.id)
+  const exerciseIds = [...new Set(weRows.map((we) => we.exerciseId))]
+
+  const [allSets, allExercises] = await Promise.all([
+    db.select().from(workoutSets).where(inArray(workoutSets.workoutExerciseId, weIds)).orderBy(workoutSets.setNumber),
+    db.select().from(exercises).where(inArray(exercises.id, exerciseIds)),
+  ])
+
+  const setsMap = new Map<string, typeof allSets>()
+  for (const s of allSets) {
+    const arr = setsMap.get(s.workoutExerciseId) ?? []
+    arr.push(s)
+    setsMap.set(s.workoutExerciseId, arr)
+  }
+  const exerciseMap = new Map(allExercises.map((e) => [e.id, e]))
+  const weByWorkout = new Map<string, typeof weRows>()
+  for (const we of weRows) {
+    const arr = weByWorkout.get(we.workoutId) ?? []
+    arr.push(we)
+    weByWorkout.set(we.workoutId, arr)
+  }
+
+  return workoutRows.map((w) => ({
+    ...w,
+    exercises: (weByWorkout.get(w.id) ?? []).map((we) => ({
+      ...we,
+      exercise: exerciseMap.get(we.exerciseId) ?? null,
+      sets: setsMap.get(we.id) ?? [],
+    })),
+  }))
 }
 
 // GET /v1/workouts
@@ -70,13 +125,7 @@ workoutsRoutes.get("/", async (c) => {
   const total = allRows.length
   const page = allRows.slice(offset, offset + limit)
 
-  // Load exercises+sets for each workout in the page
-  const results = await Promise.all(
-    page.map(async (w) => {
-      const loaded = await loadWorkout(db, w.id)
-      return loaded!
-    }),
-  )
+  const results = await loadWorkoutsBatch(db, page)
 
   return paginated(c, results, total, limit, offset)
 })
