@@ -67,7 +67,11 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const json = await res.json()
 
   if (!res.ok) {
-    throw new Error(json?.error?.message || `API error ${res.status}`)
+    const err = new Error(json?.error?.message || `API error ${res.status}`)
+    ;(err as any).status = res.status
+    ;(err as any).endpoint = `${init?.method ?? "GET"} ${path}`
+    ;(err as any).responseBody = json
+    throw err
   }
 
   return json.data as T

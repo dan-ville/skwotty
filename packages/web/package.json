@@ -19,6 +19,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^5.2.2",
     "@react-oauth/google": "^0.13.4",
+    "@sentry/react": "^10.51.0",
     "@skwotty/core": "workspace:*",
     "@skwotty/plugin-sdk": "workspace:*",
     "@tailwindcss/vite": "^4.2.0",
@@ -44,6 +45,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@sentry/vite-plugin": "^5.2.1",
     "@tanstack/react-query-devtools": "^5.91.3",
     "@tanstack/react-router-devtools": "^1.162.4",
     "@tanstack/router-plugin": "^1.162.4",
