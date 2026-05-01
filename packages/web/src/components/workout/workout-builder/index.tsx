@@ -102,6 +102,10 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   const [showComplete, setShowComplete] = useState(false)
   const [showCancel, setShowCancel] = useState(false)
   const [reorderMode, setReorderMode] = useState(false)
+  const closeExercisePicker = () => {
+    setShowExercisePicker(false)
+    setSearchQuery("")
+  }
 
   // ── Completed mode state ──
   const [isEditMode, setIsEditMode] = useState(false)
@@ -396,10 +400,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
           },
         },
         {
-          onSuccess: () => {
-            setShowExercisePicker(false)
-            setSearchQuery("")
-          },
+          onSuccess: () => closeExercisePicker(),
         },
       )
     }
@@ -610,10 +611,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             onSearchChange={setSearchQuery}
             exercises={availableExercises}
             onSelect={handleExerciseSelect}
-            onClose={() => {
-              setShowExercisePicker(false)
-              setSearchQuery("")
-            }}
+            onClose={closeExercisePicker}
             onCreateNew={() => setShowCreateExercise(true)}
           />
           <CreateExerciseModal
@@ -675,10 +673,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             onSearchChange={setSearchQuery}
             exercises={availableExercises}
             onSelect={handleExerciseSelect}
-            onClose={() => {
-              setShowExercisePicker(false)
-              setSearchQuery("")
-            }}
+            onClose={closeExercisePicker}
             onCreateNew={() => setShowCreateExercise(true)}
           />
           <FinishWorkoutModal
@@ -909,10 +904,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
           onSearchChange={setSearchQuery}
           exercises={availableExercises}
           onSelect={handleExerciseSelect}
-          onClose={() => {
-            setShowExercisePicker(false)
-            setSearchQuery("")
-          }}
+          onClose={closeExercisePicker}
           onCreateNew={() => setShowCreateExercise(true)}
         />
         <FinishWorkoutModal
@@ -1147,10 +1139,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         onSearchChange={setSearchQuery}
         exercises={availableExercises}
         onSelect={handleExerciseSelect}
-        onClose={() => {
-          setShowExercisePicker(false)
-          setSearchQuery("")
-        }}
+        onClose={closeExercisePicker}
         onCreateNew={() => setShowCreateExercise(true)}
       />
       <CreateExerciseModal

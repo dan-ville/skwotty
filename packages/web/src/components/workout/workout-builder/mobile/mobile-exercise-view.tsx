@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { GripVertical, Settings, Plus, Trash2, Timer, ArrowLeftRight } from "lucide-react"
+import { GripVertical, Settings, Plus, Trash2, Timer } from "lucide-react"
 import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
@@ -31,14 +31,12 @@ export function MobileExerciseView({
   exercise,
   workoutId,
   onRemove,
-  onReplace,
   onStartRest,
   reorderMode,
 }: {
   exercise: WorkoutExerciseData
   workoutId: string
   onRemove: () => void
-  onReplace?: () => void
   onStartRest: (restSeconds?: number | null) => void
   reorderMode?: boolean
 }) {
@@ -118,15 +116,6 @@ export function MobileExerciseView({
           </div>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
-          {onReplace && (
-            <button
-              onClick={onReplace}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
-              title="Replace exercise"
-            >
-              <ArrowLeftRight className="h-4 w-4" />
-            </button>
-          )}
           <button
             onClick={onRemove}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive transition-colors"
