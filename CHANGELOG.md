@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-05-01
+
+### Added
+- **Sentry error tracking** — Captures mutation failures, unhandled errors, and session replays on error. Auto-tags `brave` and `mobile` for filtering browser-specific issues. Configured via `VITE_SENTRY_DSN`.
+- **OAuth preview proxy** — Google login works on Vercel preview deployments without adding URLs to Google Console. Production handles the redirect bounce-back via the OAuth `state` parameter.
+- **DnD toggle mode** — Drag-and-drop for reordering exercises/sets is off by default. Toggle button in the workout header enables it, preventing touch sensor interference with paste and other gestures on mobile.
+- **Remove exercise button in header** — Trash icon in the exercise card header for easier access. Old bottom-of-sets trash removed.
+- **Auto-expanding notes textarea** — Notes input grows to fit content on input/paste, with `touch-action` CSS for mobile paste support.
+- **Background-safe rest timer** — Timestamp-based calculation instead of setInterval decrement. Stays accurate when tab is backgrounded or phone screen is off.
+- **Toolchain docs** — `docs/TOOLCHAIN.md` covering Vercel, Cloudflare Workers, Neon DB, Google OAuth, EAS, and the monorepo.
+
+### Fixed
+- **API: batch workout queries** — List endpoint uses 4 queries total instead of N+1 per workout, fixing Cloudflare Workers "too many subrequests" 500 errors.
+- **Notes shown once on desktop** — Textarea inside collapsible section only; removed from settings panel.
+- **Shared notes state** — Inline and drawer notes share the same controlled value (mobile).
+- **OAuth race condition** — Proxy detection is synchronous so dashboard redirect can't fire before bounce-back completes.
+
 ## [0.2.4] - 2026-04-03
 
 ### Fixed
