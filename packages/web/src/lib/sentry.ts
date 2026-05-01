@@ -3,7 +3,9 @@ import * as Sentry from "@sentry/react"
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
 
 export function initSentry() {
-  if (!SENTRY_DSN) return
+  if (!SENTRY_DSN) {
+    throw new Error("SENTRY_DSN is not defined in environment variables")
+  }
 
   Sentry.init({
     dsn: SENTRY_DSN,
@@ -19,6 +21,9 @@ export function initSentry() {
     tracesSampleRate: 1.0,
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,
+    _experiments: {
+      enableLogs: true,
+    },
 
     beforeSend(event) {
       // Add browser info for debugging Brave-specific issues
@@ -31,6 +36,9 @@ export function initSentry() {
       return event
     },
   })
+
+  // Test log to verify Sentry pipeline
+  Sentry.logger.info("Sentry initialized successfully", { log_source: "sentry_test" })
 }
 
 export { Sentry }
