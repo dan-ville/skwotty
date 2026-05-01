@@ -17,13 +17,12 @@ export function initSentry() {
         maskAllText: false,
         blockAllMedia: false,
       }),
+      Sentry.consoleLoggingIntegration({ levels: ["log", "warn", "error"] }),
     ],
     tracesSampleRate: 1.0,
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,
-    _experiments: {
-      enableLogs: true,
-    },
+    enableLogs: true,
 
     beforeSend(event) {
       // Add browser info for debugging Brave-specific issues
@@ -37,7 +36,7 @@ export function initSentry() {
     },
   })
 
-  // Test log to verify Sentry pipeline
+  // Test log to verify Sentry pipeline — remove after confirming
   Sentry.logger.info("Sentry initialized successfully", { log_source: "sentry_test" })
 }
 
