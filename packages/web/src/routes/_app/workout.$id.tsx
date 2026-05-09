@@ -1,31 +1,13 @@
-import { createFileRoute, useNavigate, Outlet, useMatches } from "@tanstack/react-router"
-import { z } from "zod"
-import { fallback, zodValidator } from "@tanstack/zod-adapter"
-import { useEffect } from "react"
+import { createFileRoute, Outlet, useMatches } from "@tanstack/react-router"
 import { WorkoutBuilder } from "../../components/workout/workout-builder"
 
-const workoutSearchSchema = z.object({
-  edit: fallback(z.boolean(), false).default(false),
-})
-
 export const Route = createFileRoute("/_app/workout/$id")({
-  validateSearch: zodValidator(workoutSearchSchema),
   component: WorkoutPage,
 })
 
 function WorkoutPage() {
   const { id } = Route.useParams()
-  const { edit } = Route.useSearch()
-  const navigate = useNavigate()
   const matches = useMatches()
-
-  useEffect(() => {
-    if (edit) {
-      navigate({ to: "/workout/$id/edit", params: { id }, replace: true })
-    }
-  }, [edit, id, navigate])
-
-  if (edit) return null
 
   // Check if a child route is active (live, edit, log)
   // Match IDs contain resolved paths, so check if any match extends beyond this route
