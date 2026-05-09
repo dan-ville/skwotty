@@ -315,12 +315,12 @@ workoutsRoutes.put("/:id", async (c) => {
     }
   }
 
-  // Check PRs on completion
-  if (input.status === "completed") {
-    await checkPersonalRecords(db, id, userId)
+  const result = await loadWorkout(db, id)
+
+  if (input.status === "completed" && result) {
+    await checkPersonalRecords(db, result, id, userId)
   }
 
-  const result = await loadWorkout(db, id)
   return success(c, result)
 })
 

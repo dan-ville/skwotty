@@ -1,82 +1,85 @@
-import { eq, and, desc } from "drizzle-orm"
+import { eq, and, inArray } from "drizzle-orm"
 import type { Database } from "../db/connection"
-import { personalRecords, workoutExercises, workoutSets } from "../db/schema"
+import { personalRecords } from "../db/schema"
 
-export async function checkPersonalRecords(db: Database, workoutId: string, userId: string) {
-  const weRows = await db
-    .select()
-    .from(workoutExercises)
-    .where(eq(workoutExercises.workoutId, workoutId))
+type WorkoutForPRCheck = {
+  exercises: Array<{
+    exerciseId: string
+    sets: Array<{
+      completed: boolean
+      weight: number | null
+      reps: number | null
+    }>
+  }>
+}
 
-  for (const we of weRows) {
-    const sets = await db
-      .select()
-      .from(workoutSets)
-      .where(eq(workoutSets.workoutExerciseId, we.id))
+const PR_TYPES = ["max_weight", "estimated_1rm", "max_volume"] as const
 
-    for (const set of sets) {
+export async function checkPersonalRecords(
+  db: Database,
+  workout: WorkoutForPRCheck,
+  workoutId: string,
+  userId: string,
+) {
+  const exerciseIds = [...new Set(workout.exercises.map((we) => we.exerciseId))]
+  if (exerciseIds.length === 0) return
+
+  const existing = await db
+    .select({
+      exerciseId: personalRecords.exerciseId,
+      type: personalRecords.type,
+      value: personalRecords.value,
+    })
+    .from(personalRecords)
+    .where(
+      and(
+        eq(personalRecords.userId, userId),
+        inArray(personalRecords.exerciseId, exerciseIds),
+      ),
+    )
+
+  const currentMax = new Map<string, number>()
+  for (const pr of existing) {
+    const key = `${pr.exerciseId}:${pr.type}`
+    const prev = currentMax.get(key)
+    if (prev === undefined || pr.value > prev) currentMax.set(key, pr.value)
+  }
+
+  // Per (exercise, type), keep only the best NEW PR from this workout
+  const bestNew = new Map<string, number>()
+
+  for (const we of workout.exercises) {
+    for (const set of we.sets) {
       if (!set.completed || set.weight == null || set.reps == null) continue
 
-      // 1. Max weight
-      const [existingWeight] = await db
-        .select({ value: personalRecords.value })
-        .from(personalRecords)
-        .where(and(eq(personalRecords.userId, userId), eq(personalRecords.exerciseId, we.exerciseId), eq(personalRecords.type, "max_weight")))
-        .orderBy(desc(personalRecords.value))
-        .limit(1)
+      const candidates: Array<readonly [(typeof PR_TYPES)[number], number]> = [
+        ["max_weight", set.weight],
+        ["estimated_1rm", set.reps === 1 ? set.weight : set.weight * (1 + set.reps / 30)],
+        ["max_volume", set.weight * set.reps],
+      ]
 
-      if (!existingWeight || set.weight > existingWeight.value) {
-        await db.insert(personalRecords).values({
-          id: crypto.randomUUID(),
-          userId,
-          exerciseId: we.exerciseId,
-          type: "max_weight",
-          value: set.weight,
-          workoutId,
-        })
-      }
-
-      // 2. Estimated 1RM (Epley: weight * (1 + reps / 30))
-      const estimated1RM = set.reps === 1 ? set.weight : set.weight * (1 + set.reps / 30)
-
-      const [existing1RM] = await db
-        .select({ value: personalRecords.value })
-        .from(personalRecords)
-        .where(and(eq(personalRecords.userId, userId), eq(personalRecords.exerciseId, we.exerciseId), eq(personalRecords.type, "estimated_1rm")))
-        .orderBy(desc(personalRecords.value))
-        .limit(1)
-
-      if (!existing1RM || estimated1RM > existing1RM.value) {
-        await db.insert(personalRecords).values({
-          id: crypto.randomUUID(),
-          userId,
-          exerciseId: we.exerciseId,
-          type: "estimated_1rm",
-          value: estimated1RM,
-          workoutId,
-        })
-      }
-
-      // 3. Max volume (weight * reps)
-      const volume = set.weight * set.reps
-
-      const [existingVolume] = await db
-        .select({ value: personalRecords.value })
-        .from(personalRecords)
-        .where(and(eq(personalRecords.userId, userId), eq(personalRecords.exerciseId, we.exerciseId), eq(personalRecords.type, "max_volume")))
-        .orderBy(desc(personalRecords.value))
-        .limit(1)
-
-      if (!existingVolume || volume > existingVolume.value) {
-        await db.insert(personalRecords).values({
-          id: crypto.randomUUID(),
-          userId,
-          exerciseId: we.exerciseId,
-          type: "max_volume",
-          value: volume,
-          workoutId,
-        })
+      for (const [type, value] of candidates) {
+        const key = `${we.exerciseId}:${type}`
+        const current = currentMax.get(key) ?? -Infinity
+        const bestSoFar = bestNew.get(key) ?? -Infinity
+        if (value > current && value > bestSoFar) bestNew.set(key, value)
       }
     }
   }
+
+  if (bestNew.size === 0) return
+
+  const rows = Array.from(bestNew.entries()).map(([key, value]) => {
+    const [exerciseId, type] = key.split(":") as [string, string]
+    return {
+      id: crypto.randomUUID(),
+      userId,
+      exerciseId,
+      type,
+      value,
+      workoutId,
+    }
+  })
+
+  await db.insert(personalRecords).values(rows)
 }
