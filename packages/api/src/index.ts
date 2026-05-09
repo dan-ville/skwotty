@@ -1,5 +1,7 @@
 import { Hono } from "hono"
 import { cors } from "hono/cors"
+import { sentry } from "@sentry/hono/cloudflare"
+import * as Sentry from "@sentry/cloudflare"
 import type { AppEnv } from "./types"
 import { authMiddleware } from "./middleware/auth"
 import { rateLimitMiddleware } from "./middleware/rate-limit"
@@ -15,6 +17,16 @@ import { createDb } from "./db/connection"
 import { seedExercises } from "./db/seed"
 
 const app = new Hono<AppEnv>()
+
+app.use(
+  sentry(app, (env) => ({
+    dsn: env.SENTRY_DSN,
+    environment: env.SENTRY_ENVIRONMENT ?? "production",
+    tracesSampleRate: 1.0,
+    sendDefaultPii: true,
+    enableLogs: true,
+  })),
+)
 
 app.use("*", cors())
 
@@ -47,6 +59,9 @@ app.onError((err, c) => {
     const zodErr = err as any
     return error(c, "validation_error", zodErr.errors?.map((e: any) => e.message).join(", ") ?? err.message, 400)
   }
+  Sentry.captureException(err, {
+    tags: { route: c.req.path, method: c.req.method },
+  })
   console.error("Unhandled error:", err)
   return error(c, "internal_error", "Internal server error", 500)
 })

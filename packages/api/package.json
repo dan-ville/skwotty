@@ -5,22 +5,27 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy  --outdir dist --upload-source-maps --var SENTRY_RELEASE:$(sentry-cli releases propose-version) && pnpm run sentry:sourcemaps",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sentry:sourcemaps": "_SENTRY_RELEASE=$(sentry-cli releases propose-version) && sentry-cli releases new $_SENTRY_RELEASE --org=daniel-villegas --project=skwotty-cloudflare-workers && sentry-cli sourcemaps upload --org=daniel-villegas --project=skwotty-cloudflare-workers --release=$_SENTRY_RELEASE --strip-prefix 'dist\\..' dist",
+    "postdeploy": "pnpm sentry:sourcemaps"
   },
   "dependencies": {
-    "hono": "^4.7.0",
-    "@skwotty/core": "workspace:*",
     "@neondatabase/serverless": "^0.10.0",
-    "drizzle-orm": "^0.39.0"
+    "@sentry/cloudflare": "^10.52.0",
+    "@sentry/hono": "^10.52.0",
+    "@skwotty/core": "workspace:*",
+    "drizzle-orm": "^0.39.0",
+    "hono": "^4.7.0"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.30.0",
     "@cloudflare/workers-types": "^4.20250214.0",
+    "@sentry/cli": "2",
+    "drizzle-kit": "^0.30.0",
     "typescript": "^5.8.3",
     "vitest": "^4.0.18",
     "wrangler": "^4.8.0"

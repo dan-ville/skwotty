@@ -1,6 +1,10 @@
 name = "skwotty-api"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SENTRY_ENVIRONMENT = "production"
 
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
