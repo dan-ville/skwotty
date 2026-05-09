@@ -286,7 +286,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         router.navigate({ to: "/templates" })
       } else {
         toast("Workout saved", "success")
-        router.navigate({ to: "/workout/new" })
+        router.navigate({ to: `/workout/${result.id}` })
       }
     },
     onError: () => {
