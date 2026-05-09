@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-05-08
+
+### Added
+- **API: Sentry error tracking** — `packages/api` now uses `@sentry/hono/cloudflare` middleware, sending unhandled errors and traces to a dedicated `skwotty-cloudflare-workers` Sentry project. Explicit `Sentry.captureException` in `app.onError` ensures Hono-handled errors are still reported. DSN configured via Cloudflare Worker secret; `SENTRY_ENVIRONMENT` exposed as plain var.
+
+### Fixed
+- **API: workout completion 500 ("Too many subrequests")** — `checkPersonalRecords` was running ~6 SELECT/INSERT subrequests per completed set inside a nested loop, blowing past Cloudflare Workers' 50-subrequest cap on Free tier for any non-trivial workout. Refactored to two queries total: one batched SELECT of current PRs across all relevant exercises, one multi-row INSERT of new PRs. PUT handler now `loadWorkout`s once and passes the result into the PR check, eliminating the duplicate read. Subrequest budget for completion: ~100 → ~9. Behavior change: at most one PR row is now inserted per (exercise, type) per workout (the best one), instead of one per intra-workout milestone.
+
 ## [0.3.0] - 2026-05-01
 
 ### Added
