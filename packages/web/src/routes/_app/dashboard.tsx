@@ -19,10 +19,13 @@ export const Route = createFileRoute("/_app/dashboard")({
   component: DashboardPage,
 })
 
+type StatusFilter = "completed" | "planned"
+
 function DashboardPage() {
   const { data: workouts, isLoading } = useWorkouts()
   const { data: analytics } = useAnalytics()
   const [tab, setTab] = useState<"list" | "calendar">("list")
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("completed")
 
   const completedWorkouts = useMemo(
     () =>
@@ -35,6 +38,21 @@ function DashboardPage() {
         }),
     [workouts],
   )
+
+  const plannedWorkouts = useMemo(
+    () =>
+      (workouts ?? [])
+        .filter((w) => w.status === "planned")
+        .sort((a, b) => {
+          const da = a.lastUsedAt ? new Date(a.lastUsedAt).getTime() : 0
+          const db = b.lastUsedAt ? new Date(b.lastUsedAt).getTime() : 0
+          return db - da
+        }),
+    [workouts],
+  )
+
+  const listWorkouts =
+    statusFilter === "planned" ? plannedWorkouts : completedWorkouts
 
   // Stats
   const now = new Date()
@@ -142,9 +160,37 @@ function DashboardPage() {
         </button>
       </div>
 
+      {/* Status filter (list view only) */}
+      {tab === "list" && (
+        <div className="mb-3 flex gap-2">
+          <button
+            onClick={() => setStatusFilter("completed")}
+            className={`flex h-9 items-center rounded-full px-3.5 text-xs font-medium transition-colors ${
+              statusFilter === "completed"
+                ? "bg-primary text-primary-foreground"
+                : "border border-border bg-card text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Completed
+            <span className="ml-1.5 opacity-70">{completedWorkouts.length}</span>
+          </button>
+          <button
+            onClick={() => setStatusFilter("planned")}
+            className={`flex h-9 items-center rounded-full px-3.5 text-xs font-medium transition-colors ${
+              statusFilter === "planned"
+                ? "bg-primary text-primary-foreground"
+                : "border border-border bg-card text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Planned
+            <span className="ml-1.5 opacity-70">{plannedWorkouts.length}</span>
+          </button>
+        </div>
+      )}
+
       {/* Tab content */}
       {tab === "list" ? (
-        <WorkoutListView workouts={completedWorkouts} />
+        <WorkoutListView workouts={listWorkouts} statusFilter={statusFilter} />
       ) : (
         <CalendarView workouts={completedWorkouts} />
       )}
@@ -156,24 +202,45 @@ function DashboardPage() {
 
 function WorkoutListView({
   workouts,
+  statusFilter,
 }: {
   workouts: ReturnType<typeof useWorkouts>["data"]
+  statusFilter: StatusFilter
 }) {
   if (workouts.length === 0) {
+    const isPlanned = statusFilter === "planned"
     return (
       <div className="rounded-xl border border-border bg-card p-8 text-center">
         <Dumbbell className="mx-auto mb-3 h-10 w-10 text-muted-foreground/30" />
-        <p className="font-medium text-muted-foreground">No workouts yet</p>
+        <p className="font-medium text-muted-foreground">
+          {isPlanned ? "No planned workouts" : "No workouts yet"}
+        </p>
         <p className="mt-1 text-sm text-muted-foreground/70">
-          Start your first workout to see it here
+          {isPlanned
+            ? "Plan a workout to see it here"
+            : "Start your first workout to see it here"}
         </p>
       </div>
     )
   }
 
+  const isPlanned = statusFilter === "planned"
+
   return (
     <div className="space-y-3">
       {workouts.map((w) => {
+        const exerciseNames = w.exercises
+          .sort((a, b) => a.order - b.order)
+          .map((e) => e.exercise.name)
+
+        const completedSets = w.exercises.reduce(
+          (t, e) => t + e.sets.filter((s) => s.completed).length,
+          0,
+        )
+        const totalSets = w.exercises.reduce(
+          (t, e) => t + e.sets.length,
+          0,
+        )
         const totalVolume = w.exercises.reduce(
           (t, e) => t + e.sets.reduce((st, s) => {
             if (!s.completed || !s.weight || !s.reps) return st
@@ -181,13 +248,6 @@ function WorkoutListView({
           }, 0),
           0,
         )
-        const totalSets = w.exercises.reduce(
-          (t, e) => t + e.sets.filter((s) => s.completed).length,
-          0,
-        )
-        const exerciseNames = w.exercises
-          .sort((a, b) => a.order - b.order)
-          .map((e) => e.exercise.name)
 
         return (
           <Link
@@ -199,24 +259,28 @@ function WorkoutListView({
               <div className="flex-1">
                 <h3 className="font-semibold">{w.name}</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {w.startedAt
-                    ? new Date(w.startedAt).toLocaleDateString("en-US", {
+                  {isPlanned ? (
+                    <span>Planned</span>
+                  ) : w.startedAt ? (
+                    <>
+                      {new Date(w.startedAt).toLocaleDateString("en-US", {
                         weekday: "short",
                         month: "short",
                         day: "numeric",
-                      })
-                    : "No date"}
-                  {w.startedAt && (
-                    <span className="ml-1.5">
-                      {new Date(w.startedAt).toLocaleTimeString("en-US", {
-                        hour: "numeric",
-                        minute: "2-digit",
                       })}
-                    </span>
+                      <span className="ml-1.5">
+                        {new Date(w.startedAt).toLocaleTimeString("en-US", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </>
+                  ) : (
+                    "No date"
                   )}
                 </p>
               </div>
-              {w.durationSec != null && w.durationSec > 0 && (
+              {!isPlanned && w.durationSec != null && w.durationSec > 0 && (
                 <span className="flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">
                   <Clock className="h-3 w-3" />
                   {formatDuration(w.durationSec)}
@@ -245,8 +309,10 @@ function WorkoutListView({
             <p className="mt-2 text-xs text-muted-foreground">
               {w.exercises.length} exercise{w.exercises.length !== 1 ? "s" : ""}
               {" · "}
-              {totalSets} set{totalSets !== 1 ? "s" : ""}
-              {totalVolume > 0 && (
+              {isPlanned
+                ? `${totalSets} set${totalSets !== 1 ? "s" : ""} planned`
+                : `${completedSets} set${completedSets !== 1 ? "s" : ""}`}
+              {!isPlanned && totalVolume > 0 && (
                 <>
                   {" · "}
                   {totalVolume >= 1000
