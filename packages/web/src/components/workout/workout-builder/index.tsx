@@ -273,6 +273,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
       return api.workouts.create(payload)
     },
     onSuccess: (result) => {
+      queryClient.setQueryData(queryKeys.workouts.detail(result.id), result);
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
       if (onSave) {
