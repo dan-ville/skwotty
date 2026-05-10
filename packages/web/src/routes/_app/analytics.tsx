@@ -339,7 +339,7 @@ function MuscleDistributionChart({
                 borderRadius: "8px",
                 fontSize: 12,
               }}
-              formatter={(value: number) => [`${value} sets`, ""]}
+              formatter={(value) => [`${value ?? 0} sets`, ""]}
             />
           </PieChart>
         </ResponsiveContainer>

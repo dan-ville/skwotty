@@ -252,7 +252,8 @@ function WorkoutListView({
         return (
           <Link
             key={w.id}
-            to={`/workout/${w.id}`}
+            to="/workout/$id"
+            params={{ id: w.id }}
             className="block rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30 overflow-hidden"
           >
             <div className="flex items-start justify-between">
@@ -455,7 +456,8 @@ function CalendarView({
             selectedWorkouts.map((w) => (
               <Link
                 key={w.id}
-                to={`/workout/${w.id}`}
+                to="/workout/$id"
+                params={{ id: w.id }}
                 className="block rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/30"
               >
                 <div className="flex items-center justify-between">

@@ -280,13 +280,13 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
         onSave({ id: result.id, name: result.name })
       } else if (mode === "log") {
         toast("Workout logged successfully", "success")
-        router.navigate({ to: `/workout/${result.id}` })
+        router.navigate({ to: "/workout/$id", params: { id: result.id } })
       } else if (mode === "template") {
         toast("Template saved", "success")
         router.navigate({ to: "/templates" })
       } else {
         toast("Workout saved", "success")
-        router.navigate({ to: `/workout/${result.id}` })
+        router.navigate({ to: "/workout/$id", params: { id: result.id } })
       }
     },
     onError: () => {
@@ -408,20 +408,20 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   }
 
   // ── Redirects for wrong status (must be in useEffect to avoid updating during render) ──
-  const statusRedirectTarget =
+  const statusRedirectTo: "/workout/$id/edit" | "/workout/$id/live" | null =
     !isBatchMode && workout.data?.status === "planned" && mode === "live"
-      ? (`/workout/${workoutId}/edit` as const)
+      ? "/workout/$id/edit"
       : !isBatchMode && workout.data?.status === "in_progress" && mode === "completed"
-        ? (`/workout/${workoutId}/live` as const)
+        ? "/workout/$id/live"
         : !isBatchMode && workout.data?.status === "planned" && mode === "completed"
-          ? (`/workout/${workoutId}/edit` as const)
+          ? "/workout/$id/edit"
           : null
 
   useEffect(() => {
-    if (statusRedirectTarget) {
-      router.navigate({ to: statusRedirectTarget, replace: true })
+    if (statusRedirectTo && workoutId) {
+      router.navigate({ to: statusRedirectTo, params: { id: workoutId }, replace: true })
     }
-  }, [statusRedirectTarget, router])
+  }, [statusRedirectTo, workoutId, router])
 
   // ── Loading / redirect guards ──
   if (workoutId && !isBatchMode && workout.isLoading) {
@@ -432,7 +432,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
     )
   }
 
-  if (statusRedirectTarget) return null
+  if (statusRedirectTo) return null
 
   if (workoutId && !isBatchMode && workout.error) {
     return (

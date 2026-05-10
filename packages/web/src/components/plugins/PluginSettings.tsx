@@ -3,7 +3,7 @@ import { usePluginManager } from "@/plugins/context"
 import { PluginCard } from "./PluginCard"
 
 export function PluginSettings() {
-  const manager = usePluginManager()
+  const { manager } = usePluginManager()
   const [plugins, setPlugins] = useState<Array<{
     id: string
     name: string

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.1] - 2026-05-10
+
+### Fixed
+- **Planned workout edit form rendered empty on first visit after save** — The save mutation invalidated the workouts list cache but not the detail cache, so the next mount of `/workout/{id}/edit` briefly served the pre-save snapshot (`exercises: []`). The form's `useEffect` ran `reset()` once against that stale data and locked itself via `formInitialized`, ignoring the fresh exercises that arrived from the background refetch. Now we `setQueryData(queryKeys.workouts.detail(id), result)` after save so the first mount sees the real data.
+
+### Changed
+- **Saving a planned workout now lands on its detail page** instead of bouncing back to `/workout/new`. For planned status the detail route still redirects to `/edit`, so visually the user stays on the form with the saved toast.
+- **Removed `?edit=false` from workout URLs** — `/workout/$id` had a `validateSearch` schema defaulting `edit` to `false`, surfacing the param in URLs alongside the `/edit` route segment. Dropped the dead shim; URLs are now `/workout/{id}/edit` cleanly.
+- **Dashboard list now has a Completed / Planned status filter** with counts on each pill. Planned cards drop duration and show `N sets planned`. Calendar view stays completed-only since planned workouts have no scheduled date.
+
+### Chore
+- Cleaned up TypeScript errors across the web app: typed-route `to` props on `Link`/`router.navigate`, restructured `usePluginManager` destructuring in `PluginSettings`, aligned `localSyncStorage` with the core `SyncStorage` interface, extended the stub `SyncClientOptions` with `account`/`onError`, installed `@capacitor/filesystem`, and guarded the Recharts formatter against `undefined`.
+
 ## [0.4.0] - 2026-05-08
 
 ### Added

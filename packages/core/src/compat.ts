@@ -88,16 +88,18 @@ export interface SyncProgress {
 }
 
 export interface SyncClientOptions {
-  serverUrl: string
-  sessionId: string
-  userId: string
+  serverUrl?: string
+  sessionId?: string
+  userId?: string
   localUserId: string
-  deviceId: string
+  deviceId?: string
+  account?: SyncAccount
   db: AsyncDatabase
   storage: SyncStorage
   intervalMs?: number
   onStateChange?: (state: SyncState) => void
   onProgress?: (progress: SyncProgress) => void
+  onError?: (err: Error) => void
 }
 
 export interface Changeset {
