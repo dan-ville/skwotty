@@ -27,7 +27,7 @@ export function useWorkouts() {
     },
     onSuccess: (workout) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      router.navigate({ to: `/workout/${workout.id}/live` });
+      router.navigate({ to: "/workout/$id/live", params: { id: workout.id } });
     },
   });
 
@@ -36,7 +36,7 @@ export function useWorkouts() {
       api.workouts.create({ ...input, status: "planned" }),
     onSuccess: (workout) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      router.navigate({ to: `/workout/${workout.id}/edit` });
+      router.navigate({ to: "/workout/$id/edit", params: { id: workout.id } });
     },
   });
 
@@ -48,7 +48,7 @@ export function useWorkouts() {
     onSuccess: (workout) => {
       queryClient.setQueryData(queryKeys.workouts.detail(workout.id), workout);
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      router.navigate({ to: `/workout/${workout.id}/live` });
+      router.navigate({ to: "/workout/$id/live", params: { id: workout.id } });
     },
   });
 
@@ -57,7 +57,7 @@ export function useWorkouts() {
       api.workouts.create({ ...input, status: "planned" }),
     onSuccess: (workout) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      router.navigate({ to: `/workout/${workout.id}/log` });
+      router.navigate({ to: "/workout/$id/log", params: { id: workout.id } });
     },
   });
 

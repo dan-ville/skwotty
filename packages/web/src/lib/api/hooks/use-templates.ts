@@ -46,7 +46,7 @@ export function useTemplates() {
     onSuccess: (workout) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      router.navigate({ to: `/workout/${workout.id}/live` });
+      router.navigate({ to: "/workout/$id/live", params: { id: workout.id } });
     },
   });
 

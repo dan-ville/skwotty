@@ -137,7 +137,7 @@ function TemplatesPage() {
                   {hasActiveWorkout ? "Workout in Progress" : "Start Workout"}
                 </button>
                 <button
-                  onClick={() => navigate({ to: `/templates/${template.id}/edit` })}
+                  onClick={() => navigate({ to: "/templates/$id/edit", params: { id: template.id } })}
                   className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary"
                 >
                   <ChevronRight className="h-4 w-4" />

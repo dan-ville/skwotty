@@ -133,7 +133,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   const { data: userSettings } = useUser()
 
   const workout = useWorkout(workoutId ?? "", {
-    onComplete: () => router.navigate({ to: `/workout/${workoutId}` }),
+    onComplete: () => router.navigate({ to: "/workout/$id", params: { id: workoutId ?? "" } }),
     onCancel: () => onClose ? onClose() : router.navigate({ to: "/dashboard" }),
     onDelete: () =>
       onClose

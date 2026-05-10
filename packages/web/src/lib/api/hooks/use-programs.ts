@@ -20,7 +20,7 @@ export function usePrograms() {
   const create = useMutation({
     mutationFn: (input: CreateProgramInput) => api.programs.create(input),
     onSuccess: (program) => {
-      router.navigate({ to: `/coaching/programs/${program.id}` });
+      router.navigate({ to: "/coaching/programs/$id", params: { id: program.id } });
     },
   });
 
@@ -40,7 +40,7 @@ export function usePrograms() {
       programWorkoutId: string;
     }) => api.programs.startWorkout(programId, programWorkoutId),
     onSuccess: (workout) => {
-      router.navigate({ to: `/workout/${workout.id}/live` });
+      router.navigate({ to: "/workout/$id/live", params: { id: workout.id } });
     },
   });
 
