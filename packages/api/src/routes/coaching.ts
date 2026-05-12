@@ -436,6 +436,68 @@ coachingRoutes.get("/clients/:clientId", async (c) => {
   return success(c, { coachClient: cc, client, program: program ?? null, kpis })
 })
 
+// ── Program ──
+
+coachingRoutes.get("/clients/:clientId/program", async (c) => {
+  const userId = c.get("userId")
+  const clientId = c.req.param("clientId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [program] = await db.select().from(programs).where(and(
+    eq(programs.coachId, userId),
+    eq(programs.clientId, clientId),
+    ne(programs.status, "archived"),
+  )).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+
+  return success(c, { program })
+})
+
+coachingRoutes.put("/programs/:programId", async (c) => {
+  const userId = c.get("userId")
+  const programId = c.req.param("programId")
+  const db = createDb(c.env.DATABASE_URL)
+  const body = await c.req.json()
+  const input = updateProgramDto.parse(body)
+
+  const [existing] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1)
+  if (!existing) return error(c, "not_found", "Program not found", 404)
+  if (existing.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
+
+  // Whitelist fields the coach can update on the program directly. `weeks`, `clientId`,
+  // and the workouts array are managed by other endpoints.
+  const patch: Partial<typeof existing> = {}
+  if (input.name !== undefined) patch.name = input.name
+  if (input.description !== undefined) patch.description = input.description
+  if (input.status !== undefined) patch.status = input.status
+  if (input.startDate !== undefined) patch.startDate = input.startDate
+
+  if (Object.keys(patch).length > 0) {
+    await db.update(programs).set(patch).where(eq(programs.id, programId))
+  }
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1)
+  return success(c, { program })
+})
+
+coachingRoutes.post("/programs/:programId/expand", async (c) => {
+  const userId = c.get("userId")
+  const programId = c.req.param("programId")
+  const db = createDb(c.env.DATABASE_URL)
+  const body = await c.req.json().catch(() => ({}))
+  const input = expandProgramDto.parse(body)
+
+  const [existing] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1)
+  if (!existing) return error(c, "not_found", "Program not found", 404)
+  if (existing.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
+
+  const newWeeks = existing.weeks + input.additionalWeeks
+  await db.update(programs).set({ weeks: newWeeks }).where(eq(programs.id, programId))
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1)
+  return success(c, { program })
+})
+
 // ── Coach-client lifecycle ──
 
 coachingRoutes.put("/clients/:clientId/pause", async (c) => {
