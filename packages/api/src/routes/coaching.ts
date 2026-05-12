@@ -97,3 +97,81 @@ coachingRoutes.delete("/invites/:id", async (c) => {
   await db.delete(coachingInvites).where(eq(coachingInvites.id, id))
   return noContent(c)
 })
+
+// Public invite landing lookup — no auth required.
+coachingPublicRoutes.get("/invites/:token", async (c) => {
+  const token = c.req.param("token")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [invite] = await db.select().from(coachingInvites).where(eq(coachingInvites.token, token)).limit(1)
+  if (!invite) return error(c, "not_found", "Invite not found", 404)
+  if (invite.expiresAt < new Date()) return error(c, "expired", "Invite has expired", 410)
+  if (invite.claimedAt) return error(c, "already_claimed", "Invite already claimed", 410)
+
+  const [coach] = await db.select({
+    id: users.id,
+    email: users.email,
+    name: users.name,
+  }).from(users).where(eq(users.id, invite.coachId)).limit(1)
+  if (!coach) return error(c, "not_found", "Coach not found", 404)
+
+  return success(c, {
+    invite: { token: invite.token, email: invite.email, message: invite.message, expiresAt: invite.expiresAt },
+    coach,
+  })
+})
+
+// Claim an invite — the authenticated user becomes the client of the coach who issued it.
+coachingRoutes.post("/invites/:token/claim", async (c) => {
+  const userId = c.get("userId")
+  const token = c.req.param("token")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [invite] = await db.select().from(coachingInvites).where(eq(coachingInvites.token, token)).limit(1)
+  if (!invite) return error(c, "not_found", "Invite not found", 404)
+  if (invite.expiresAt < new Date()) return error(c, "expired", "Invite has expired", 410)
+  if (invite.claimedAt) return error(c, "already_claimed", "Invite already claimed", 410)
+  if (invite.coachId === userId) return error(c, "invalid", "Cannot claim your own invite", 400)
+
+  // Check that this pair doesn't already have an active relationship
+  const [existing] = await db.select().from(coachClients).where(and(
+    eq(coachClients.coachId, invite.coachId),
+    eq(coachClients.clientId, userId),
+    or(eq(coachClients.status, "active"), eq(coachClients.status, "paused")),
+  )).limit(1)
+  if (existing) return error(c, "conflict", "You already have an active coaching relationship with this coach", 409)
+
+  const now = new Date()
+  const coachClientId = crypto.randomUUID()
+  const programId = crypto.randomUUID()
+
+  // Best-effort sequence: insert coach_client, insert program, mark invite claimed.
+  // Neon HTTP driver does not support multi-statement transactions in a single request.
+  await db.insert(coachClients).values({
+    id: coachClientId,
+    coachId: invite.coachId,
+    clientId: userId,
+    status: "active",
+    acceptedAt: now,
+    createdAt: now,
+  })
+  await db.insert(programs).values({
+    id: programId,
+    coachId: invite.coachId,
+    clientId: userId,
+    name: "Coaching Program",
+    description: "",
+    status: "active",
+    startDate: now.toISOString().slice(0, 10),
+    weeks: 0,
+    createdAt: now,
+  })
+  await db.update(coachingInvites)
+    .set({ claimedAt: now, claimedByUserId: userId })
+    .where(eq(coachingInvites.id, invite.id))
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1)
+  const [coachClient] = await db.select().from(coachClients).where(eq(coachClients.id, coachClientId)).limit(1)
+
+  return success(c, { coachClient, program })
+})
