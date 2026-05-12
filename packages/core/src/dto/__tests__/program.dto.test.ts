@@ -79,13 +79,13 @@ describe("updateProgramDto", () => {
   })
 
   it("accepts valid program statuses", () => {
-    for (const status of ["draft", "active", "completed"]) {
+    for (const status of ["active", "paused", "archived"]) {
       expect(updateProgramDto.safeParse({ status }).success).toBe(true)
     }
   })
 
   it("rejects invalid status", () => {
-    expect(updateProgramDto.safeParse({ status: "paused" }).success).toBe(false)
+    expect(updateProgramDto.safeParse({ status: "draft" }).success).toBe(false)
   })
 })
 
