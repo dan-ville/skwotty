@@ -498,6 +498,251 @@ coachingRoutes.post("/programs/:programId/expand", async (c) => {
   return success(c, { program })
 })
 
+// ── Program workouts ──
+
+coachingRoutes.get("/programs/:programId/workouts", async (c) => {
+  const userId = c.get("userId")
+  const programId = c.req.param("programId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+  if (program.coachId !== userId && program.clientId !== userId) return error(c, "forbidden", "Forbidden", 403)
+
+  const fromWeek = parseInt(c.req.query("fromWeek") ?? "1", 10)
+  const toWeek = parseInt(c.req.query("toWeek") ?? "52", 10)
+
+  const pws = await db.select().from(programWorkouts).where(and(
+    eq(programWorkouts.programId, programId),
+    gte(programWorkouts.weekNumber, fromWeek),
+    lte(programWorkouts.weekNumber, toWeek),
+  )).orderBy(programWorkouts.weekNumber, programWorkouts.dayOfWeek, programWorkouts.order)
+
+  // Batch-load each program workout's source workout exercises + sets
+  const sourceIds = pws.map(p => p.sourceWorkoutId).filter((id): id is string => id !== null)
+
+  const exerciseRows = sourceIds.length === 0 ? [] : await db.select().from(workoutExercises)
+    .where(inArray(workoutExercises.workoutId, sourceIds))
+    .orderBy(workoutExercises.workoutId, workoutExercises.order)
+
+  const weIds = exerciseRows.map(we => we.id)
+  const setRows = weIds.length === 0 ? [] : await db.select().from(workoutSets)
+    .where(inArray(workoutSets.workoutExerciseId, weIds))
+    .orderBy(workoutSets.workoutExerciseId, workoutSets.setNumber)
+
+  const exerciseIds = [...new Set(exerciseRows.map(we => we.exerciseId))]
+  const exerciseLookup = exerciseIds.length === 0 ? [] : await db.select({
+    id: exercises.id, name: exercises.name, primaryMuscles: exercises.primaryMuscles,
+  }).from(exercises).where(inArray(exercises.id, exerciseIds))
+
+  const setsByWe = new Map<string, typeof setRows>()
+  for (const s of setRows) {
+    const arr = setsByWe.get(s.workoutExerciseId) ?? []
+    arr.push(s)
+    setsByWe.set(s.workoutExerciseId, arr)
+  }
+  const exLookup = new Map(exerciseLookup.map(e => [e.id, e]))
+  const exsByWorkout = new Map<string, unknown[]>()
+  for (const we of exerciseRows) {
+    const arr = exsByWorkout.get(we.workoutId) ?? []
+    arr.push({ ...we, exercise: exLookup.get(we.exerciseId), sets: setsByWe.get(we.id) ?? [] })
+    exsByWorkout.set(we.workoutId, arr)
+  }
+
+  const sourceWorkoutRows = sourceIds.length === 0 ? [] : await db.select({
+    id: workouts.id, workoutType: workouts.workoutType, name: workouts.name,
+  }).from(workouts).where(inArray(workouts.id, sourceIds))
+  const sourceLookup = new Map(sourceWorkoutRows.map(s => [s.id, s]))
+
+  const result = pws.map(pw => ({
+    ...pw,
+    workoutType: pw.sourceWorkoutId ? (sourceLookup.get(pw.sourceWorkoutId)?.workoutType ?? "strength") : "strength",
+    exercises: pw.sourceWorkoutId ? (exsByWorkout.get(pw.sourceWorkoutId) ?? []) : [],
+  }))
+
+  return success(c, { workouts: result })
+})
+
+coachingRoutes.post("/programs/:programId/workouts", async (c) => {
+  const userId = c.get("userId")
+  const programId = c.req.param("programId")
+  const db = createDb(c.env.DATABASE_URL)
+  const body = await c.req.json()
+  const input = createProgramWorkoutDto.parse(body)
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+  if (program.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
+
+  const now = new Date()
+  const sourceWorkoutId = crypto.randomUUID()
+
+  await db.insert(workouts).values({
+    id: sourceWorkoutId,
+    userId: userId,
+    name: input.name,
+    description: "",
+    status: "template",
+    workoutType: input.workoutType,
+    notes: input.notes,
+    createdAt: now,
+  })
+
+  for (const ex of input.exercises) {
+    const weId = crypto.randomUUID()
+    await db.insert(workoutExercises).values({
+      id: weId,
+      workoutId: sourceWorkoutId,
+      exerciseId: ex.exerciseId,
+      order: ex.order,
+      supersetGroup: ex.supersetGroup ?? null,
+      notes: ex.notes,
+      isWarmup: ex.isWarmup,
+      restSeconds: ex.restSeconds ?? null,
+      weightUnit: ex.weightUnit,
+      isBodyweight: ex.isBodyweight,
+      trackDuration: ex.trackDuration,
+    })
+    for (const set of ex.sets) {
+      await db.insert(workoutSets).values({
+        id: crypto.randomUUID(),
+        workoutExerciseId: weId,
+        setNumber: set.setNumber,
+        setType: set.setType,
+        weight: set.weight ?? null,
+        reps: set.reps ?? null,
+        rpe: set.rpe ?? null,
+        rir: set.rir ?? null,
+        durationSec: set.durationSec ?? null,
+        completed: false,
+        isBodyweight: set.isBodyweight,
+      })
+    }
+  }
+
+  const programWorkoutId = crypto.randomUUID()
+  const existingOnDay = await db.select({ order: programWorkouts.order })
+    .from(programWorkouts)
+    .where(and(
+      eq(programWorkouts.programId, programId),
+      eq(programWorkouts.weekNumber, input.weekNumber),
+      eq(programWorkouts.dayOfWeek, input.dayOfWeek),
+    ))
+  const nextOrder = existingOnDay.reduce((m, r) => Math.max(m, r.order + 1), 0)
+
+  await db.insert(programWorkouts).values({
+    id: programWorkoutId,
+    programId,
+    sourceWorkoutId,
+    name: input.name,
+    weekNumber: input.weekNumber,
+    dayOfWeek: input.dayOfWeek,
+    order: nextOrder,
+    notes: input.notes,
+  })
+
+  if (input.weekNumber > program.weeks) {
+    await db.update(programs).set({ weeks: input.weekNumber }).where(eq(programs.id, programId))
+  }
+
+  const [pw] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, programWorkoutId)).limit(1)
+  return success(c, { programWorkout: pw }, 201)
+})
+
+coachingRoutes.put("/program-workouts/:id", async (c) => {
+  const userId = c.get("userId")
+  const id = c.req.param("id")
+  const db = createDb(c.env.DATABASE_URL)
+  const body = await c.req.json()
+  const input = updateProgramWorkoutDto.parse(body)
+
+  const [pw] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, id)).limit(1)
+  if (!pw) return error(c, "not_found", "Program workout not found", 404)
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, pw.programId)).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+  if (program.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
+
+  // Update top-level fields on program_workouts
+  const updateFields: Partial<typeof pw> = {}
+  if (input.name !== undefined) updateFields.name = input.name
+  if (input.notes !== undefined) updateFields.notes = input.notes
+  if (input.weekNumber !== undefined) updateFields.weekNumber = input.weekNumber
+  if (input.dayOfWeek !== undefined) updateFields.dayOfWeek = input.dayOfWeek
+  if (Object.keys(updateFields).length > 0) {
+    await db.update(programWorkouts).set(updateFields).where(eq(programWorkouts.id, id))
+  }
+
+  // Update workoutType on the source workout (templates)
+  if (input.workoutType && pw.sourceWorkoutId) {
+    await db.update(workouts).set({ workoutType: input.workoutType }).where(eq(workouts.id, pw.sourceWorkoutId))
+  }
+
+  // If exercises are provided, replace the whole exercise/set tree on the source workout
+  if (input.exercises !== undefined && pw.sourceWorkoutId) {
+    await db.delete(workoutExercises).where(eq(workoutExercises.workoutId, pw.sourceWorkoutId))
+    for (const ex of input.exercises) {
+      const weId = crypto.randomUUID()
+      await db.insert(workoutExercises).values({
+        id: weId,
+        workoutId: pw.sourceWorkoutId,
+        exerciseId: ex.exerciseId,
+        order: ex.order,
+        supersetGroup: ex.supersetGroup ?? null,
+        notes: ex.notes,
+        isWarmup: ex.isWarmup,
+        restSeconds: ex.restSeconds ?? null,
+        weightUnit: ex.weightUnit,
+        isBodyweight: ex.isBodyweight,
+        trackDuration: ex.trackDuration,
+      })
+      for (const set of ex.sets) {
+        await db.insert(workoutSets).values({
+          id: crypto.randomUUID(),
+          workoutExerciseId: weId,
+          setNumber: set.setNumber,
+          setType: set.setType,
+          weight: set.weight ?? null,
+          reps: set.reps ?? null,
+          rpe: set.rpe ?? null,
+          rir: set.rir ?? null,
+          durationSec: set.durationSec ?? null,
+          completed: false,
+          isBodyweight: set.isBodyweight,
+        })
+      }
+    }
+  }
+
+  const [updated] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, id)).limit(1)
+  return success(c, { programWorkout: updated })
+})
+
+coachingRoutes.delete("/program-workouts/:id", async (c) => {
+  const userId = c.get("userId")
+  const id = c.req.param("id")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [pw] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, id)).limit(1)
+  if (!pw) return error(c, "not_found", "Program workout not found", 404)
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, pw.programId)).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+  if (program.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
+
+  const sourceWorkoutId = pw.sourceWorkoutId
+  await db.delete(programWorkouts).where(eq(programWorkouts.id, id))
+
+  if (sourceWorkoutId) {
+    await db.delete(workouts).where(and(
+      eq(workouts.id, sourceWorkoutId),
+      eq(workouts.status, "template"),
+    ))
+  }
+
+  return noContent(c)
+})
+
 // ── Coach-client lifecycle ──
 
 coachingRoutes.put("/clients/:clientId/pause", async (c) => {

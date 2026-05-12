@@ -99,3 +99,57 @@ describe("/v1/coaching coach-client roster", () => {
     expect([403, 404]).toContain(status)
   })
 })
+
+describe("/v1/coaching program workouts · CRUD", () => {
+  let programId: string
+  let createdId: string
+
+  it("GET /programs/:id/workouts returns the list within a range", async () => {
+    if (!sessionId) return
+    const list = await api("/v1/coaching/clients")
+    if (list.body?.data?.clients?.length === 0) return
+    const clientId = list.body.data.clients[0].client.id
+    const detail = await api(`/v1/coaching/clients/${clientId}/program`)
+    if (detail.status !== 200) return
+    programId = detail.body.data.program.id
+
+    const { status, body } = await api(`/v1/coaching/programs/${programId}/workouts?fromWeek=1&toWeek=8`)
+    expect(status).toBe(200)
+    expect(body.data.workouts).toBeInstanceOf(Array)
+  })
+
+  it("POST /programs/:id/workouts creates a program workout + source template", async () => {
+    if (!programId) return
+    const { status, body } = await api(`/v1/coaching/programs/${programId}/workouts`, {
+      method: "POST",
+      body: JSON.stringify({
+        weekNumber: 1,
+        dayOfWeek: 1,
+        name: "Push A",
+        workoutType: "strength",
+        notes: "Focus on form",
+        exercises: [],
+      }),
+    })
+    expect(status).toBe(201)
+    expect(body.data.programWorkout.name).toBe("Push A")
+    expect(body.data.programWorkout.sourceWorkoutId).toBeTruthy()
+    createdId = body.data.programWorkout.id
+  })
+
+  it("PUT /program-workouts/:id updates", async () => {
+    if (!createdId) return
+    const { status, body } = await api(`/v1/coaching/program-workouts/${createdId}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: "Push A (updated)", workoutType: "strength" }),
+    })
+    expect(status).toBe(200)
+    expect(body.data.programWorkout.name).toBe("Push A (updated)")
+  })
+
+  it("DELETE /program-workouts/:id removes it and its source template", async () => {
+    if (!createdId) return
+    const { status } = await api(`/v1/coaching/program-workouts/${createdId}`, { method: "DELETE" })
+    expect(status).toBe(204)
+  })
+})
