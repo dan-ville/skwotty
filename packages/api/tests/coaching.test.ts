@@ -65,3 +65,37 @@ describe("/v1/coaching invites · public lookup + claim", () => {
     expect(status).toBe(404)
   })
 })
+
+describe("/v1/coaching coach-client roster", () => {
+  it("GET /v1/coaching/clients returns roster + KPIs", async () => {
+    if (!sessionId) return
+    const { status, body } = await api("/v1/coaching/clients")
+    expect(status).toBe(200)
+    expect(body.data.clients).toBeInstanceOf(Array)
+    if (body.data.clients.length > 0) {
+      const first = body.data.clients[0]
+      expect(first.client.id).toBeTruthy()
+      expect(first.kpis.weeklyCompletion).toBeDefined()
+      expect(first.kpis.adherence).toBeDefined()
+      expect(first.kpis.prs).toBeDefined()
+      expect(first.kpis.avgRpe).toBeDefined()
+    }
+  })
+
+  it("GET /v1/coaching/clients/:clientId returns full detail", async () => {
+    if (!sessionId) return
+    const list = await api("/v1/coaching/clients")
+    if (list.body?.data?.clients?.length === 0) return
+    const clientId = list.body.data.clients[0].client.id
+    const { status, body } = await api(`/v1/coaching/clients/${clientId}`)
+    expect(status).toBe(200)
+    expect(body.data.client.id).toBe(clientId)
+    expect(body.data.kpis).toBeTruthy()
+  })
+
+  it("GET /v1/coaching/clients/:clientId returns 404/403 for non-existent client", async () => {
+    if (!sessionId) return
+    const { status } = await api("/v1/coaching/clients/non-existent-client-id")
+    expect([403, 404]).toContain(status)
+  })
+})

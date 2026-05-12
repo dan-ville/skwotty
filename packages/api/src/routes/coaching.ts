@@ -44,6 +44,133 @@ function appPublicUrl(env: { APP_PUBLIC_URL?: string }): string {
   return env.APP_PUBLIC_URL ?? "https://app.skwotty.com"
 }
 
+function startOfIsoWeek(d: Date): Date {
+  const date = new Date(d)
+  const day = date.getUTCDay() || 7
+  if (day !== 1) date.setUTCDate(date.getUTCDate() - day + 1)
+  date.setUTCHours(0, 0, 0, 0)
+  return date
+}
+
+type KpiInput = { coachId: string; clientId: string }
+
+async function loadKpisForClient(
+  db: ReturnType<typeof createDb>,
+  args: KpiInput,
+) {
+  const now = new Date()
+  const startOfWeek = startOfIsoWeek(now)
+  const endOfWeek = new Date(startOfWeek.getTime() + 7 * 24 * 60 * 60 * 1000)
+  const thirtyAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+  const sixtyAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
+  const sevenAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+  const fourteenAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000)
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+
+  // Find the active program for this pair (active or paused — not archived)
+  const [program] = await db.select().from(programs).where(and(
+    eq(programs.coachId, args.coachId),
+    eq(programs.clientId, args.clientId),
+    ne(programs.status, "archived"),
+  )).limit(1)
+
+  if (!program) {
+    return {
+      weeklyCompletion: { completed: 0, planned: 0, ratio: 0 },
+      adherence: { current: 0, prior: 0, delta: 0 },
+      prs: { count: 0, exercises: [] as string[] },
+      avgRpe: { current: null, prior: null, delta: 0 },
+    }
+  }
+
+  // Linked completed workouts in the last 60 days (covers current + prior 30-day windows + current week)
+  const linkedWorkouts = await db.select({
+    id: workouts.id,
+    completedAt: workouts.completedAt,
+    status: workouts.status,
+    programWorkoutId: workouts.programWorkoutId,
+  }).from(workouts).where(and(
+    eq(workouts.userId, args.clientId),
+    gte(workouts.completedAt, sixtyAgo),
+    eq(workouts.status, "completed"),
+  ))
+
+  const startDate = program.startDate ? new Date(program.startDate) : new Date()
+  const allProgramWorkouts = await db.select().from(programWorkouts)
+    .where(eq(programWorkouts.programId, program.id))
+
+  function dateForPw(pw: { weekNumber: number; dayOfWeek: number }): Date {
+    const d = new Date(startDate)
+    d.setDate(d.getDate() + (pw.weekNumber - 1) * 7 + pw.dayOfWeek)
+    return d
+  }
+
+  let currentPlanned = 0
+  let currentCompleted = 0
+  let priorPlanned = 0
+  let priorCompleted = 0
+  let weeklyPlanned = 0
+  let weeklyCompleted = 0
+
+  const completedByPwId = new Set(
+    linkedWorkouts.map(w => w.programWorkoutId).filter((id): id is string => id !== null),
+  )
+
+  for (const pw of allProgramWorkouts) {
+    const d = dateForPw(pw)
+    if (d >= thirtyAgo && d <= now) {
+      currentPlanned++
+      if (completedByPwId.has(pw.id)) currentCompleted++
+    } else if (d >= sixtyAgo && d < thirtyAgo) {
+      priorPlanned++
+      if (completedByPwId.has(pw.id)) priorCompleted++
+    }
+    if (d >= startOfWeek && d < endOfWeek) {
+      weeklyPlanned++
+      if (completedByPwId.has(pw.id)) weeklyCompleted++
+    }
+  }
+
+  // PRs this month
+  const prsRows = await db.select({
+    achievedAt: personalRecords.achievedAt,
+    exerciseName: exercises.name,
+  }).from(personalRecords)
+    .innerJoin(exercises, eq(exercises.id, personalRecords.exerciseId))
+    .where(and(
+      eq(personalRecords.userId, args.clientId),
+      gte(personalRecords.achievedAt, startOfMonth),
+    ))
+
+  // Avg RPE — current 7d vs prior 7d (last 14 days total)
+  const rpeRows = await db.select({
+    rpe: workoutSets.rpe,
+    completedAt: workoutSets.completedAt,
+  }).from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutExercises.id, workoutSets.workoutExerciseId))
+    .innerJoin(workouts, eq(workouts.id, workoutExercises.workoutId))
+    .where(and(
+      eq(workouts.userId, args.clientId),
+      eq(workoutSets.completed, true),
+      gte(workoutSets.completedAt, fourteenAgo),
+    ))
+
+  const currentRpes: number[] = []
+  const priorRpes: number[] = []
+  for (const r of rpeRows) {
+    if (r.rpe == null || r.completedAt == null) continue
+    if (r.completedAt >= sevenAgo) currentRpes.push(r.rpe)
+    else if (r.completedAt >= fourteenAgo) priorRpes.push(r.rpe)
+  }
+
+  return {
+    weeklyCompletion: computeWeeklyCompletion({ planned: weeklyPlanned, completed: weeklyCompleted }),
+    adherence: computeAdherence({ currentPlanned, currentCompleted, priorPlanned, priorCompleted }),
+    prs: computePRsThisMonth(prsRows),
+    avgRpe: computeAvgRpe({ currentRpes, priorRpes }),
+  }
+}
+
 // ── Invites ──
 
 coachingRoutes.post("/invites", async (c) => {
@@ -226,4 +353,80 @@ coachingRoutes.post("/invites/:token/claim", async (c) => {
   const [coachClient] = await db.select().from(coachClients).where(eq(coachClients.id, coachClientId)).limit(1)
 
   return success(c, { coachClient, program })
+})
+
+// ── Coach-client roster ──
+
+coachingRoutes.get("/clients", async (c) => {
+  const userId = c.get("userId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const rows = await db.select({
+    cc: coachClients,
+    client: users,
+  }).from(coachClients)
+    .innerJoin(users, eq(users.id, coachClients.clientId))
+    .where(and(
+      eq(coachClients.coachId, userId),
+      ne(coachClients.status, "ended"),
+    ))
+
+  // Last-logged per client (batched, single query)
+  const clientIds = rows.map(r => r.client.id)
+  const lastLogged: Record<string, Date | null> = {}
+  if (clientIds.length > 0) {
+    const lastWorkouts = await db.select({
+      userId: workouts.userId,
+      completedAt: workouts.completedAt,
+    }).from(workouts)
+      .where(and(
+        inArray(workouts.userId, clientIds),
+        eq(workouts.status, "completed"),
+      ))
+      .orderBy(desc(workouts.completedAt))
+
+    for (const w of lastWorkouts) {
+      if (!lastLogged[w.userId] && w.completedAt) lastLogged[w.userId] = w.completedAt
+    }
+  }
+
+  const clients = []
+  for (const row of rows) {
+    const kpis = await loadKpisForClient(db, { coachId: userId, clientId: row.client.id })
+    clients.push({
+      coachClient: row.cc,
+      client: { id: row.client.id, email: row.client.email, name: row.client.name },
+      lastLoggedAt: lastLogged[row.client.id] ?? null,
+      kpis,
+    })
+  }
+
+  return success(c, { clients })
+})
+
+coachingRoutes.get("/clients/:clientId", async (c) => {
+  const userId = c.get("userId")
+  const clientId = c.req.param("clientId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [cc] = await db.select().from(coachClients).where(and(
+    eq(coachClients.coachId, userId),
+    eq(coachClients.clientId, clientId),
+  )).limit(1)
+  if (!cc) return error(c, "not_found", "Client not found", 404)
+
+  const [client] = await db.select({
+    id: users.id, email: users.email, name: users.name,
+  }).from(users).where(eq(users.id, clientId)).limit(1)
+  if (!client) return error(c, "not_found", "Client not found", 404)
+
+  const [program] = await db.select().from(programs).where(and(
+    eq(programs.coachId, userId),
+    eq(programs.clientId, clientId),
+    ne(programs.status, "archived"),
+  )).limit(1)
+
+  const kpis = await loadKpisForClient(db, { coachId: userId, clientId })
+
+  return success(c, { coachClient: cc, client, program: program ?? null, kpis })
 })
