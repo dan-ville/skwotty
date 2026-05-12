@@ -3,6 +3,7 @@ export type Bindings = {
   MEDIA_BUCKET: R2Bucket
   SENTRY_DSN: string
   SENTRY_ENVIRONMENT?: string
+  APP_PUBLIC_URL?: string
 }
 
 export type Variables = {

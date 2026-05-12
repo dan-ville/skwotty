@@ -12,6 +12,7 @@ import { exercisesRoutes } from "./routes/exercises"
 import { templatesRoutes } from "./routes/templates"
 import { userRoutes } from "./routes/user"
 import { mediaRoutes } from "./routes/media"
+import { coachingRoutes, coachingPublicRoutes } from "./routes/coaching"
 import { error } from "./lib/response"
 import { createDb } from "./db/connection"
 import { seedExercises } from "./db/seed"
@@ -42,6 +43,9 @@ app.post("/seed", async (c) => {
 // Auth routes (no auth required)
 app.route("/v1/auth", authRoutes)
 
+// Public coaching routes (invite landing lookup) — no auth required
+app.route("/v1/coaching-public", coachingPublicRoutes)
+
 // All other /v1/* routes require auth + rate limiting
 app.use("/v1/*", authMiddleware)
 app.use("/v1/*", rateLimitMiddleware)
@@ -52,6 +56,7 @@ app.route("/v1/exercises", exercisesRoutes)
 app.route("/v1/templates", templatesRoutes)
 app.route("/v1/me", userRoutes)
 app.route("/v1/media", mediaRoutes)
+app.route("/v1/coaching", coachingRoutes)
 
 // Global error handler
 app.onError((err, c) => {
