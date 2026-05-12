@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Coaching API foundation (`/v1/coaching/*`)** — full server-side surface for the coaching feature:
+  - `coaching_invites` table + lifecycle endpoints (`POST/GET/DELETE/resend/claim` + public `GET /v1/coaching-public/invites/:token` for the unauth invite landing page).
+  - Coach-client roster + detail (`GET /clients`, `GET /clients/:id`) with KPI strip per client: weekly completion, 30-day adherence with trend, PRs this month, avg RPE 7d trend.
+  - Coach-client lifecycle: `PUT pause`/`resume`, `DELETE end` (archives the program so the unique partial index frees up).
+  - Programs: `GET /clients/:id/program`, `PUT /programs/:id` (whitelisted fields), `POST /programs/:id/expand`.
+  - Program-workout CRUD: list with range filter, create (with source template), update (replaces nested exercise/set tree when provided), delete, copy (single or applyAcrossAllWeeks), and **start** (clones the template into a client-owned `in_progress` workout, idempotent).
+  - Client-side: `GET /my-coach` (today's planned workout, this-week strip with workoutType color hints, recent activity, optional pending invites) and `GET /program-workouts/:id/history` (deviation diffs of every clone against the plan).
+- **Schema additions** (all additive, no renames):
+  - `workouts.workout_type` (`strength` / `cardio` / `mobility` / `conditioning` / `other`, default `strength`) for color-coded calendar.
+  - `workouts.program_workout_id` (nullable FK) backlinks a client log to its plan.
+  - `program_workouts.notes` for coach-facing per-workout notes shown to the client.
+  - `coach_clients.accepted_at` / `paused_at` / `ended_at`; status default changed from `pending` to `active`.
+  - New `coaching_invites` table with token-based magic links.
+  - Unique partial index on `programs(coach_id, client_id) WHERE status != 'archived'` to enforce one evergreen program per pair.
+- **Helpers**: `generateInviteToken` (URL-safe 32-byte token), `sendInviteEmail` (console.log stub — real provider TBD), pure KPI helpers (`computeWeeklyCompletion`, `computeAdherence`, `computePRsThisMonth`, `computeAvgRpe`), pure deviation helper (`computeDeviation`) used by the History tab.
+- **Coaching DTOs** in `@skwotty/core`: `createInviteDto`, `expandProgramDto`, `createProgramWorkoutDto`, `updateProgramWorkoutDto`, `copyProgramWorkoutDto`, plus `WORKOUT_TYPES` / `COACH_CLIENT_STATUSES` constants.
+
+### Changed
+- **`PROGRAM_STATUSES` enum**: `draft` / `active` / `completed` → `active` / `paused` / `archived` to match the evergreen-program coaching model. Update follows the brainstormed design (single program per coach-client pair, no fixed end date).
+- **`packages/api/src/lib/response.ts`** widened `error()` status type to include 409 and 410 for invite conflict / expired states.
+
+### Known follow-ups
+- KPI loader's `dayOfWeek` math currently treats it as an offset from `program.startDate` rather than a literal weekday (0=Sun..6=Sat). Bucketing is approximately correct but can drift by up to 6 days when `startDate` isn't a Sunday. Revisit when wiring up the program calendar UI.
+- `/program-workouts/:id/history` does N+1 queries per clone for exercises/sets. Acceptable for MVP; flatten with `inArray` batches if subrequest budget becomes a concern.
+- Invite emails are stubbed with `console.log`; pick a transactional email provider (Postmark / Resend / etc.) when ready.
+- Invite claim sequence is non-transactional (Neon HTTP driver limitation); partial-write window is documented in the route.
+
 ## [0.4.1] - 2026-05-10
 
 ### Fixed

@@ -35,6 +35,7 @@ describe("/v1/coaching invites · public lookup + claim", () => {
   })
 
   it("GET /v1/coaching-public/invites/:token returns 404 for unknown token", async () => {
+    if (!sessionId) return  // no test env configured — skip
     const res = await fetch(`${BASE_URL}/v1/coaching-public/invites/this-token-does-not-exist`)
     expect(res.status).toBe(404)
   })
