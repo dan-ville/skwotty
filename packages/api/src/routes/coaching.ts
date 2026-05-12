@@ -95,13 +95,18 @@ async function loadKpisForClient(
     eq(workouts.status, "completed"),
   ))
 
-  const startDate = program.startDate ? new Date(program.startDate) : new Date()
+  // Parse startDate as UTC midnight so all subsequent UTC arithmetic stays consistent
+  // with startOfIsoWeek/thirtyAgo/sixtyAgo (which are UTC-anchored).
+  const startDate = program.startDate
+    ? new Date(`${program.startDate}T00:00:00.000Z`)
+    : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   const allProgramWorkouts = await db.select().from(programWorkouts)
     .where(eq(programWorkouts.programId, program.id))
 
+  // dayOfWeek convention: 0 = Sunday … 6 = Saturday (per createProgramWorkoutDto schema).
   function dateForPw(pw: { weekNumber: number; dayOfWeek: number }): Date {
     const d = new Date(startDate)
-    d.setDate(d.getDate() + (pw.weekNumber - 1) * 7 + pw.dayOfWeek)
+    d.setUTCDate(d.getUTCDate() + (pw.weekNumber - 1) * 7 + pw.dayOfWeek)
     return d
   }
 
