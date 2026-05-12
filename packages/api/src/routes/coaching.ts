@@ -176,6 +176,72 @@ async function loadKpisForClient(
   }
 }
 
+async function cloneSourceWorkout(
+  db: ReturnType<typeof createDb>,
+  sourceWorkoutId: string,
+  newOwnerId: string,
+  options: {
+    status: "template" | "in_progress"
+    programWorkoutId?: string | null
+    bodyweight?: number | null
+  },
+): Promise<string> {
+  const [src] = await db.select().from(workouts).where(eq(workouts.id, sourceWorkoutId)).limit(1)
+  if (!src) throw new Error(`Source workout ${sourceWorkoutId} not found`)
+
+  const newWorkoutId = crypto.randomUUID()
+  const now = new Date()
+  await db.insert(workouts).values({
+    id: newWorkoutId,
+    userId: newOwnerId,
+    name: src.name,
+    description: src.description,
+    status: options.status,
+    startedAt: options.status === "in_progress" ? now : null,
+    notes: src.notes,
+    bodyweight: options.bodyweight ?? null,
+    sourceWorkoutId: src.id,
+    workoutType: src.workoutType,
+    programWorkoutId: options.programWorkoutId ?? null,
+    createdAt: now,
+  })
+
+  const srcEx = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, sourceWorkoutId))
+  for (const we of srcEx) {
+    const newWeId = crypto.randomUUID()
+    await db.insert(workoutExercises).values({
+      id: newWeId,
+      workoutId: newWorkoutId,
+      exerciseId: we.exerciseId,
+      order: we.order,
+      supersetGroup: we.supersetGroup,
+      notes: we.notes,
+      isWarmup: we.isWarmup,
+      restSeconds: we.restSeconds,
+      weightUnit: we.weightUnit,
+      isBodyweight: we.isBodyweight,
+      trackDuration: we.trackDuration,
+    })
+    const srcSets = await db.select().from(workoutSets).where(eq(workoutSets.workoutExerciseId, we.id))
+    for (const s of srcSets) {
+      await db.insert(workoutSets).values({
+        id: crypto.randomUUID(),
+        workoutExerciseId: newWeId,
+        setNumber: s.setNumber,
+        setType: s.setType,
+        weight: s.weight,
+        reps: s.reps,
+        rpe: s.rpe,
+        rir: s.rir,
+        durationSec: s.durationSec,
+        completed: false,
+        isBodyweight: s.isBodyweight,
+      })
+    }
+  }
+  return newWorkoutId
+}
+
 // ── Invites ──
 
 coachingRoutes.post("/invites", async (c) => {
@@ -741,6 +807,95 @@ coachingRoutes.delete("/program-workouts/:id", async (c) => {
   }
 
   return noContent(c)
+})
+
+coachingRoutes.post("/program-workouts/:id/copy", async (c) => {
+  const userId = c.get("userId")
+  const id = c.req.param("id")
+  const db = createDb(c.env.DATABASE_URL)
+  const body = await c.req.json()
+  const input = copyProgramWorkoutDto.parse(body)
+
+  const [pw] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, id)).limit(1)
+  if (!pw) return error(c, "not_found", "Program workout not found", 404)
+  const [program] = await db.select().from(programs).where(eq(programs.id, pw.programId)).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+  if (program.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
+  if (!pw.sourceWorkoutId) return error(c, "invalid", "Source workout is missing on the program workout", 400)
+
+  const targets: { weekNumber: number; dayOfWeek: number }[] = []
+  if (input.applyAcrossAllWeeks) {
+    for (let w = 1; w <= program.weeks; w++) {
+      if (w === pw.weekNumber && input.targetDayOfWeek === pw.dayOfWeek) continue
+      targets.push({ weekNumber: w, dayOfWeek: input.targetDayOfWeek })
+    }
+  } else {
+    targets.push({ weekNumber: input.targetWeekNumber, dayOfWeek: input.targetDayOfWeek })
+  }
+
+  const copies = []
+  for (const target of targets) {
+    const newSourceId = await cloneSourceWorkout(db, pw.sourceWorkoutId, userId, { status: "template" })
+
+    const existingOnDay = await db.select({ order: programWorkouts.order })
+      .from(programWorkouts)
+      .where(and(
+        eq(programWorkouts.programId, pw.programId),
+        eq(programWorkouts.weekNumber, target.weekNumber),
+        eq(programWorkouts.dayOfWeek, target.dayOfWeek),
+      ))
+    const nextOrder = existingOnDay.reduce((m, r) => Math.max(m, r.order + 1), 0)
+
+    const newPwId = crypto.randomUUID()
+    await db.insert(programWorkouts).values({
+      id: newPwId,
+      programId: pw.programId,
+      sourceWorkoutId: newSourceId,
+      name: pw.name,
+      weekNumber: target.weekNumber,
+      dayOfWeek: target.dayOfWeek,
+      order: nextOrder,
+      notes: pw.notes,
+    })
+
+    const [copied] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, newPwId)).limit(1)
+    copies.push(copied)
+
+    if (target.weekNumber > program.weeks) {
+      await db.update(programs).set({ weeks: target.weekNumber }).where(eq(programs.id, program.id))
+    }
+  }
+
+  return success(c, { copies }, 201)
+})
+
+coachingRoutes.post("/program-workouts/:id/start", async (c) => {
+  const userId = c.get("userId")
+  const id = c.req.param("id")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [pw] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, id)).limit(1)
+  if (!pw) return error(c, "not_found", "Program workout not found", 404)
+  const [program] = await db.select().from(programs).where(eq(programs.id, pw.programId)).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+  if (program.clientId !== userId) return error(c, "forbidden", "Only the client can start this workout", 403)
+  if (!pw.sourceWorkoutId) return error(c, "invalid", "Program workout has no source template", 400)
+
+  // Idempotency: if there's already an in-progress clone, return it
+  const [existing] = await db.select().from(workouts).where(and(
+    eq(workouts.userId, userId),
+    eq(workouts.programWorkoutId, pw.id),
+    eq(workouts.status, "in_progress"),
+  )).limit(1)
+  if (existing) return success(c, { workout: existing })
+
+  const newWorkoutId = await cloneSourceWorkout(db, pw.sourceWorkoutId, userId, {
+    status: "in_progress",
+    programWorkoutId: pw.id,
+  })
+
+  const [workout] = await db.select().from(workouts).where(eq(workouts.id, newWorkoutId)).limit(1)
+  return success(c, { workout }, 201)
 })
 
 // ── Coach-client lifecycle ──

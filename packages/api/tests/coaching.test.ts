@@ -153,3 +153,55 @@ describe("/v1/coaching program workouts · CRUD", () => {
     expect(status).toBe(204)
   })
 })
+
+describe("/v1/coaching program workouts · copy + start", () => {
+  it("POST /program-workouts/:id/copy duplicates the workout to a target day", async () => {
+    if (!sessionId) return
+    const list = await api("/v1/coaching/clients")
+    if (list.body?.data?.clients?.length === 0) return
+    const clientId = list.body.data.clients[0].client.id
+    const detail = await api(`/v1/coaching/clients/${clientId}/program`)
+    if (detail.status !== 200) return
+    const programId = detail.body.data.program.id
+
+    const created = await api(`/v1/coaching/programs/${programId}/workouts`, {
+      method: "POST",
+      body: JSON.stringify({ weekNumber: 1, dayOfWeek: 1, name: "Source", workoutType: "strength", exercises: [] }),
+    })
+    if (created.status !== 201) return
+    const srcId = created.body.data.programWorkout.id
+    const srcSourceWorkoutId = created.body.data.programWorkout.sourceWorkoutId
+
+    const { status, body } = await api(`/v1/coaching/program-workouts/${srcId}/copy`, {
+      method: "POST",
+      body: JSON.stringify({ targetWeekNumber: 1, targetDayOfWeek: 3, applyAcrossAllWeeks: false }),
+    })
+    expect(status).toBe(201)
+    expect(body.data.copies).toHaveLength(1)
+    expect(body.data.copies[0].dayOfWeek).toBe(3)
+    expect(body.data.copies[0].sourceWorkoutId).not.toBe(srcSourceWorkoutId)
+  })
+
+  it("POST /program-workouts/:id/start clones into an in_progress client workout", async () => {
+    const clientToken = process.env.TEST_SESSION_ID_2 || sessionId
+    if (!clientToken) return
+
+    const res = await fetch(`${BASE_URL}/v1/coaching/my-coach`, {
+      headers: { Authorization: `Bearer ${clientToken}` },
+    })
+    if (res.status !== 200) return  // route exists in T16, this just guards
+    const my = await res.json().catch(() => null)
+    const todayPw = my?.data?.today?.id
+    if (!todayPw) return
+
+    const start = await fetch(`${BASE_URL}/v1/coaching/program-workouts/${todayPw}/start`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${clientToken}` },
+    })
+    expect([200, 201]).toContain(start.status)
+    const body = await start.json()
+    expect(body.data.workout.id).toBeTruthy()
+    expect(body.data.workout.programWorkoutId).toBe(todayPw)
+    expect(body.data.workout.status).toBe("in_progress")
+  })
+})
