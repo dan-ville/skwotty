@@ -435,3 +435,72 @@ coachingRoutes.get("/clients/:clientId", async (c) => {
 
   return success(c, { coachClient: cc, client, program: program ?? null, kpis })
 })
+
+// ── Coach-client lifecycle ──
+
+coachingRoutes.put("/clients/:clientId/pause", async (c) => {
+  const userId = c.get("userId")
+  const clientId = c.req.param("clientId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [cc] = await db.select().from(coachClients).where(and(
+    eq(coachClients.coachId, userId),
+    eq(coachClients.clientId, clientId),
+  )).limit(1)
+  if (!cc) return error(c, "not_found", "Client not found", 404)
+  if (cc.status === "ended") return error(c, "invalid_state", "Relationship already ended", 400)
+
+  await db.update(coachClients)
+    .set({ status: "paused", pausedAt: new Date() })
+    .where(eq(coachClients.id, cc.id))
+
+  const [updated] = await db.select().from(coachClients).where(eq(coachClients.id, cc.id)).limit(1)
+  return success(c, { coachClient: updated })
+})
+
+coachingRoutes.put("/clients/:clientId/resume", async (c) => {
+  const userId = c.get("userId")
+  const clientId = c.req.param("clientId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [cc] = await db.select().from(coachClients).where(and(
+    eq(coachClients.coachId, userId),
+    eq(coachClients.clientId, clientId),
+  )).limit(1)
+  if (!cc) return error(c, "not_found", "Client not found", 404)
+  if (cc.status !== "paused") return error(c, "invalid_state", "Relationship is not paused", 400)
+
+  await db.update(coachClients)
+    .set({ status: "active", pausedAt: null })
+    .where(eq(coachClients.id, cc.id))
+
+  const [updated] = await db.select().from(coachClients).where(eq(coachClients.id, cc.id)).limit(1)
+  return success(c, { coachClient: updated })
+})
+
+coachingRoutes.delete("/clients/:clientId", async (c) => {
+  const userId = c.get("userId")
+  const clientId = c.req.param("clientId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [cc] = await db.select().from(coachClients).where(and(
+    eq(coachClients.coachId, userId),
+    eq(coachClients.clientId, clientId),
+  )).limit(1)
+  if (!cc) return error(c, "not_found", "Client not found", 404)
+
+  await db.update(coachClients)
+    .set({ status: "ended", endedAt: new Date() })
+    .where(eq(coachClients.id, cc.id))
+
+  // Archive the program for this pair so the unique partial index frees up
+  await db.update(programs)
+    .set({ status: "archived" })
+    .where(and(
+      eq(programs.coachId, userId),
+      eq(programs.clientId, clientId),
+      ne(programs.status, "archived"),
+    ))
+
+  return noContent(c)
+})
