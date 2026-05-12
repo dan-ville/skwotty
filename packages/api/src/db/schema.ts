@@ -87,10 +87,13 @@ export const workouts = pgTable("workouts", {
   notes: text("notes").notNull().default(""),
   bodyweight: real("bodyweight"),
   sourceWorkoutId: text("source_workout_id"),
+  workoutType: text("workout_type").notNull().default("strength"),
+  programWorkoutId: text("program_workout_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("idx_workouts_user_status").on(t.userId, t.status),
   index("idx_workouts_user_created").on(t.userId, t.createdAt),
+  index("idx_workouts_program_workout").on(t.programWorkoutId),
 ])
 
 export const workoutExercises = pgTable("workout_exercises", {
@@ -165,7 +168,7 @@ export const programs = pgTable("programs", {
   clientId: text("client_id").references(() => users.id),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
-  status: text("status").notNull().default("draft"),
+  status: text("status").notNull().default("active"),
   startDate: text("start_date"),
   weeks: integer("weeks").notNull().default(4),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -182,6 +185,7 @@ export const programWorkouts = pgTable("program_workouts", {
   dayOfWeek: integer("day_of_week").notNull(),
   weekNumber: integer("week_number").notNull(),
   order: integer("order").notNull(),
+  notes: text("notes").notNull().default(""),
 })
 
 // ── Coaching ──
@@ -190,6 +194,27 @@ export const coachClients = pgTable("coach_clients", {
   id: text("id").primaryKey(),
   coachId: text("coach_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   clientId: text("client_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  status: text("status").notNull().default("pending"),
+  status: text("status").notNull().default("active"),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  pausedAt: timestamp("paused_at", { withTimezone: true }),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-})
+}, (t) => [
+  index("idx_coach_clients_coach").on(t.coachId),
+  index("idx_coach_clients_client").on(t.clientId),
+])
+
+export const coachingInvites = pgTable("coaching_invites", {
+  id: text("id").primaryKey(),
+  coachId: text("coach_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  token: text("token").notNull().unique(),
+  message: text("message").notNull().default(""),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  claimedByUserId: text("claimed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_coaching_invites_coach").on(t.coachId, t.claimedAt),
+  index("idx_coaching_invites_token").on(t.token),
+])
