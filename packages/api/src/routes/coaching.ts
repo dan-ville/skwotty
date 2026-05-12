@@ -121,6 +121,58 @@ coachingPublicRoutes.get("/invites/:token", async (c) => {
   })
 })
 
+// List invites: coach-side = invites I sent; client-side = unclaimed invites for my email
+coachingRoutes.get("/invites", async (c) => {
+  const userId = c.get("userId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const sent = await db
+    .select()
+    .from(coachingInvites)
+    .where(eq(coachingInvites.coachId, userId))
+    .orderBy(desc(coachingInvites.createdAt))
+
+  const [me] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1)
+  const received = me
+    ? await db
+        .select()
+        .from(coachingInvites)
+        .where(and(
+          eq(coachingInvites.email, me.email.toLowerCase()),
+          isNull(coachingInvites.claimedAt),
+        ))
+        .orderBy(desc(coachingInvites.createdAt))
+    : []
+
+  return success(c, { sent, received })
+})
+
+// Resend an invite — re-fires the email stub with the same token/link.
+coachingRoutes.post("/invites/:id/resend", async (c) => {
+  const userId = c.get("userId")
+  const id = c.req.param("id")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [invite] = await db.select().from(coachingInvites).where(eq(coachingInvites.id, id)).limit(1)
+  if (!invite) return error(c, "not_found", "Invite not found", 404)
+  if (invite.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
+  if (invite.claimedAt) return error(c, "already_claimed", "Invite already claimed", 400)
+
+  const [coach] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
+  if (!coach) return error(c, "not_found", "Coach not found", 404)
+
+  const link = `${appPublicUrl(c.env)}/coaching/invite/${invite.token}`
+  await sendInviteEmail({
+    to: invite.email,
+    coachName: coach.name ?? coach.email,
+    coachEmail: coach.email,
+    inviteLink: link,
+    message: invite.message,
+  })
+
+  return success(c, { invite, link })
+})
+
 // Claim an invite — the authenticated user becomes the client of the coach who issued it.
 coachingRoutes.post("/invites/:token/claim", async (c) => {
   const userId = c.get("userId")
