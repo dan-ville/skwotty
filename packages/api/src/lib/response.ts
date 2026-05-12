@@ -25,7 +25,7 @@ export function error(
   c: Ctx,
   code: string,
   message: string,
-  status: 400 | 401 | 403 | 404 | 429 | 500,
+  status: 400 | 401 | 403 | 404 | 409 | 410 | 429 | 500,
 ) {
   return c.json({ error: { code, message } }, status)
 }
