@@ -242,6 +242,20 @@ async function cloneSourceWorkout(
   return newWorkoutId
 }
 
+async function getExerciseCountsForWorkouts(
+  db: ReturnType<typeof createDb>,
+  workoutIds: string[],
+): Promise<Map<string, number>> {
+  if (workoutIds.length === 0) return new Map()
+  const rows = await db.select({
+    workoutId: workoutExercises.workoutId,
+    count: sql<number>`COUNT(*)::int`,
+  }).from(workoutExercises)
+    .where(inArray(workoutExercises.workoutId, workoutIds))
+    .groupBy(workoutExercises.workoutId)
+  return new Map(rows.map(r => [r.workoutId, r.count]))
+}
+
 // ── Invites ──
 
 coachingRoutes.post("/invites", async (c) => {
@@ -424,6 +438,90 @@ coachingRoutes.post("/invites/:token/claim", async (c) => {
   const [coachClient] = await db.select().from(coachClients).where(eq(coachClients.id, coachClientId)).limit(1)
 
   return success(c, { coachClient, program })
+})
+
+// ── Client-side landing ──
+
+coachingRoutes.get("/my-coach", async (c) => {
+  const userId = c.get("userId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [cc] = await db.select().from(coachClients).where(and(
+    eq(coachClients.clientId, userId),
+    or(eq(coachClients.status, "active"), eq(coachClients.status, "paused")),
+  )).limit(1)
+  if (!cc) return error(c, "not_found", "No active coaching relationship", 404)
+
+  const [coach] = await db.select({
+    id: users.id, email: users.email, name: users.name,
+  }).from(users).where(eq(users.id, cc.coachId)).limit(1)
+  if (!coach) return error(c, "not_found", "Coach not found", 404)
+
+  const [program] = await db.select().from(programs).where(and(
+    eq(programs.coachId, cc.coachId),
+    eq(programs.clientId, userId),
+    ne(programs.status, "archived"),
+  )).limit(1)
+
+  const now = new Date()
+  const startOfWeek = startOfIsoWeek(now)
+
+  let thisWeek: any[] = []
+  let today: any = null
+
+  if (program) {
+    // Compute the current week number relative to program.startDate (UTC).
+    const startDate = program.startDate
+      ? new Date(`${program.startDate}T00:00:00.000Z`)
+      : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+    const weekDiff = Math.floor((startOfWeek.getTime() - startDate.getTime()) / (7 * 24 * 60 * 60 * 1000))
+    const currentWeek = weekDiff + 1
+
+    const pwsThisWeek = await db.select().from(programWorkouts).where(and(
+      eq(programWorkouts.programId, program.id),
+      eq(programWorkouts.weekNumber, currentWeek),
+    )).orderBy(programWorkouts.dayOfWeek, programWorkouts.order)
+
+    const sourceIds = pwsThisWeek.map(p => p.sourceWorkoutId).filter((id): id is string => id !== null)
+    const sourceWorkoutRows = sourceIds.length === 0 ? [] : await db.select({
+      id: workouts.id, workoutType: workouts.workoutType,
+    }).from(workouts).where(inArray(workouts.id, sourceIds))
+    const exerciseCounts = await getExerciseCountsForWorkouts(db, sourceIds)
+    const srcLookup = new Map(sourceWorkoutRows.map(s => [s.id, s]))
+
+    thisWeek = pwsThisWeek.map(pw => ({
+      ...pw,
+      workoutType: pw.sourceWorkoutId ? (srcLookup.get(pw.sourceWorkoutId)?.workoutType ?? "strength") : "strength",
+      exerciseCount: pw.sourceWorkoutId ? (exerciseCounts.get(pw.sourceWorkoutId) ?? 0) : 0,
+    }))
+
+    // Today's dayOfWeek (Sunday=0..Saturday=6, matches our DTO convention)
+    const todayDow = now.getUTCDay()
+    today = thisWeek.find(pw => pw.dayOfWeek === todayDow) ?? null
+  }
+
+  // Last 5 completed workouts (regardless of whether they were linked to a program workout)
+  const recentActivity = await db.select({
+    id: workouts.id,
+    name: workouts.name,
+    completedAt: workouts.completedAt,
+    programWorkoutId: workouts.programWorkoutId,
+  }).from(workouts)
+    .where(and(
+      eq(workouts.userId, userId),
+      eq(workouts.status, "completed"),
+    ))
+    .orderBy(desc(workouts.completedAt))
+    .limit(5)
+
+  return success(c, {
+    coach,
+    coachClient: cc,
+    program: program ?? null,
+    today,
+    thisWeek,
+    recentActivity,
+  })
 })
 
 // ── Coach-client roster ──
@@ -896,6 +994,88 @@ coachingRoutes.post("/program-workouts/:id/start", async (c) => {
 
   const [workout] = await db.select().from(workouts).where(eq(workouts.id, newWorkoutId)).limit(1)
   return success(c, { workout }, 201)
+})
+
+coachingRoutes.get("/program-workouts/:id/history", async (c) => {
+  const userId = c.get("userId")
+  const id = c.req.param("id")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [pw] = await db.select().from(programWorkouts).where(eq(programWorkouts.id, id)).limit(1)
+  if (!pw) return error(c, "not_found", "Program workout not found", 404)
+
+  const [program] = await db.select().from(programs).where(eq(programs.id, pw.programId)).limit(1)
+  if (!program) return error(c, "not_found", "Program not found", 404)
+  if (program.coachId !== userId && program.clientId !== userId) {
+    return error(c, "forbidden", "Forbidden", 403)
+  }
+
+  if (!pw.sourceWorkoutId || !program.clientId) return success(c, { history: [] })
+
+  // Load planned exercises + sets from the source workout (the plan)
+  const plannedExs = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, pw.sourceWorkoutId))
+  const plannedExerciseIds = [...new Set(plannedExs.map(e => e.exerciseId))]
+  const plannedExerciseRows = plannedExerciseIds.length === 0 ? [] : await db.select({ id: exercises.id, name: exercises.name })
+    .from(exercises).where(inArray(exercises.id, plannedExerciseIds))
+  const plannedExLookup = new Map(plannedExerciseRows.map(e => [e.id, e]))
+  const plannedSetsRows = plannedExs.length === 0 ? [] : await db.select().from(workoutSets)
+    .where(inArray(workoutSets.workoutExerciseId, plannedExs.map(e => e.id)))
+  const plannedSetsByWe = new Map<string, typeof plannedSetsRows>()
+  for (const s of plannedSetsRows) {
+    const arr = plannedSetsByWe.get(s.workoutExerciseId) ?? []
+    arr.push(s)
+    plannedSetsByWe.set(s.workoutExerciseId, arr)
+  }
+  const planned = {
+    exercises: plannedExs.map(we => ({
+      id: we.id,
+      exerciseId: we.exerciseId,
+      order: we.order,
+      name: plannedExLookup.get(we.exerciseId)?.name ?? "(unknown)",
+      sets: (plannedSetsByWe.get(we.id) ?? []).map(s => ({ setNumber: s.setNumber })),
+    })),
+  }
+
+  // Fetch all client clones linked to this program workout
+  const clones = await db.select().from(workouts).where(and(
+    eq(workouts.userId, program.clientId),
+    eq(workouts.programWorkoutId, pw.id),
+  )).orderBy(desc(workouts.completedAt))
+
+  const history = []
+  for (const clone of clones) {
+    const actualExs = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, clone.id))
+    const actualExerciseIds = [...new Set(actualExs.map(e => e.exerciseId))]
+    const actualExerciseRows = actualExerciseIds.length === 0 ? [] : await db.select({ id: exercises.id, name: exercises.name })
+      .from(exercises).where(inArray(exercises.id, actualExerciseIds))
+    const actualExLookup = new Map(actualExerciseRows.map(e => [e.id, e]))
+    const actualSetsRows = actualExs.length === 0 ? [] : await db.select().from(workoutSets)
+      .where(inArray(workoutSets.workoutExerciseId, actualExs.map(e => e.id)))
+    const actualSetsByWe = new Map<string, typeof actualSetsRows>()
+    for (const s of actualSetsRows) {
+      const arr = actualSetsByWe.get(s.workoutExerciseId) ?? []
+      arr.push(s)
+      actualSetsByWe.set(s.workoutExerciseId, arr)
+    }
+    const actual = {
+      exercises: actualExs.map(we => ({
+        id: we.id,
+        exerciseId: we.exerciseId,
+        order: we.order,
+        name: actualExLookup.get(we.exerciseId)?.name ?? "(unknown)",
+        sets: (actualSetsByWe.get(we.id) ?? []).map(s => ({ setNumber: s.setNumber, completed: s.completed })),
+      })),
+    }
+    const deviation = computeDeviation(planned, actual)
+    history.push({
+      workoutId: clone.id,
+      completedAt: clone.completedAt,
+      status: clone.status,
+      deviation,
+    })
+  }
+
+  return success(c, { history })
 })
 
 // ── Coach-client lifecycle ──

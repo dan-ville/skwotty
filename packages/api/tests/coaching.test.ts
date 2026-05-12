@@ -205,3 +205,37 @@ describe("/v1/coaching program workouts · copy + start", () => {
     expect(body.data.workout.status).toBe("in_progress")
   })
 })
+
+describe("/v1/coaching client-side endpoints", () => {
+  it("GET /v1/coaching/my-coach returns the active relationship + today's workout", async () => {
+    const clientToken = process.env.TEST_SESSION_ID_2 || sessionId
+    if (!clientToken) return
+    const res = await fetch(`${BASE_URL}/v1/coaching/my-coach`, {
+      headers: { Authorization: `Bearer ${clientToken}` },
+    })
+    if (res.status === 404) return  // no relationship for this user — skip
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.data.coach).toBeTruthy()
+    expect(body.data.coachClient).toBeTruthy()
+    expect(body.data.thisWeek).toBeInstanceOf(Array)
+    expect(body.data.recentActivity).toBeInstanceOf(Array)
+  })
+
+  it("GET /v1/coaching/program-workouts/:id/history returns deviation diffs", async () => {
+    if (!sessionId) return
+    const list = await api("/v1/coaching/clients")
+    if (list.body?.data?.clients?.length === 0) return
+    const clientId = list.body.data.clients[0].client.id
+    const detail = await api(`/v1/coaching/clients/${clientId}/program`)
+    if (detail.status !== 200) return
+    const programId = detail.body.data.program.id
+    const ws = await api(`/v1/coaching/programs/${programId}/workouts?fromWeek=1&toWeek=8`)
+    if (ws.body?.data?.workouts?.length === 0) return
+    const pwId = ws.body.data.workouts[0].id
+
+    const { status, body } = await api(`/v1/coaching/program-workouts/${pwId}/history`)
+    expect(status).toBe(200)
+    expect(body.data.history).toBeInstanceOf(Array)
+  })
+})
