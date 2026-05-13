@@ -250,6 +250,35 @@ export type ProgramWorkoutListItem = {
 
 export type ProgramWorkoutsResponse = { workouts: ProgramWorkoutListItem[] };
 
+export type MyCoachTodayItem = {
+  id: string;
+  programId: string;
+  sourceWorkoutId: string | null;
+  name: string;
+  weekNumber: number;
+  dayOfWeek: number;
+  order: number;
+  notes: string;
+  workoutType: string;
+  exerciseCount: number;
+};
+
+export type MyCoachRecentItem = {
+  id: string;
+  name: string;
+  completedAt: string | null;
+  programWorkoutId: string | null;
+};
+
+export type MyCoachResponse = {
+  coach: { id: string; email: string; name: string | null };
+  coachClient: CoachClientRow;
+  program: ClientDetail["program"];
+  today: MyCoachTodayItem | null;
+  thisWeek: MyCoachTodayItem[];
+  recentActivity: MyCoachRecentItem[];
+};
+
 // ── Analytics domain ──
 
 export type AnalyticsData = {
