@@ -150,6 +150,7 @@ export type CoachClientRow = {
   id: string;
   coachId: string;
   clientId: string;
+  // "pending" is reserved by the design spec for legacy/edge invite flows; current API routes only emit "active" | "paused" | "ended".
   status: "pending" | "active" | "paused" | "ended";
   acceptedAt: string | null;
   pausedAt: string | null;
