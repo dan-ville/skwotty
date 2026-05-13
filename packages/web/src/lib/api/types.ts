@@ -155,6 +155,7 @@ export type CoachClientRow = {
   acceptedAt: string | null;
   pausedAt: string | null;
   endedAt: string | null;
+  notes: string;
   createdAt: string;
 };
 
@@ -212,6 +213,27 @@ export type ClaimInviteResult = {
   coachClient: CoachClientRow;
   program: ClientDetail["program"];
 };
+
+export type DeviationSummary = {
+  swappedExercises: { order: number; from: string; to: string }[];
+  addedExercises: { exerciseId: string; name: string; order: number }[];
+  removedExercises: { exerciseId: string; name: string; order: number }[];
+  skippedSets: { exerciseName: string; setNumber: number }[];
+  addedSets: { exerciseName: string; setNumber: number }[];
+  summary: string;
+};
+
+export type ClientHistoryItem = {
+  workoutId: string;
+  name: string;
+  completedAt: string | null;
+  programWorkoutId: string | null;
+  programWorkoutName: string | null;
+  weekNumber: number | null;
+  deviation: DeviationSummary;
+};
+
+export type ClientHistoryResponse = { history: ClientHistoryItem[] };
 
 // ── Analytics domain ──
 

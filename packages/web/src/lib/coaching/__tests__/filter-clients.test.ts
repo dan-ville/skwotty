@@ -6,7 +6,7 @@ function row(status: "active" | "paused" | "ended" | "pending", name: string, em
   return {
     coachClient: {
       id: `cc-${name}`, coachId: "c", clientId: `u-${name}`,
-      status, acceptedAt: null, pausedAt: null, endedAt: null, createdAt: "",
+      status, acceptedAt: null, pausedAt: null, endedAt: null, notes: "", createdAt: "",
     },
     client: { id: `u-${name}`, name, email },
     lastLoggedAt: null,
