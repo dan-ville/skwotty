@@ -382,11 +382,67 @@ export function createRemoteServices() {
   }
 
   const coaching = {
-    async listClients(): Promise<any[]> { return [] },
-    async getInvites(): Promise<any> { return { sent: [], received: [] } },
-    async invite(_email: string): Promise<any> { return {} },
-    async acceptInvite(_id: string): Promise<any> { return {} },
-    async declineInvite(_id: string): Promise<any> { return {} },
+    async listClients(): Promise<import("./api/types").ClientRosterRow[]> {
+      const result = await apiFetch<{ clients: import("./api/types").ClientRosterRow[] }>("/v1/coaching/clients")
+      return result.clients
+    },
+    async getClientDetail(clientId: string): Promise<import("./api/types").ClientDetail> {
+      return apiFetch<import("./api/types").ClientDetail>(`/v1/coaching/clients/${clientId}`)
+    },
+    async pauseClient(clientId: string): Promise<{ coachClient: import("./api/types").CoachClientRow }> {
+      return apiFetch(`/v1/coaching/clients/${clientId}/pause`, { method: "PUT" })
+    },
+    async resumeClient(clientId: string): Promise<{ coachClient: import("./api/types").CoachClientRow }> {
+      return apiFetch(`/v1/coaching/clients/${clientId}/resume`, { method: "PUT" })
+    },
+    async endClient(clientId: string): Promise<void> {
+      await apiFetch<void>(`/v1/coaching/clients/${clientId}`, { method: "DELETE" })
+    },
+    async listInvites(): Promise<import("./api/types").InviteList> {
+      return apiFetch<import("./api/types").InviteList>("/v1/coaching/invites")
+    },
+    async createInvite(input: { email: string; message?: string }): Promise<{ invite: import("./api/types").Invite; link: string }> {
+      return apiFetch("/v1/coaching/invites", {
+        method: "POST",
+        body: JSON.stringify({ email: input.email, message: input.message ?? "" }),
+      })
+    },
+    async cancelInvite(id: string): Promise<void> {
+      await apiFetch<void>(`/v1/coaching/invites/${id}`, { method: "DELETE" })
+    },
+    async resendInvite(id: string): Promise<{ invite: import("./api/types").Invite; link: string }> {
+      return apiFetch(`/v1/coaching/invites/${id}/resend`, { method: "POST" })
+    },
+    async lookupPublicInvite(token: string): Promise<import("./api/types").PublicInviteLookup> {
+      // Public endpoint — no auth header needed. Bypass apiFetch's auth requirement.
+      const res = await fetch(`${API_BASE_URL}/v1/coaching-public/invites/${token}`)
+      const json = await res.json()
+      if (!res.ok) {
+        const err = new Error(json?.error?.message || `API error ${res.status}`)
+        ;(err as any).status = res.status
+        ;(err as any).code = json?.error?.code
+        throw err
+      }
+      return json.data as import("./api/types").PublicInviteLookup
+    },
+    async claimInvite(token: string): Promise<import("./api/types").ClaimInviteResult> {
+      return apiFetch<import("./api/types").ClaimInviteResult>(`/v1/coaching/invites/${token}/claim`, { method: "POST" })
+    },
+    async getMyCoach(): Promise<{
+      coach: { id: string; email: string; name: string | null };
+      coachClient: import("./api/types").CoachClientRow;
+      program: import("./api/types").ClientDetail["program"];
+      today: unknown;
+      thisWeek: unknown[];
+      recentActivity: unknown[];
+    } | null> {
+      try {
+        return await apiFetch("/v1/coaching/my-coach")
+      } catch (e: any) {
+        if (e?.status === 404) return null
+        throw e
+      }
+    },
   }
 
   const programs = {
