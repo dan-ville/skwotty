@@ -24,6 +24,7 @@ import { Route as AppApiKeysRouteImport } from './routes/_app/api-keys'
 import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppCoachingIndexRouteImport } from './routes/_app/coaching/index'
+import { Route as CoachingInviteTokenRouteImport } from './routes/coaching.invite.$token'
 import { Route as AppWorkoutNewRouteImport } from './routes/_app/workout.new'
 import { Route as AppWorkoutIdRouteImport } from './routes/_app/workout.$id'
 import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new'
@@ -112,6 +113,11 @@ const AppCoachingIndexRoute = AppCoachingIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppCoachingRoute,
 } as any)
+const CoachingInviteTokenRoute = CoachingInviteTokenRouteImport.update({
+  id: '/coaching/invite/$token',
+  path: '/coaching/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppWorkoutNewRoute = AppWorkoutNewRouteImport.update({
   id: '/workout/new',
   path: '/workout/new',
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/templates/new': typeof AppTemplatesNewRoute
   '/workout/$id': typeof AppWorkoutIdRouteWithChildren
   '/workout/new': typeof AppWorkoutNewRoute
+  '/coaching/invite/$token': typeof CoachingInviteTokenRoute
   '/coaching/': typeof AppCoachingIndexRoute
   '/coaching/programs/$id': typeof AppCoachingProgramsIdRoute
   '/coaching/programs/new': typeof AppCoachingProgramsNewRoute
@@ -227,6 +234,7 @@ export interface FileRoutesByTo {
   '/templates/new': typeof AppTemplatesNewRoute
   '/workout/$id': typeof AppWorkoutIdRouteWithChildren
   '/workout/new': typeof AppWorkoutNewRoute
+  '/coaching/invite/$token': typeof CoachingInviteTokenRoute
   '/coaching': typeof AppCoachingIndexRoute
   '/coaching/programs/$id': typeof AppCoachingProgramsIdRoute
   '/coaching/programs/new': typeof AppCoachingProgramsNewRoute
@@ -258,6 +266,7 @@ export interface FileRoutesById {
   '/_app/templates/new': typeof AppTemplatesNewRoute
   '/_app/workout/$id': typeof AppWorkoutIdRouteWithChildren
   '/_app/workout/new': typeof AppWorkoutNewRoute
+  '/coaching/invite/$token': typeof CoachingInviteTokenRoute
   '/_app/coaching/': typeof AppCoachingIndexRoute
   '/_app/coaching/programs/$id': typeof AppCoachingProgramsIdRoute
   '/_app/coaching/programs/new': typeof AppCoachingProgramsNewRoute
@@ -289,6 +298,7 @@ export interface FileRouteTypes {
     | '/templates/new'
     | '/workout/$id'
     | '/workout/new'
+    | '/coaching/invite/$token'
     | '/coaching/'
     | '/coaching/programs/$id'
     | '/coaching/programs/new'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/templates/new'
     | '/workout/$id'
     | '/workout/new'
+    | '/coaching/invite/$token'
     | '/coaching'
     | '/coaching/programs/$id'
     | '/coaching/programs/new'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/_app/templates/new'
     | '/_app/workout/$id'
     | '/_app/workout/new'
+    | '/coaching/invite/$token'
     | '/_app/coaching/'
     | '/_app/coaching/programs/$id'
     | '/_app/coaching/programs/new'
@@ -361,6 +373,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   MigrateRoute: typeof MigrateRoute
   SharedTokenRoute: typeof SharedTokenRoute
+  CoachingInviteTokenRoute: typeof CoachingInviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -469,6 +482,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/coaching/'
       preLoaderRoute: typeof AppCoachingIndexRouteImport
       parentRoute: typeof AppCoachingRoute
+    }
+    '/coaching/invite/$token': {
+      id: '/coaching/invite/$token'
+      path: '/coaching/invite/$token'
+      fullPath: '/coaching/invite/$token'
+      preLoaderRoute: typeof CoachingInviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/workout/new': {
       id: '/_app/workout/new'
@@ -675,6 +695,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   MigrateRoute: MigrateRoute,
   SharedTokenRoute: SharedTokenRoute,
+  CoachingInviteTokenRoute: CoachingInviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

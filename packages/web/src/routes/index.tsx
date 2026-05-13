@@ -80,7 +80,12 @@ function LandingPage() {
   // If already authenticated (and NOT a proxy bounce), redirect to dashboard
   useEffect(() => {
     if (isAuthenticated && !isProxyRequest) {
-      navigate({ to: "/dashboard" })
+      const pendingClaim = sessionStorage.getItem("pending_invite_claim")
+      if (pendingClaim) {
+        navigate({ to: "/coaching/invite/$token", params: { token: pendingClaim } })
+      } else {
+        navigate({ to: "/dashboard" })
+      }
     }
   }, [isAuthenticated, isProxyRequest, navigate])
 
