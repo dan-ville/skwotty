@@ -7,6 +7,7 @@ export { useProgramWorkouts } from "./use-program-workouts";
 export { useCoachingClients, useCoachingClient, useClientHistory } from "./use-coaching-clients";
 export { useCoachingInvites, usePublicInvite, useClaimInvite } from "./use-coaching-invites";
 export { useCoachingRoles } from "./use-coaching-roles";
+export { useMyCoach } from "./use-my-coach";
 export { useAnalytics } from "./use-analytics";
 export { useUser } from "./use-user";
 export { usePreviousExercise } from "./use-previous-exercise";
