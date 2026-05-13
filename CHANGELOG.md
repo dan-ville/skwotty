@@ -29,6 +29,12 @@ All notable changes to this project will be documented in this file.
   - Unique partial index on `programs(coach_id, client_id) WHERE status != 'archived'` to enforce one evergreen program per pair.
 - **Helpers**: `generateInviteToken` (URL-safe 32-byte token), `sendInviteEmail` (console.log stub — real provider TBD), pure KPI helpers (`computeWeeklyCompletion`, `computeAdherence`, `computePRsThisMonth`, `computeAvgRpe`), pure deviation helper (`computeDeviation`) used by the History tab.
 - **Coaching DTOs** in `@skwotty/core`: `createInviteDto`, `expandProgramDto`, `createProgramWorkoutDto`, `updateProgramWorkoutDto`, `copyProgramWorkoutDto`, plus `WORKOUT_TYPES` / `COACH_CLIENT_STATUSES` constants.
+- Client detail page at `/coaching/clients/[clientId]` with KPI strip, lifecycle actions in the header, and five tabs (Program/Progress/History/Notes/Settings); tab state is URL-search-param-driven so views are deep-linkable.
+- `notes` field on the coach-client relationship — autosaved textarea in the Notes tab; private to the coach.
+- Client History tab lists the client's completed workouts that were started from a program workout, with a one-line deviation summary (e.g., "swapped 1 exercise · skipped 2 sets").
+- `GET /v1/coaching/clients/:clientId/history` + `PUT /v1/coaching/clients/:clientId/notes` endpoints.
+
+Schema: `coach_clients.notes text NOT NULL DEFAULT ''` (migration `drizzle/0001_absurd_starbolt.sql` applied to live DB).
 
 ### Changed
 - **`services.ts` coaching namespace** now hits the real `/v1/coaching/*` endpoints built in the API foundation — replaces the previous stubs that returned empty data.
