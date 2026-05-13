@@ -25,9 +25,6 @@ function initials(name: string | null, email: string): string {
 export function ClientCard({ row }: { row: ClientRosterRow }) {
   const dot = lastLoggedDotColor(row.lastLoggedAt)
   const { client, kpis, coachClient } = row
-  const weeklyPct = kpis.weeklyCompletion.planned > 0
-    ? Math.round(kpis.weeklyCompletion.ratio * 100)
-    : 0
   const adherencePct = Math.round((kpis.adherence.current ?? 0) * 100)
   const rpe = kpis.avgRpe.current
 

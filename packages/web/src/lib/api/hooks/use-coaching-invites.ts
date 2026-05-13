@@ -34,6 +34,7 @@ export function useCoachingInvites() {
     sent: (query.data?.sent ?? []) as Invite[],
     received: (query.data?.received ?? []) as Invite[],
     isLoading: query.isLoading,
+    error: query.error,
     create,
     cancel,
     resend,

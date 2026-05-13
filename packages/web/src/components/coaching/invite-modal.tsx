@@ -46,10 +46,11 @@ export function InviteModal({ open, onClose }: { open: boolean; onClose: () => v
     <Dialog open={open} onClose={handleClose} title="Invite a client">
       <div className="space-y-4">
         <div>
-          <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <label htmlFor="invite-email" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Client email
           </label>
           <input
+            id="invite-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -58,10 +59,11 @@ export function InviteModal({ open, onClose }: { open: boolean; onClose: () => v
           />
         </div>
         <div>
-          <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <label htmlFor="invite-message" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Welcome note (optional)
           </label>
           <textarea
+            id="invite-message"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={3}
