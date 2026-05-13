@@ -3,7 +3,7 @@ export { useWorkouts } from "./use-workouts";
 export { useExercises } from "./use-exercises";
 export { useTemplates } from "./use-templates";
 export { usePrograms, useProgram } from "./use-programs";
-export { useCoachingClients, useCoachingClient } from "./use-coaching-clients";
+export { useCoachingClients, useCoachingClient, useClientHistory } from "./use-coaching-clients";
 export { useCoachingInvites, usePublicInvite, useClaimInvite } from "./use-coaching-invites";
 export { useCoachingRoles } from "./use-coaching-roles";
 export { useAnalytics } from "./use-analytics";

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "../keys"
 import { api } from "../client"
-import type { ClientRosterRow, ClientDetail } from "../types"
+import type { ClientRosterRow, ClientDetail, ClientHistoryResponse } from "../types"
 
 export function useCoachingClients() {
   const queryClient = useQueryClient()
@@ -41,9 +41,29 @@ export function useCoachingClients() {
 }
 
 export function useCoachingClient(clientId: string | undefined) {
-  return useQuery<ClientDetail>({
+  const queryClient = useQueryClient()
+
+  const query = useQuery<ClientDetail>({
     queryKey: clientId ? queryKeys.coaching.clientDetail(clientId) : ["coaching", "clients", "none"],
     queryFn: () => api.coaching.getClientDetail(clientId!),
+    enabled: !!clientId,
+  })
+
+  const updateNotes = useMutation({
+    mutationFn: (notes: string) => api.coaching.updateClientNotes(clientId!, notes),
+    onSuccess: () => {
+      if (!clientId) return
+      queryClient.invalidateQueries({ queryKey: queryKeys.coaching.clientDetail(clientId) })
+    },
+  })
+
+  return { ...query, updateNotes }
+}
+
+export function useClientHistory(clientId: string | undefined) {
+  return useQuery<ClientHistoryResponse>({
+    queryKey: clientId ? queryKeys.coaching.clientHistory(clientId) : ["coaching", "clients", "none", "history"],
+    queryFn: () => api.coaching.getClientHistory(clientId!),
     enabled: !!clientId,
   })
 }

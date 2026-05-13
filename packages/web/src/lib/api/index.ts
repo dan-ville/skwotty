@@ -10,6 +10,7 @@ export {
   useProgram,
   useCoachingClients,
   useCoachingClient,
+  useClientHistory,
   useCoachingInvites,
   usePublicInvite,
   useClaimInvite,
