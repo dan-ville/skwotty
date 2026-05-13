@@ -31,6 +31,7 @@ import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new
 import { Route as AppProgramNewRouteImport } from './routes/_app/program.new'
 import { Route as AppProgramIdRouteImport } from './routes/_app/program.$id'
 import { Route as AppPluginsIdRouteImport } from './routes/_app/plugins.$id'
+import { Route as AppCoachingMyCoachRouteImport } from './routes/_app/coaching/my-coach'
 import { Route as AppCoachingClientsIndexRouteImport } from './routes/_app/coaching/clients.index'
 import { Route as AppWorkoutIdLogRouteImport } from './routes/_app/workout.$id.log'
 import { Route as AppWorkoutIdLiveRouteImport } from './routes/_app/workout.$id.live'
@@ -149,6 +150,11 @@ const AppPluginsIdRoute = AppPluginsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppPluginsRoute,
 } as any)
+const AppCoachingMyCoachRoute = AppCoachingMyCoachRouteImport.update({
+  id: '/my-coach',
+  path: '/my-coach',
+  getParentRoute: () => AppCoachingRoute,
+} as any)
 const AppCoachingClientsIndexRoute = AppCoachingClientsIndexRouteImport.update({
   id: '/clients/',
   path: '/clients/',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/templates': typeof AppTemplatesRouteWithChildren
   '/shared/$token': typeof SharedTokenRoute
+  '/coaching/my-coach': typeof AppCoachingMyCoachRoute
   '/plugins/$id': typeof AppPluginsIdRoute
   '/program/$id': typeof AppProgramIdRoute
   '/program/new': typeof AppProgramNewRoute
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/templates': typeof AppTemplatesRouteWithChildren
   '/shared/$token': typeof SharedTokenRoute
+  '/coaching/my-coach': typeof AppCoachingMyCoachRoute
   '/plugins/$id': typeof AppPluginsIdRoute
   '/program/$id': typeof AppProgramIdRoute
   '/program/new': typeof AppProgramNewRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/templates': typeof AppTemplatesRouteWithChildren
   '/shared/$token': typeof SharedTokenRoute
+  '/_app/coaching/my-coach': typeof AppCoachingMyCoachRoute
   '/_app/plugins/$id': typeof AppPluginsIdRoute
   '/_app/program/$id': typeof AppProgramIdRoute
   '/_app/program/new': typeof AppProgramNewRoute
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/shared/$token'
+    | '/coaching/my-coach'
     | '/plugins/$id'
     | '/program/$id'
     | '/program/new'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/shared/$token'
+    | '/coaching/my-coach'
     | '/plugins/$id'
     | '/program/$id'
     | '/program/new'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/templates'
     | '/shared/$token'
+    | '/_app/coaching/my-coach'
     | '/_app/plugins/$id'
     | '/_app/program/$id'
     | '/_app/program/new'
@@ -545,6 +557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPluginsIdRouteImport
       parentRoute: typeof AppPluginsRoute
     }
+    '/_app/coaching/my-coach': {
+      id: '/_app/coaching/my-coach'
+      path: '/my-coach'
+      fullPath: '/coaching/my-coach'
+      preLoaderRoute: typeof AppCoachingMyCoachRouteImport
+      parentRoute: typeof AppCoachingRoute
+    }
     '/_app/coaching/clients/': {
       id: '/_app/coaching/clients/'
       path: '/clients'
@@ -605,6 +624,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppCoachingRouteChildren {
+  AppCoachingMyCoachRoute: typeof AppCoachingMyCoachRoute
   AppCoachingIndexRoute: typeof AppCoachingIndexRoute
   AppCoachingClientsClientIdRoute: typeof AppCoachingClientsClientIdRoute
   AppCoachingProgramsIdRoute: typeof AppCoachingProgramsIdRoute
@@ -613,6 +633,7 @@ interface AppCoachingRouteChildren {
 }
 
 const AppCoachingRouteChildren: AppCoachingRouteChildren = {
+  AppCoachingMyCoachRoute: AppCoachingMyCoachRoute,
   AppCoachingIndexRoute: AppCoachingIndexRoute,
   AppCoachingClientsClientIdRoute: AppCoachingClientsClientIdRoute,
   AppCoachingProgramsIdRoute: AppCoachingProgramsIdRoute,
