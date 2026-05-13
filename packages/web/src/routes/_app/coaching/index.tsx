@@ -17,7 +17,7 @@ function CoachingIndex() {
   }
 
   if (isCoach) return <Navigate to="/coaching/clients" />
-  if (isClient) return <Navigate to="/dashboard" />
+  if (isClient) return <Navigate to="/coaching/my-coach" />
 
   return (
     <div className="mx-auto max-w-xl p-6 text-center">
