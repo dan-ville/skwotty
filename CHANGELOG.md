@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Coach roster + invite UI (web)** — first user-facing slice of the coaching feature:
+  - Coach roster page at `/coaching/clients` with filter chips (All / Active / Pending / Paused / Archived), name+email search, and per-client KPI cards (this-week completion, 30-day adherence, avg RPE).
+  - Invite modal for sending new client invites; supports "Send invite" (fires email stub) and "Copy link instead" (clipboard).
+  - Pending invite cards with copy-link, resend, and cancel actions; dashed amber border.
+  - Public invite landing at `/coaching/invite/[token]` with accept/decline; auto-claims on return from sign-in via `sessionStorage` handoff in `routes/index.tsx`.
+  - Role-based redirect on `/coaching`: coaches land on `/coaching/clients`, active clients on `/dashboard` (placeholder until Plan 5), others see an explanatory empty state.
+  - Sidebar "Coaching" entry now visible based on real `useCoachingRoles()` (isCoach OR isClient) instead of the previous stub.
+  - Pure helpers + Vitest coverage: `formatRelativeTime`, `lastLoggedDotColor`, `filterAndSearchClients` (18 new tests).
 - **Coaching API foundation (`/v1/coaching/*`)** — full server-side surface for the coaching feature:
   - `coaching_invites` table + lifecycle endpoints (`POST/GET/DELETE/resend/claim` + public `GET /v1/coaching-public/invites/:token` for the unauth invite landing page).
   - Coach-client roster + detail (`GET /clients`, `GET /clients/:id`) with KPI strip per client: weekly completion, 30-day adherence with trend, PRs this month, avg RPE 7d trend.
@@ -23,8 +31,13 @@ All notable changes to this project will be documented in this file.
 - **Coaching DTOs** in `@skwotty/core`: `createInviteDto`, `expandProgramDto`, `createProgramWorkoutDto`, `updateProgramWorkoutDto`, `copyProgramWorkoutDto`, plus `WORKOUT_TYPES` / `COACH_CLIENT_STATUSES` constants.
 
 ### Changed
+- **`services.ts` coaching namespace** now hits the real `/v1/coaching/*` endpoints built in the API foundation — replaces the previous stubs that returned empty data.
+- **Legacy `useCoaching` hook** split into three focused hooks: `useCoachingClients`, `useCoachingInvites`, `useCoachingRoles` (with helpers `useCoachingClient`, `usePublicInvite`, `useClaimInvite`).
 - **`PROGRAM_STATUSES` enum**: `draft` / `active` / `completed` → `active` / `paused` / `archived` to match the evergreen-program coaching model. Update follows the brainstormed design (single program per coach-client pair, no fixed end date).
 - **`packages/api/src/lib/response.ts`** widened `error()` status type to include 409 and 410 for invite conflict / expired states.
+
+### Removed
+- `packages/web/src/lib/api/hooks/use-coaching.ts` (superseded by the three new focused hooks).
 
 ### Known follow-ups
 - KPI loader's `dayOfWeek` math currently treats it as an offset from `program.startDate` rather than a literal weekday (0=Sun..6=Sat). Bucketing is approximately correct but can drift by up to 6 days when `startDate` isn't a Sunday. Revisit when wiring up the program calendar UI.
