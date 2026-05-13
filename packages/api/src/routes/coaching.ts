@@ -601,6 +601,114 @@ coachingRoutes.get("/clients/:clientId", async (c) => {
   return success(c, { coachClient: cc, client, program: program ?? null, kpis })
 })
 
+coachingRoutes.get("/clients/:clientId/history", async (c) => {
+  const userId = c.get("userId")
+  const clientId = c.req.param("clientId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  const [cc] = await db.select().from(coachClients).where(and(
+    eq(coachClients.coachId, userId),
+    eq(coachClients.clientId, clientId),
+  )).limit(1)
+  if (!cc) return error(c, "not_found", "Client not found", 404)
+
+  const clones = await db.select().from(workouts).where(and(
+    eq(workouts.userId, clientId),
+    eq(workouts.status, "completed"),
+  )).orderBy(desc(workouts.completedAt)).limit(100)
+
+  const linked = clones.filter(w => w.programWorkoutId !== null)
+  if (linked.length === 0) return success(c, { history: [] })
+
+  const pwIds = [...new Set(linked.map(w => w.programWorkoutId!).filter(Boolean))]
+  const pws = await db.select().from(programWorkouts).where(inArray(programWorkouts.id, pwIds))
+  const pwLookup = new Map(pws.map(p => [p.id, p]))
+
+  const sourceIds = [...new Set(pws.map(p => p.sourceWorkoutId).filter((id): id is string => id !== null))]
+  const sourceExs = sourceIds.length === 0 ? [] : await db.select().from(workoutExercises)
+    .where(inArray(workoutExercises.workoutId, sourceIds))
+  const sourceExIds = sourceExs.map(e => e.id)
+  const sourceSets = sourceExIds.length === 0 ? [] : await db.select().from(workoutSets)
+    .where(inArray(workoutSets.workoutExerciseId, sourceExIds))
+
+  const cloneIds = linked.map(c => c.id)
+  const cloneExs = await db.select().from(workoutExercises).where(inArray(workoutExercises.workoutId, cloneIds))
+  const cloneExIds = cloneExs.map(e => e.id)
+  const cloneSets = cloneExIds.length === 0 ? [] : await db.select().from(workoutSets)
+    .where(inArray(workoutSets.workoutExerciseId, cloneExIds))
+
+  const allExerciseIds = [...new Set([
+    ...sourceExs.map(e => e.exerciseId),
+    ...cloneExs.map(e => e.exerciseId),
+  ])]
+  const exerciseRows = allExerciseIds.length === 0 ? [] : await db.select({
+    id: exercises.id, name: exercises.name,
+  }).from(exercises).where(inArray(exercises.id, allExerciseIds))
+  const exerciseLookup = new Map(exerciseRows.map(e => [e.id, e.name]))
+
+  const sourceExsByWorkout = new Map<string, typeof sourceExs>()
+  for (const e of sourceExs) {
+    const arr = sourceExsByWorkout.get(e.workoutId) ?? []
+    arr.push(e)
+    sourceExsByWorkout.set(e.workoutId, arr)
+  }
+  const sourceSetsByWe = new Map<string, typeof sourceSets>()
+  for (const s of sourceSets) {
+    const arr = sourceSetsByWe.get(s.workoutExerciseId) ?? []
+    arr.push(s)
+    sourceSetsByWe.set(s.workoutExerciseId, arr)
+  }
+
+  const cloneExsByWorkout = new Map<string, typeof cloneExs>()
+  for (const e of cloneExs) {
+    const arr = cloneExsByWorkout.get(e.workoutId) ?? []
+    arr.push(e)
+    cloneExsByWorkout.set(e.workoutId, arr)
+  }
+  const cloneSetsByWe = new Map<string, typeof cloneSets>()
+  for (const s of cloneSets) {
+    const arr = cloneSetsByWe.get(s.workoutExerciseId) ?? []
+    arr.push(s)
+    cloneSetsByWe.set(s.workoutExerciseId, arr)
+  }
+
+  const history = linked.map(clone => {
+    const pw = pwLookup.get(clone.programWorkoutId!)
+    const plannedExs = pw?.sourceWorkoutId ? (sourceExsByWorkout.get(pw.sourceWorkoutId) ?? []) : []
+    const planned = {
+      exercises: plannedExs.map(we => ({
+        id: we.id,
+        exerciseId: we.exerciseId,
+        order: we.order,
+        name: exerciseLookup.get(we.exerciseId) ?? "(unknown)",
+        sets: (sourceSetsByWe.get(we.id) ?? []).map(s => ({ setNumber: s.setNumber })),
+      })),
+    }
+    const actualExs = cloneExsByWorkout.get(clone.id) ?? []
+    const actual = {
+      exercises: actualExs.map(we => ({
+        id: we.id,
+        exerciseId: we.exerciseId,
+        order: we.order,
+        name: exerciseLookup.get(we.exerciseId) ?? "(unknown)",
+        sets: (cloneSetsByWe.get(we.id) ?? []).map(s => ({ setNumber: s.setNumber, completed: s.completed })),
+      })),
+    }
+    const deviation = computeDeviation(planned, actual)
+    return {
+      workoutId: clone.id,
+      name: clone.name,
+      completedAt: clone.completedAt,
+      programWorkoutId: clone.programWorkoutId,
+      programWorkoutName: pw?.name ?? null,
+      weekNumber: pw?.weekNumber ?? null,
+      deviation,
+    }
+  })
+
+  return success(c, { history })
+})
+
 // ── Program ──
 
 coachingRoutes.get("/clients/:clientId/program", async (c) => {
