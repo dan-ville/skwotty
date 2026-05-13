@@ -398,6 +398,15 @@ export function createRemoteServices() {
     async endClient(clientId: string): Promise<void> {
       await apiFetch<void>(`/v1/coaching/clients/${clientId}`, { method: "DELETE" })
     },
+    async updateClientNotes(clientId: string, notes: string): Promise<{ coachClient: import("./api/types").CoachClientRow }> {
+      return apiFetch(`/v1/coaching/clients/${clientId}/notes`, {
+        method: "PUT",
+        body: JSON.stringify({ notes }),
+      })
+    },
+    async getClientHistory(clientId: string): Promise<import("./api/types").ClientHistoryResponse> {
+      return apiFetch<import("./api/types").ClientHistoryResponse>(`/v1/coaching/clients/${clientId}/history`)
+    },
     async listInvites(): Promise<import("./api/types").InviteList> {
       return apiFetch<import("./api/types").InviteList>("/v1/coaching/invites")
     },

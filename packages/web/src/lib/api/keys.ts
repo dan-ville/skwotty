@@ -35,6 +35,7 @@ export const queryKeys = {
   coaching: {
     clients: ["coaching", "clients"] as const,
     clientDetail: (id: string) => ["coaching", "clients", id] as const,
+    clientHistory: (id: string) => ["coaching", "clients", id, "history"] as const,
     invites: ["coaching", "invites"] as const,
     publicInvite: (token: string) => ["coaching", "public-invite", token] as const,
     myCoach: ["coaching", "my-coach"] as const,
