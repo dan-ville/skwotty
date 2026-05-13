@@ -76,3 +76,8 @@ export const copyProgramWorkoutDto = z.object({
   applyAcrossAllWeeks: z.boolean().default(false),
 })
 export type CopyProgramWorkoutDto = z.infer<typeof copyProgramWorkoutDto>
+
+export const updateClientNotesDto = z.object({
+  notes: z.string().max(5000, "Notes max 5000 chars"),
+})
+export type UpdateClientNotesDto = z.infer<typeof updateClientNotesDto>

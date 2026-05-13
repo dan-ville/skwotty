@@ -22,6 +22,7 @@ import {
   createProgramWorkoutDto,
   updateProgramWorkoutDto,
   copyProgramWorkoutDto,
+  updateClientNotesDto,
 } from "@skwotty/core"
 import { generateInviteToken } from "../lib/invite-token"
 import { sendInviteEmail } from "../lib/email"
@@ -1116,6 +1117,24 @@ coachingRoutes.put("/clients/:clientId/resume", async (c) => {
     .set({ status: "active", pausedAt: null })
     .where(eq(coachClients.id, cc.id))
 
+  const [updated] = await db.select().from(coachClients).where(eq(coachClients.id, cc.id)).limit(1)
+  return success(c, { coachClient: updated })
+})
+
+coachingRoutes.put("/clients/:clientId/notes", async (c) => {
+  const userId = c.get("userId")
+  const clientId = c.req.param("clientId")
+  const db = createDb(c.env.DATABASE_URL)
+  const body = await c.req.json()
+  const input = updateClientNotesDto.parse(body)
+
+  const [cc] = await db.select().from(coachClients).where(and(
+    eq(coachClients.coachId, userId),
+    eq(coachClients.clientId, clientId),
+  )).limit(1)
+  if (!cc) return error(c, "not_found", "Client not found", 404)
+
+  await db.update(coachClients).set({ notes: input.notes }).where(eq(coachClients.id, cc.id))
   const [updated] = await db.select().from(coachClients).where(eq(coachClients.id, cc.id)).limit(1)
   return success(c, { coachClient: updated })
 })
