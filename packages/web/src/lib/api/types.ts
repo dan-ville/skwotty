@@ -146,31 +146,70 @@ export type ProgramListItem = {
 
 // ── Coaching domain ──
 
-export type CoachClient = {
+export type CoachClientRow = {
   id: string;
-  status: string;
+  coachId: string;
+  clientId: string;
+  status: "pending" | "active" | "paused" | "ended";
   acceptedAt: string | null;
+  pausedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+};
+
+export type CoachKpis = {
+  weeklyCompletion: { completed: number; planned: number; ratio: number };
+  adherence: { current: number; prior: number; delta: number };
+  prs: { count: number; exercises: string[] };
+  avgRpe: { current: number | null; prior: number | null; delta: number };
+};
+
+export type ClientRosterRow = {
+  coachClient: CoachClientRow;
   client: { id: string; name: string | null; email: string };
+  lastLoggedAt: string | null;
+  kpis: CoachKpis;
 };
 
-export type SentInvite = {
-  id: string;
-  status: string;
-  invitedAt: string;
-  type?: "email_invite";
+export type ClientDetail = {
+  coachClient: CoachClientRow;
   client: { id: string; name: string | null; email: string };
+  program: {
+    id: string;
+    coachId: string;
+    clientId: string;
+    name: string;
+    description: string;
+    status: string;
+    startDate: string | null;
+    weeks: number;
+    createdAt: string;
+  } | null;
+  kpis: CoachKpis;
 };
 
-export type ReceivedInvite = {
+export type Invite = {
   id: string;
-  status: string;
-  invitedAt: string;
-  coach: { id: string; name: string | null; email: string };
+  coachId: string;
+  email: string;
+  token: string;
+  message: string;
+  expiresAt: string;
+  claimedAt: string | null;
+  claimedByUserId: string | null;
+  createdAt: string;
 };
 
-export type InvitesData = {
-  sent: SentInvite[];
-  received: ReceivedInvite[];
+export type InviteList = { sent: Invite[]; received: Invite[] };
+
+export type PublicInviteLookup = {
+  invite: { token: string; email: string; message: string; expiresAt: string };
+  coach: { id: string; email: string; name: string | null };
+};
+
+export type ClaimInviteResult = {
+  coachClient: CoachClientRow;
+  program: ClientDetail["program"];
 };
 
 // ── Analytics domain ──
