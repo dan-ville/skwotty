@@ -11,6 +11,7 @@ export {
   useCoachingClients,
   useCoachingClient,
   useClientHistory,
+  useProgramWorkouts,
   useCoachingInvites,
   usePublicInvite,
   useClaimInvite,
