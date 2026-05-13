@@ -198,6 +198,7 @@ export const coachClients = pgTable("coach_clients", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   pausedAt: timestamp("paused_at", { withTimezone: true }),
   endedAt: timestamp("ended_at", { withTimezone: true }),
+  notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("idx_coach_clients_coach").on(t.coachId),
