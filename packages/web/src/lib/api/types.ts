@@ -235,6 +235,21 @@ export type ClientHistoryItem = {
 
 export type ClientHistoryResponse = { history: ClientHistoryItem[] };
 
+export type ProgramWorkoutListItem = {
+  id: string;
+  programId: string;
+  sourceWorkoutId: string | null;
+  name: string;
+  weekNumber: number;
+  dayOfWeek: number;
+  order: number;
+  notes: string;
+  workoutType: string;
+  exercises: { id: string; order: number; exercise: { id: string; name: string; primaryMuscles: string | null } | null; sets: { setNumber: number }[] }[];
+};
+
+export type ProgramWorkoutsResponse = { workouts: ProgramWorkoutListItem[] };
+
 // ── Analytics domain ──
 
 export type AnalyticsData = {
