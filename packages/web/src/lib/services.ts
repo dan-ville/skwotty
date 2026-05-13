@@ -437,16 +437,9 @@ export function createRemoteServices() {
     async claimInvite(token: string): Promise<import("./api/types").ClaimInviteResult> {
       return apiFetch<import("./api/types").ClaimInviteResult>(`/v1/coaching/invites/${token}/claim`, { method: "POST" })
     },
-    async getMyCoach(): Promise<{
-      coach: { id: string; email: string; name: string | null };
-      coachClient: import("./api/types").CoachClientRow;
-      program: import("./api/types").ClientDetail["program"];
-      today: unknown;
-      thisWeek: unknown[];
-      recentActivity: unknown[];
-    } | null> {
+    async getMyCoach(): Promise<import("./api/types").MyCoachResponse | null> {
       try {
-        return await apiFetch("/v1/coaching/my-coach")
+        return await apiFetch<import("./api/types").MyCoachResponse>("/v1/coaching/my-coach")
       } catch (e: any) {
         if (e?.status === 404) return null
         throw e
@@ -496,6 +489,9 @@ export function createRemoteServices() {
         method: "POST",
         body: JSON.stringify({ additionalWeeks }),
       })
+    },
+    async startProgramWorkout(id: string): Promise<{ workout: { id: string; status: string } }> {
+      return apiFetch(`/v1/coaching/program-workouts/${id}/start`, { method: "POST" })
     },
   }
 
