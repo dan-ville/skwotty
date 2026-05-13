@@ -461,6 +461,42 @@ export function createRemoteServices() {
     async update(_id: string, _input: any) { return {} as any },
     async remove(_id: string) {},
     async startWorkout(_programId: string, _programWorkoutId: string) { return {} as any },
+    async listProgramWorkouts(programId: string): Promise<import("./api/types").ProgramWorkoutsResponse> {
+      return apiFetch<import("./api/types").ProgramWorkoutsResponse>(`/v1/coaching/programs/${programId}/workouts`)
+    },
+    async createProgramWorkout(programId: string, input: {
+      weekNumber: number
+      dayOfWeek: number
+      name: string
+      workoutType: string
+      notes?: string
+    }): Promise<{ programWorkout: import("./api/types").ProgramWorkoutListItem }> {
+      return apiFetch(`/v1/coaching/programs/${programId}/workouts`, {
+        method: "POST",
+        body: JSON.stringify({ ...input, notes: input.notes ?? "", exercises: [] }),
+      })
+    },
+    async updateProgramWorkout(id: string, patch: {
+      name?: string
+      weekNumber?: number
+      dayOfWeek?: number
+      workoutType?: string
+      notes?: string
+    }): Promise<{ programWorkout: import("./api/types").ProgramWorkoutListItem }> {
+      return apiFetch(`/v1/coaching/program-workouts/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      })
+    },
+    async deleteProgramWorkout(id: string): Promise<void> {
+      await apiFetch<void>(`/v1/coaching/program-workouts/${id}`, { method: "DELETE" })
+    },
+    async expandProgram(programId: string, additionalWeeks: number): Promise<{ program: { id: string; weeks: number } }> {
+      return apiFetch(`/v1/coaching/programs/${programId}/expand`, {
+        method: "POST",
+        body: JSON.stringify({ additionalWeeks }),
+      })
+    },
   }
 
   return { exercises, workouts, templates, user, analytics, coaching, programs }
