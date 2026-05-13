@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import { queryKeys, api } from "@/lib/api"
+import { queryKeys, api, useCoachingRoles } from "@/lib/api"
 
 type NavItem = {
   href: string;
@@ -56,27 +56,14 @@ const baseNavItems: NavItem[] = [
   { href: "/analytics", icon: BarChart3, label: "Analytics" },
 ];
 
-function useUserRoles() {
-  return useQuery<{ isCoach: boolean; isClient: boolean; pendingInvites: number }>({
-    queryKey: ["user", "roles"],
-    queryFn: async () => {
-      // Local-first: no coaching/program roles for now
-      return { isCoach: false, isClient: false, pendingInvites: 0 };
-    },
-    staleTime: Infinity,
-  });
-}
-
 function useNavItems() {
-  const { data: roles } = useUserRoles();
+  const roles = useCoachingRoles()
   return baseNavItems.filter((item) => {
-    if (!item.roleKey) return true;
-    if (item.roleKey === "coaching")
-      return roles?.isCoach || (roles?.pendingInvites ?? 0) > 0;
-    if (item.roleKey === "program")
-      return roles?.isClient;
-    return true;
-  });
+    if (!item.roleKey) return true
+    if (item.roleKey === "coaching") return roles.isCoach || roles.isClient
+    if (item.roleKey === "program") return roles.isClient
+    return true
+  })
 }
 
 function getInitials(name: string | null | undefined): string {
