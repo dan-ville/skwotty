@@ -34,6 +34,8 @@ All notable changes to this project will be documented in this file.
 - Client History tab lists the client's completed workouts that were started from a program workout, with a one-line deviation summary (e.g., "swapped 1 exercise · skipped 2 sets").
 - `GET /v1/coaching/clients/:clientId/history` + `PUT /v1/coaching/clients/:clientId/notes` endpoints.
 - Program builder (MVP) inside the client detail Program tab: list of program workouts grouped by week, "+ Add workout" form (week / day-of-week / name / workout-type), "+ week" to expand the program, delete workout, and "Edit exercises →" link to `/templates/$id/edit` for the underlying source workout.
+- `/coaching/my-coach` — client landing page with three states: empty (no coach), pending invites (accept/decline), or active relationship (coach header + today's hero with Start button + this-week strip + recent activity). Start launches the existing live-workout flow on a fresh clone of the program's source template.
+- Updated `/coaching` redirect: active clients now land on `/coaching/my-coach` (Plan 2 sent them to `/dashboard` as a placeholder).
 
 Schema: `coach_clients.notes text NOT NULL DEFAULT ''` (migration `drizzle/0001_absurd_starbolt.sql` applied to live DB).
 
