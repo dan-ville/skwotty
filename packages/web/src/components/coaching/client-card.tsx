@@ -33,7 +33,7 @@ export function ClientCard({ row }: { row: ClientRosterRow }) {
 
   return (
     <Link
-      to={"/coaching/clients" as any}
+      to="/coaching/clients"
       className="block rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 transition-colors hover:bg-zinc-900 hover:border-zinc-700"
     >
       <div className="flex items-start justify-between gap-3">

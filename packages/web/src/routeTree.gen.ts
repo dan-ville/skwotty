@@ -30,6 +30,7 @@ import { Route as AppTemplatesNewRouteImport } from './routes/_app/templates.new
 import { Route as AppProgramNewRouteImport } from './routes/_app/program.new'
 import { Route as AppProgramIdRouteImport } from './routes/_app/program.$id'
 import { Route as AppPluginsIdRouteImport } from './routes/_app/plugins.$id'
+import { Route as AppCoachingClientsRouteImport } from './routes/_app/coaching/clients'
 import { Route as AppWorkoutIdLogRouteImport } from './routes/_app/workout.$id.log'
 import { Route as AppWorkoutIdLiveRouteImport } from './routes/_app/workout.$id.live'
 import { Route as AppWorkoutIdEditRouteImport } from './routes/_app/workout.$id.edit'
@@ -141,6 +142,11 @@ const AppPluginsIdRoute = AppPluginsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppPluginsRoute,
 } as any)
+const AppCoachingClientsRoute = AppCoachingClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => AppCoachingRoute,
+} as any)
 const AppWorkoutIdLogRoute = AppWorkoutIdLogRouteImport.update({
   id: '/log',
   path: '/log',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/templates': typeof AppTemplatesRouteWithChildren
   '/shared/$token': typeof SharedTokenRoute
+  '/coaching/clients': typeof AppCoachingClientsRoute
   '/plugins/$id': typeof AppPluginsIdRoute
   '/program/$id': typeof AppProgramIdRoute
   '/program/new': typeof AppProgramNewRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/templates': typeof AppTemplatesRouteWithChildren
   '/shared/$token': typeof SharedTokenRoute
+  '/coaching/clients': typeof AppCoachingClientsRoute
   '/plugins/$id': typeof AppPluginsIdRoute
   '/program/$id': typeof AppProgramIdRoute
   '/program/new': typeof AppProgramNewRoute
@@ -243,6 +251,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/templates': typeof AppTemplatesRouteWithChildren
   '/shared/$token': typeof SharedTokenRoute
+  '/_app/coaching/clients': typeof AppCoachingClientsRoute
   '/_app/plugins/$id': typeof AppPluginsIdRoute
   '/_app/program/$id': typeof AppProgramIdRoute
   '/_app/program/new': typeof AppProgramNewRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/shared/$token'
+    | '/coaching/clients'
     | '/plugins/$id'
     | '/program/$id'
     | '/program/new'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/templates'
     | '/shared/$token'
+    | '/coaching/clients'
     | '/plugins/$id'
     | '/program/$id'
     | '/program/new'
@@ -329,6 +340,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/templates'
     | '/shared/$token'
+    | '/_app/coaching/clients'
     | '/_app/plugins/$id'
     | '/_app/program/$id'
     | '/_app/program/new'
@@ -500,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPluginsIdRouteImport
       parentRoute: typeof AppPluginsRoute
     }
+    '/_app/coaching/clients': {
+      id: '/_app/coaching/clients'
+      path: '/clients'
+      fullPath: '/coaching/clients'
+      preLoaderRoute: typeof AppCoachingClientsRouteImport
+      parentRoute: typeof AppCoachingRoute
+    }
     '/_app/workout/$id/log': {
       id: '/_app/workout/$id/log'
       path: '/log'
@@ -546,12 +565,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppCoachingRouteChildren {
+  AppCoachingClientsRoute: typeof AppCoachingClientsRoute
   AppCoachingIndexRoute: typeof AppCoachingIndexRoute
   AppCoachingProgramsIdRoute: typeof AppCoachingProgramsIdRoute
   AppCoachingProgramsNewRoute: typeof AppCoachingProgramsNewRoute
 }
 
 const AppCoachingRouteChildren: AppCoachingRouteChildren = {
+  AppCoachingClientsRoute: AppCoachingClientsRoute,
   AppCoachingIndexRoute: AppCoachingIndexRoute,
   AppCoachingProgramsIdRoute: AppCoachingProgramsIdRoute,
   AppCoachingProgramsNewRoute: AppCoachingProgramsNewRoute,
