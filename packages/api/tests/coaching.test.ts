@@ -99,6 +99,30 @@ describe("/v1/coaching coach-client roster", () => {
     const { status } = await api("/v1/coaching/clients/non-existent-client-id")
     expect([403, 404]).toContain(status)
   })
+
+  it("updates client notes via PUT /clients/:clientId/notes", async () => {
+    if (!sessionId) return
+    const list = await api("/v1/coaching/clients")
+    if (list.body?.data?.clients?.length === 0) return
+    const clientId = list.body.data.clients[0].client.id
+    const notes = "Working on squat technique this block"
+    const { status, body } = await api(`/v1/coaching/clients/${clientId}/notes`, {
+      method: "PUT",
+      body: JSON.stringify({ notes }),
+    })
+    expect(status).toBe(200)
+    expect(body.data.coachClient.notes).toBe(notes)
+  })
+
+  it("returns history for a client via GET /clients/:clientId/history", async () => {
+    if (!sessionId) return
+    const list = await api("/v1/coaching/clients")
+    if (list.body?.data?.clients?.length === 0) return
+    const clientId = list.body.data.clients[0].client.id
+    const { status, body } = await api(`/v1/coaching/clients/${clientId}/history`)
+    expect(status).toBe(200)
+    expect(Array.isArray(body.data.history)).toBe(true)
+  })
 })
 
 describe("/v1/coaching program workouts · CRUD", () => {
