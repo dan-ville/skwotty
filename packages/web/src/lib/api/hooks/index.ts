@@ -2,6 +2,7 @@ export { useWorkout } from "./use-workout";
 export { useWorkouts } from "./use-workouts";
 export { useExercises } from "./use-exercises";
 export { useTemplates } from "./use-templates";
+export { useBlueprints } from "./use-blueprints";
 export { usePrograms, useProgram } from "./use-programs";
 export { useProgramWorkouts } from "./use-program-workouts";
 export { useProgramWorkoutHistory } from "./use-program-workout-history";

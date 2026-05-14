@@ -6,6 +6,7 @@ export {
   useWorkouts,
   useExercises,
   useTemplates,
+  useBlueprints,
   usePrograms,
   useProgram,
   useCoachingClients,

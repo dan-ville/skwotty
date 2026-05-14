@@ -24,9 +24,14 @@ export const queryKeys = {
     programSearch: (query: string) =>
       ["exercises", "search", query] as const,
   },
+  blueprints: {
+    all: ["blueprints"] as const,
+    detail: (id: string) => ["blueprint", id] as const,
+  },
   templates: {
-    all: ["workouts", "template"] as const,
-    detail: (id: string) => ["workout", id] as const, // shares cache with workouts.detail
+    // Kept for backward compat; same cache as blueprints since templates ARE blueprints.
+    all: ["blueprints"] as const,
+    detail: (id: string) => ["blueprint", id] as const,
   },
   programs: {
     all: ["programs"] as const,
