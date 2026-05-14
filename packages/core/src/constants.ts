@@ -1,7 +1,7 @@
 // ── Domain enums ──
 // Single source of truth for all enum values used across DTOs, validators, and components.
 
-export const WORKOUT_STATUSES = ["in_progress", "completed", "template", "planned"] as const;
+export const WORKOUT_STATUSES = ["planned", "in_progress", "completed"] as const;
 export type WorkoutStatus = (typeof WORKOUT_STATUSES)[number];
 
 export const SET_TYPES = ["warmup", "working", "drop", "amrap", "failure"] as const;
