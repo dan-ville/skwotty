@@ -1,6 +1,6 @@
 import type { ClientDetail } from "@/lib/api/types"
-import { ProgramWorkoutsView } from "../program-workouts/program-workouts-view"
+import { ProgramCalendar } from "../program-calendar"
 
 export function ProgramTab({ detail }: { detail: ClientDetail }) {
-  return <ProgramWorkoutsView detail={detail} />
+  return <ProgramCalendar detail={detail} />
 }
