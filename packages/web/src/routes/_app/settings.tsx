@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
-import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileText, Check, AlertCircle, Loader2, Key, ChevronRight } from "lucide-react"
+import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileText, Check, AlertCircle, Loader2, Key, ChevronRight, Users } from "lucide-react"
 import { useUser } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
@@ -60,6 +60,16 @@ function SettingsPage() {
           onSave={(data) =>
             updateSettings.mutate(data, {
               onSuccess: () => toast("Preferences updated", "success"),
+              onError: () => toast("Failed to update", "error"),
+            })
+          }
+        />
+        <CoachingSection
+          settings={settings}
+          onSave={(data) =>
+            updateSettings.mutate(data, {
+              onSuccess: () =>
+                toast(data.isCoach ? "Coach mode enabled" : "Coach mode disabled", "success"),
               onError: () => toast("Failed to update", "error"),
             })
           }
@@ -313,6 +323,36 @@ function DisplaySection({
             onCheckedChange={(v) => onSave({ showRir: v })}
           />
         </div>
+      </div>
+    </div>
+  )
+}
+
+function CoachingSection({
+  settings,
+  onSave,
+}: {
+  settings: NonNullable<ReturnType<typeof useUser>["data"]>
+  onSave: (data: Record<string, any>) => void
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="mb-4 flex items-center gap-2">
+        <Users className="h-5 w-5 text-muted-foreground" />
+        <h2 className="font-semibold">Coaching</h2>
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="pr-4">
+          <p className="text-sm font-medium">Coach mode</p>
+          <p className="text-xs text-muted-foreground">
+            Adds the Coaching section to your sidebar so you can invite and manage clients.
+            Turn off to hide it again — your existing clients keep their access.
+          </p>
+        </div>
+        <Switch
+          checked={settings.isCoach}
+          onCheckedChange={(v) => onSave({ isCoach: v })}
+        />
       </div>
     </div>
   )
