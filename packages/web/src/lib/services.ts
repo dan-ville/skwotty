@@ -47,6 +47,15 @@ class NotAuthenticatedError extends Error {
   constructor() { super("Not authenticated") }
 }
 
+function handleExpiredSession() {
+  setSessionId(null)
+  try { localStorage.removeItem("skwotty_user") } catch {}
+  // Hard reload to clear in-memory caches; AuthProvider will redirect to landing.
+  if (typeof window !== "undefined" && window.location.pathname !== "/") {
+    window.location.href = "/"
+  }
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const sessionId = getSessionId()
   if (!sessionId) {
@@ -63,6 +72,12 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   })
 
   if (res.status === 204) return undefined as T
+
+  // Session rejected by the server — clear the stale token and bounce to landing.
+  if (res.status === 401) {
+    handleExpiredSession()
+    throw new NotAuthenticatedError()
+  }
 
   const json = await res.json()
 
