@@ -21,7 +21,7 @@ describe("createWorkoutDto", () => {
     const result = createWorkoutDto.safeParse({
       name: "Push Day",
       description: "Chest and triceps",
-      sourceWorkoutId: "abc-123",
+      sourceBlueprintId: "abc-123",
       notes: "Feeling strong",
       bodyweight: 185,
       status: "in_progress",
@@ -37,9 +37,13 @@ describe("createWorkoutDto", () => {
   })
 
   it("accepts all valid workout statuses", () => {
-    for (const status of ["in_progress", "completed", "template", "planned"]) {
+    for (const status of ["planned", "in_progress", "completed"]) {
       expect(createWorkoutDto.safeParse({ status }).success).toBe(true)
     }
+  })
+
+  it("rejects 'template' as a status (templates now live in workout_blueprints)", () => {
+    expect(createWorkoutDto.safeParse({ status: "template" }).success).toBe(false)
   })
 
   it("rejects invalid status", () => {

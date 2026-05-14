@@ -29,7 +29,7 @@ const exerciseInputSchema = z.object({
 export const createWorkoutDto = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
-  sourceWorkoutId: z.string().optional(),
+  sourceBlueprintId: z.string().optional(),
   notes: z.string().optional(),
   bodyweight: z.number().nullable().optional(),
   status: z.enum(WORKOUT_STATUSES).optional(),
