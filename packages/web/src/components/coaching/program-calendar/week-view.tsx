@@ -70,7 +70,16 @@ export function WeekView({
         {toolbarRight ? <div className="flex items-center gap-2">{toolbarRight}</div> : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
+      {/* Cards wrap eagerly via auto-fill. Min card width and grid gap scale with density. */}
+      <div
+        className={
+          density === "minimal"
+            ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]"
+            : density === "compact"
+              ? "grid gap-3 grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]"
+              : "grid gap-4 grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))]"
+        }
+      >
         {Array.from({ length: 7 }, (_, dayOfWeek) => (
           <DayCard
             key={dayOfWeek}
