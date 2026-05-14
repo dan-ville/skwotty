@@ -47,7 +47,7 @@ export type WorkoutData = {
   notes: string;
   bodyweight: number | null;
   lastUsedAt: string | null;
-  sourceWorkoutId: string | null;
+  sourceBlueprintId: string | null;
   programWorkoutId: string | null;
   exercises: WorkoutExerciseData[];
 };
@@ -62,7 +62,7 @@ export type WorkoutListItem = {
   durationSec: number | null;
   lastUsedAt: string | null;
   programWorkoutId: string | null;
-  sourceWorkoutId: string | null;
+  sourceBlueprintId: string | null;
   exercises: {
     id: string;
     order: number;
@@ -85,10 +85,87 @@ export type Exercise = {
   isBodyweight: boolean;
 };
 
-// ── Template domain (aliases — templates are now workouts with status="template") ──
+// ── Blueprint domain (definitions — reusable templates + program-source rows) ──
 
-export type Template = WorkoutData;
-export type TemplateSummary = WorkoutListItem;
+export type BlueprintSet = {
+  id: string;
+  setNumber: number;
+  setType: string;
+  weight: number | null;
+  reps: number | null;
+  rpe: number | null;
+  rir: number | null;
+  isBodyweight: boolean;
+};
+
+export type BlueprintExercise = {
+  id: string;
+  exerciseId: string;
+  order: number;
+  supersetGroup: number | null;
+  notes: string;
+  isWarmup: boolean;
+  restSeconds: number | null;
+  weightUnit: string;
+  isBodyweight: boolean;
+  trackDuration: boolean;
+  sets: BlueprintSet[];
+  exercise?: {
+    id: string;
+    name: string;
+    equipment: string;
+    primaryMuscles?: string[];
+    isBodyweight: boolean | null;
+  };
+};
+
+export type Blueprint = {
+  id: string;
+  userId: string;
+  name: string;
+  description: string;
+  notes: string;
+  workoutType: string;
+  isProgramSource: boolean;
+  createdAt: string;
+  exercises: BlueprintExercise[];
+};
+
+export type BlueprintListItem = Omit<Blueprint, "exercises">;
+
+export type CreateBlueprintInput = {
+  name: string;
+  description?: string;
+  notes?: string;
+  workoutType?: string;
+  exercises: {
+    exerciseId: string;
+    order: number;
+    supersetGroup?: number | null;
+    notes?: string;
+    isWarmup?: boolean;
+    restSeconds?: number | null;
+    weightUnit?: string;
+    isBodyweight?: boolean;
+    trackDuration?: boolean;
+    sets: {
+      setNumber: number;
+      setType?: string;
+      weight?: number | null;
+      reps?: number | null;
+      rpe?: number | null;
+      rir?: number | null;
+      isBodyweight?: boolean;
+    }[];
+  }[];
+};
+
+export type UpdateBlueprintInput = Partial<CreateBlueprintInput>;
+
+// ── Template aliases (kept for backward compat — templates are now blueprints) ──
+
+export type Template = Blueprint;
+export type TemplateSummary = BlueprintListItem;
 
 // ── Program domain ──
 
@@ -98,7 +175,7 @@ export type ProgramWorkout = {
   dayOfWeek: number;
   weekNumber: number;
   order: number;
-  sourceWorkoutId: string | null;
+  sourceBlueprintId: string | null;
   template?: {
     id: string;
     name: string;
@@ -248,7 +325,7 @@ export type ProgramWorkoutHistoryResponse = { history: ProgramWorkoutHistoryItem
 export type ProgramWorkoutListItem = {
   id: string;
   programId: string;
-  sourceWorkoutId: string | null;
+  sourceBlueprintId: string | null;
   name: string;
   weekNumber: number;
   dayOfWeek: number;
@@ -263,7 +340,7 @@ export type ProgramWorkoutsResponse = { workouts: ProgramWorkoutListItem[] };
 export type MyCoachTodayItem = {
   id: string;
   programId: string;
-  sourceWorkoutId: string | null;
+  sourceBlueprintId: string | null;
   name: string;
   weekNumber: number;
   dayOfWeek: number;
@@ -375,7 +452,7 @@ export type PreviousSetData = {
 export type CreateWorkoutInput = {
   name?: string;
   description?: string;
-  sourceWorkoutId?: string;
+  sourceBlueprintId?: string;
   status?: string;
   exercises?: {
     exerciseId: string;
@@ -434,7 +511,7 @@ export type CreateProgramInput = {
     dayOfWeek: number;
     weekNumber: number;
     order: number;
-    sourceWorkoutId?: string;
+    sourceBlueprintId?: string;
   }[];
 };
 
@@ -450,7 +527,7 @@ export type UpdateProgramInput = {
     dayOfWeek: number;
     weekNumber: number;
     order: number;
-    sourceWorkoutId?: string;
+    sourceBlueprintId?: string;
   }[];
 };
 
