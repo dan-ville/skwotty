@@ -6,6 +6,9 @@ import {
   workouts,
   workoutExercises,
   workoutSets,
+  workoutBlueprints,
+  blueprintExercises,
+  blueprintSets,
   programs,
   programWorkouts,
   coachClients,
@@ -177,18 +180,78 @@ async function loadKpisForClient(
   }
 }
 
-async function cloneSourceWorkout(
+// Duplicate a blueprint (used for the copy-program-workout flow). Returns the new blueprint id.
+async function cloneBlueprint(
   db: ReturnType<typeof createDb>,
-  sourceWorkoutId: string,
+  sourceBlueprintId: string,
   newOwnerId: string,
   options: {
-    status: "template" | "in_progress"
+    isProgramSource: boolean
+  },
+): Promise<string> {
+  const [src] = await db.select().from(workoutBlueprints).where(eq(workoutBlueprints.id, sourceBlueprintId)).limit(1)
+  if (!src) throw new Error(`Source blueprint ${sourceBlueprintId} not found`)
+
+  const newBlueprintId = crypto.randomUUID()
+  const now = new Date()
+  await db.insert(workoutBlueprints).values({
+    id: newBlueprintId,
+    userId: newOwnerId,
+    name: src.name,
+    description: src.description,
+    notes: src.notes,
+    workoutType: src.workoutType,
+    isProgramSource: options.isProgramSource,
+    createdAt: now,
+  })
+
+  const srcEx = await db.select().from(blueprintExercises).where(eq(blueprintExercises.blueprintId, sourceBlueprintId))
+  for (const be of srcEx) {
+    const newBeId = crypto.randomUUID()
+    await db.insert(blueprintExercises).values({
+      id: newBeId,
+      blueprintId: newBlueprintId,
+      exerciseId: be.exerciseId,
+      order: be.order,
+      supersetGroup: be.supersetGroup,
+      notes: be.notes,
+      isWarmup: be.isWarmup,
+      restSeconds: be.restSeconds,
+      weightUnit: be.weightUnit,
+      isBodyweight: be.isBodyweight,
+      trackDuration: be.trackDuration,
+    })
+    const srcSets = await db.select().from(blueprintSets).where(eq(blueprintSets.blueprintExerciseId, be.id))
+    for (const s of srcSets) {
+      await db.insert(blueprintSets).values({
+        id: crypto.randomUUID(),
+        blueprintExerciseId: newBeId,
+        setNumber: s.setNumber,
+        setType: s.setType,
+        weight: s.weight,
+        reps: s.reps,
+        rpe: s.rpe,
+        rir: s.rir,
+        isBodyweight: s.isBodyweight,
+      })
+    }
+  }
+  return newBlueprintId
+}
+
+// Materialize a blueprint into a new in-progress workout instance for the given user.
+// Returns the new workout id.
+async function startWorkoutFromBlueprint(
+  db: ReturnType<typeof createDb>,
+  sourceBlueprintId: string,
+  newOwnerId: string,
+  options: {
     programWorkoutId?: string | null
     bodyweight?: number | null
   },
 ): Promise<string> {
-  const [src] = await db.select().from(workouts).where(eq(workouts.id, sourceWorkoutId)).limit(1)
-  if (!src) throw new Error(`Source workout ${sourceWorkoutId} not found`)
+  const [src] = await db.select().from(workoutBlueprints).where(eq(workoutBlueprints.id, sourceBlueprintId)).limit(1)
+  if (!src) throw new Error(`Source blueprint ${sourceBlueprintId} not found`)
 
   const newWorkoutId = crypto.randomUUID()
   const now = new Date()
@@ -197,33 +260,33 @@ async function cloneSourceWorkout(
     userId: newOwnerId,
     name: src.name,
     description: src.description,
-    status: options.status,
-    startedAt: options.status === "in_progress" ? now : null,
+    status: "in_progress",
+    startedAt: now,
     notes: src.notes,
     bodyweight: options.bodyweight ?? null,
-    sourceWorkoutId: src.id,
+    sourceBlueprintId: src.id,
     workoutType: src.workoutType,
     programWorkoutId: options.programWorkoutId ?? null,
     createdAt: now,
   })
 
-  const srcEx = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, sourceWorkoutId))
-  for (const we of srcEx) {
+  const srcEx = await db.select().from(blueprintExercises).where(eq(blueprintExercises.blueprintId, sourceBlueprintId))
+  for (const be of srcEx) {
     const newWeId = crypto.randomUUID()
     await db.insert(workoutExercises).values({
       id: newWeId,
       workoutId: newWorkoutId,
-      exerciseId: we.exerciseId,
-      order: we.order,
-      supersetGroup: we.supersetGroup,
-      notes: we.notes,
-      isWarmup: we.isWarmup,
-      restSeconds: we.restSeconds,
-      weightUnit: we.weightUnit,
-      isBodyweight: we.isBodyweight,
-      trackDuration: we.trackDuration,
+      exerciseId: be.exerciseId,
+      order: be.order,
+      supersetGroup: be.supersetGroup,
+      notes: be.notes,
+      isWarmup: be.isWarmup,
+      restSeconds: be.restSeconds,
+      weightUnit: be.weightUnit,
+      isBodyweight: be.isBodyweight,
+      trackDuration: be.trackDuration,
     })
-    const srcSets = await db.select().from(workoutSets).where(eq(workoutSets.workoutExerciseId, we.id))
+    const srcSets = await db.select().from(blueprintSets).where(eq(blueprintSets.blueprintExerciseId, be.id))
     for (const s of srcSets) {
       await db.insert(workoutSets).values({
         id: crypto.randomUUID(),
@@ -234,7 +297,6 @@ async function cloneSourceWorkout(
         reps: s.reps,
         rpe: s.rpe,
         rir: s.rir,
-        durationSec: s.durationSec,
         completed: false,
         isBodyweight: s.isBodyweight,
       })
@@ -255,6 +317,20 @@ async function getExerciseCountsForWorkouts(
     .where(inArray(workoutExercises.workoutId, workoutIds))
     .groupBy(workoutExercises.workoutId)
   return new Map(rows.map(r => [r.workoutId, r.count]))
+}
+
+async function getExerciseCountsForBlueprints(
+  db: ReturnType<typeof createDb>,
+  blueprintIds: string[],
+): Promise<Map<string, number>> {
+  if (blueprintIds.length === 0) return new Map()
+  const rows = await db.select({
+    blueprintId: blueprintExercises.blueprintId,
+    count: sql<number>`COUNT(*)::int`,
+  }).from(blueprintExercises)
+    .where(inArray(blueprintExercises.blueprintId, blueprintIds))
+    .groupBy(blueprintExercises.blueprintId)
+  return new Map(rows.map(r => [r.blueprintId, r.count]))
 }
 
 // ── Invites ──
@@ -496,17 +572,17 @@ coachingRoutes.get("/my-coach", async (c) => {
       eq(programWorkouts.weekNumber, currentWeek),
     )).orderBy(programWorkouts.dayOfWeek, programWorkouts.order)
 
-    const sourceIds = pwsThisWeek.map(p => p.sourceWorkoutId).filter((id): id is string => id !== null)
-    const sourceWorkoutRows = sourceIds.length === 0 ? [] : await db.select({
-      id: workouts.id, workoutType: workouts.workoutType,
-    }).from(workouts).where(inArray(workouts.id, sourceIds))
-    const exerciseCounts = await getExerciseCountsForWorkouts(db, sourceIds)
-    const srcLookup = new Map(sourceWorkoutRows.map(s => [s.id, s]))
+    const sourceIds = pwsThisWeek.map(p => p.sourceBlueprintId).filter((id): id is string => id !== null)
+    const sourceBlueprintRows = sourceIds.length === 0 ? [] : await db.select({
+      id: workoutBlueprints.id, workoutType: workoutBlueprints.workoutType,
+    }).from(workoutBlueprints).where(inArray(workoutBlueprints.id, sourceIds))
+    const exerciseCounts = await getExerciseCountsForBlueprints(db, sourceIds)
+    const srcLookup = new Map(sourceBlueprintRows.map(s => [s.id, s]))
 
     thisWeek = pwsThisWeek.map(pw => ({
       ...pw,
-      workoutType: pw.sourceWorkoutId ? (srcLookup.get(pw.sourceWorkoutId)?.workoutType ?? "strength") : "strength",
-      exerciseCount: pw.sourceWorkoutId ? (exerciseCounts.get(pw.sourceWorkoutId) ?? 0) : 0,
+      workoutType: pw.sourceBlueprintId ? (srcLookup.get(pw.sourceBlueprintId)?.workoutType ?? "strength") : "strength",
+      exerciseCount: pw.sourceBlueprintId ? (exerciseCounts.get(pw.sourceBlueprintId) ?? 0) : 0,
     }))
 
     // Today's dayOfWeek (Sunday=0..Saturday=6, matches our DTO convention)
@@ -637,12 +713,12 @@ coachingRoutes.get("/clients/:clientId/history", async (c) => {
   const pws = await db.select().from(programWorkouts).where(inArray(programWorkouts.id, pwIds))
   const pwLookup = new Map(pws.map(p => [p.id, p]))
 
-  const sourceIds = [...new Set(pws.map(p => p.sourceWorkoutId).filter((id): id is string => id !== null))]
-  const sourceExs = sourceIds.length === 0 ? [] : await db.select().from(workoutExercises)
-    .where(inArray(workoutExercises.workoutId, sourceIds))
+  const sourceIds = [...new Set(pws.map(p => p.sourceBlueprintId).filter((id): id is string => id !== null))]
+  const sourceExs = sourceIds.length === 0 ? [] : await db.select().from(blueprintExercises)
+    .where(inArray(blueprintExercises.blueprintId, sourceIds))
   const sourceExIds = sourceExs.map(e => e.id)
-  const sourceSets = sourceExIds.length === 0 ? [] : await db.select().from(workoutSets)
-    .where(inArray(workoutSets.workoutExerciseId, sourceExIds))
+  const sourceSets = sourceExIds.length === 0 ? [] : await db.select().from(blueprintSets)
+    .where(inArray(blueprintSets.blueprintExerciseId, sourceExIds))
 
   const cloneIds = linked.map(c => c.id)
   const cloneExs = await db.select().from(workoutExercises).where(inArray(workoutExercises.workoutId, cloneIds))
@@ -659,17 +735,17 @@ coachingRoutes.get("/clients/:clientId/history", async (c) => {
   }).from(exercises).where(inArray(exercises.id, allExerciseIds))
   const exerciseLookup = new Map(exerciseRows.map(e => [e.id, e.name]))
 
-  const sourceExsByWorkout = new Map<string, typeof sourceExs>()
+  const sourceExsByBlueprint = new Map<string, typeof sourceExs>()
   for (const e of sourceExs) {
-    const arr = sourceExsByWorkout.get(e.workoutId) ?? []
+    const arr = sourceExsByBlueprint.get(e.blueprintId) ?? []
     arr.push(e)
-    sourceExsByWorkout.set(e.workoutId, arr)
+    sourceExsByBlueprint.set(e.blueprintId, arr)
   }
-  const sourceSetsByWe = new Map<string, typeof sourceSets>()
+  const sourceSetsByBe = new Map<string, typeof sourceSets>()
   for (const s of sourceSets) {
-    const arr = sourceSetsByWe.get(s.workoutExerciseId) ?? []
+    const arr = sourceSetsByBe.get(s.blueprintExerciseId) ?? []
     arr.push(s)
-    sourceSetsByWe.set(s.workoutExerciseId, arr)
+    sourceSetsByBe.set(s.blueprintExerciseId, arr)
   }
 
   const cloneExsByWorkout = new Map<string, typeof cloneExs>()
@@ -687,14 +763,14 @@ coachingRoutes.get("/clients/:clientId/history", async (c) => {
 
   const history = linked.map(clone => {
     const pw = pwLookup.get(clone.programWorkoutId!)
-    const plannedExs = pw?.sourceWorkoutId ? (sourceExsByWorkout.get(pw.sourceWorkoutId) ?? []) : []
+    const plannedExs = pw?.sourceBlueprintId ? (sourceExsByBlueprint.get(pw.sourceBlueprintId) ?? []) : []
     const planned = {
       exercises: plannedExs.map(we => ({
         id: we.id,
         exerciseId: we.exerciseId,
         order: we.order,
         name: exerciseLookup.get(we.exerciseId) ?? "(unknown)",
-        sets: (sourceSetsByWe.get(we.id) ?? []).map(s => ({ setNumber: s.setNumber })),
+        sets: (sourceSetsByBe.get(we.id) ?? []).map(s => ({ setNumber: s.setNumber })),
       })),
     }
     const actualExs = cloneExsByWorkout.get(clone.id) ?? []
@@ -804,46 +880,46 @@ coachingRoutes.get("/programs/:programId/workouts", async (c) => {
     lte(programWorkouts.weekNumber, toWeek),
   )).orderBy(programWorkouts.weekNumber, programWorkouts.dayOfWeek, programWorkouts.order)
 
-  // Batch-load each program workout's source workout exercises + sets
-  const sourceIds = pws.map(p => p.sourceWorkoutId).filter((id): id is string => id !== null)
+  // Batch-load each program workout's source blueprint exercises + sets
+  const sourceIds = pws.map(p => p.sourceBlueprintId).filter((id): id is string => id !== null)
 
-  const exerciseRows = sourceIds.length === 0 ? [] : await db.select().from(workoutExercises)
-    .where(inArray(workoutExercises.workoutId, sourceIds))
-    .orderBy(workoutExercises.workoutId, workoutExercises.order)
+  const exerciseRows = sourceIds.length === 0 ? [] : await db.select().from(blueprintExercises)
+    .where(inArray(blueprintExercises.blueprintId, sourceIds))
+    .orderBy(blueprintExercises.blueprintId, blueprintExercises.order)
 
-  const weIds = exerciseRows.map(we => we.id)
-  const setRows = weIds.length === 0 ? [] : await db.select().from(workoutSets)
-    .where(inArray(workoutSets.workoutExerciseId, weIds))
-    .orderBy(workoutSets.workoutExerciseId, workoutSets.setNumber)
+  const beIds = exerciseRows.map(be => be.id)
+  const setRows = beIds.length === 0 ? [] : await db.select().from(blueprintSets)
+    .where(inArray(blueprintSets.blueprintExerciseId, beIds))
+    .orderBy(blueprintSets.blueprintExerciseId, blueprintSets.setNumber)
 
-  const exerciseIds = [...new Set(exerciseRows.map(we => we.exerciseId))]
+  const exerciseIds = [...new Set(exerciseRows.map(be => be.exerciseId))]
   const exerciseLookup = exerciseIds.length === 0 ? [] : await db.select({
     id: exercises.id, name: exercises.name, primaryMuscles: exercises.primaryMuscles,
   }).from(exercises).where(inArray(exercises.id, exerciseIds))
 
-  const setsByWe = new Map<string, typeof setRows>()
+  const setsByBe = new Map<string, typeof setRows>()
   for (const s of setRows) {
-    const arr = setsByWe.get(s.workoutExerciseId) ?? []
+    const arr = setsByBe.get(s.blueprintExerciseId) ?? []
     arr.push(s)
-    setsByWe.set(s.workoutExerciseId, arr)
+    setsByBe.set(s.blueprintExerciseId, arr)
   }
   const exLookup = new Map(exerciseLookup.map(e => [e.id, e]))
-  const exsByWorkout = new Map<string, unknown[]>()
-  for (const we of exerciseRows) {
-    const arr = exsByWorkout.get(we.workoutId) ?? []
-    arr.push({ ...we, exercise: exLookup.get(we.exerciseId), sets: setsByWe.get(we.id) ?? [] })
-    exsByWorkout.set(we.workoutId, arr)
+  const exsByBlueprint = new Map<string, unknown[]>()
+  for (const be of exerciseRows) {
+    const arr = exsByBlueprint.get(be.blueprintId) ?? []
+    arr.push({ ...be, exercise: exLookup.get(be.exerciseId), sets: setsByBe.get(be.id) ?? [] })
+    exsByBlueprint.set(be.blueprintId, arr)
   }
 
-  const sourceWorkoutRows = sourceIds.length === 0 ? [] : await db.select({
-    id: workouts.id, workoutType: workouts.workoutType, name: workouts.name,
-  }).from(workouts).where(inArray(workouts.id, sourceIds))
-  const sourceLookup = new Map(sourceWorkoutRows.map(s => [s.id, s]))
+  const sourceBlueprintRows = sourceIds.length === 0 ? [] : await db.select({
+    id: workoutBlueprints.id, workoutType: workoutBlueprints.workoutType, name: workoutBlueprints.name,
+  }).from(workoutBlueprints).where(inArray(workoutBlueprints.id, sourceIds))
+  const sourceLookup = new Map(sourceBlueprintRows.map(s => [s.id, s]))
 
   const result = pws.map(pw => ({
     ...pw,
-    workoutType: pw.sourceWorkoutId ? (sourceLookup.get(pw.sourceWorkoutId)?.workoutType ?? "strength") : "strength",
-    exercises: pw.sourceWorkoutId ? (exsByWorkout.get(pw.sourceWorkoutId) ?? []) : [],
+    workoutType: pw.sourceBlueprintId ? (sourceLookup.get(pw.sourceBlueprintId)?.workoutType ?? "strength") : "strength",
+    exercises: pw.sourceBlueprintId ? (exsByBlueprint.get(pw.sourceBlueprintId) ?? []) : [],
   }))
 
   return success(c, { workouts: result })
@@ -861,24 +937,24 @@ coachingRoutes.post("/programs/:programId/workouts", async (c) => {
   if (program.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
 
   const now = new Date()
-  const sourceWorkoutId = crypto.randomUUID()
+  const sourceBlueprintId = crypto.randomUUID()
 
-  await db.insert(workouts).values({
-    id: sourceWorkoutId,
+  await db.insert(workoutBlueprints).values({
+    id: sourceBlueprintId,
     userId: userId,
     name: input.name,
     description: "",
-    status: "template",
     workoutType: input.workoutType,
     notes: input.notes,
+    isProgramSource: true,
     createdAt: now,
   })
 
   for (const ex of input.exercises) {
-    const weId = crypto.randomUUID()
-    await db.insert(workoutExercises).values({
-      id: weId,
-      workoutId: sourceWorkoutId,
+    const beId = crypto.randomUUID()
+    await db.insert(blueprintExercises).values({
+      id: beId,
+      blueprintId: sourceBlueprintId,
       exerciseId: ex.exerciseId,
       order: ex.order,
       supersetGroup: ex.supersetGroup ?? null,
@@ -890,17 +966,15 @@ coachingRoutes.post("/programs/:programId/workouts", async (c) => {
       trackDuration: ex.trackDuration,
     })
     for (const set of ex.sets) {
-      await db.insert(workoutSets).values({
+      await db.insert(blueprintSets).values({
         id: crypto.randomUUID(),
-        workoutExerciseId: weId,
+        blueprintExerciseId: beId,
         setNumber: set.setNumber,
         setType: set.setType,
         weight: set.weight ?? null,
         reps: set.reps ?? null,
         rpe: set.rpe ?? null,
         rir: set.rir ?? null,
-        durationSec: set.durationSec ?? null,
-        completed: false,
         isBodyweight: set.isBodyweight,
       })
     }
@@ -919,7 +993,7 @@ coachingRoutes.post("/programs/:programId/workouts", async (c) => {
   await db.insert(programWorkouts).values({
     id: programWorkoutId,
     programId,
-    sourceWorkoutId,
+    sourceBlueprintId,
     name: input.name,
     weekNumber: input.weekNumber,
     dayOfWeek: input.dayOfWeek,
@@ -959,19 +1033,19 @@ coachingRoutes.put("/program-workouts/:id", async (c) => {
     await db.update(programWorkouts).set(updateFields).where(eq(programWorkouts.id, id))
   }
 
-  // Update workoutType on the source workout (templates)
-  if (input.workoutType && pw.sourceWorkoutId) {
-    await db.update(workouts).set({ workoutType: input.workoutType }).where(eq(workouts.id, pw.sourceWorkoutId))
+  // Update workoutType on the source blueprint
+  if (input.workoutType && pw.sourceBlueprintId) {
+    await db.update(workoutBlueprints).set({ workoutType: input.workoutType }).where(eq(workoutBlueprints.id, pw.sourceBlueprintId))
   }
 
-  // If exercises are provided, replace the whole exercise/set tree on the source workout
-  if (input.exercises !== undefined && pw.sourceWorkoutId) {
-    await db.delete(workoutExercises).where(eq(workoutExercises.workoutId, pw.sourceWorkoutId))
+  // If exercises are provided, replace the whole exercise/set tree on the source blueprint
+  if (input.exercises !== undefined && pw.sourceBlueprintId) {
+    await db.delete(blueprintExercises).where(eq(blueprintExercises.blueprintId, pw.sourceBlueprintId))
     for (const ex of input.exercises) {
-      const weId = crypto.randomUUID()
-      await db.insert(workoutExercises).values({
-        id: weId,
-        workoutId: pw.sourceWorkoutId,
+      const beId = crypto.randomUUID()
+      await db.insert(blueprintExercises).values({
+        id: beId,
+        blueprintId: pw.sourceBlueprintId,
         exerciseId: ex.exerciseId,
         order: ex.order,
         supersetGroup: ex.supersetGroup ?? null,
@@ -983,17 +1057,15 @@ coachingRoutes.put("/program-workouts/:id", async (c) => {
         trackDuration: ex.trackDuration,
       })
       for (const set of ex.sets) {
-        await db.insert(workoutSets).values({
+        await db.insert(blueprintSets).values({
           id: crypto.randomUUID(),
-          workoutExerciseId: weId,
+          blueprintExerciseId: beId,
           setNumber: set.setNumber,
           setType: set.setType,
           weight: set.weight ?? null,
           reps: set.reps ?? null,
           rpe: set.rpe ?? null,
           rir: set.rir ?? null,
-          durationSec: set.durationSec ?? null,
-          completed: false,
           isBodyweight: set.isBodyweight,
         })
       }
@@ -1016,13 +1088,13 @@ coachingRoutes.delete("/program-workouts/:id", async (c) => {
   if (!program) return error(c, "not_found", "Program not found", 404)
   if (program.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
 
-  const sourceWorkoutId = pw.sourceWorkoutId
+  const sourceBlueprintId = pw.sourceBlueprintId
   await db.delete(programWorkouts).where(eq(programWorkouts.id, id))
 
-  if (sourceWorkoutId) {
-    await db.delete(workouts).where(and(
-      eq(workouts.id, sourceWorkoutId),
-      eq(workouts.status, "template"),
+  if (sourceBlueprintId) {
+    await db.delete(workoutBlueprints).where(and(
+      eq(workoutBlueprints.id, sourceBlueprintId),
+      eq(workoutBlueprints.isProgramSource, true),
     ))
   }
 
@@ -1041,7 +1113,7 @@ coachingRoutes.post("/program-workouts/:id/copy", async (c) => {
   const [program] = await db.select().from(programs).where(eq(programs.id, pw.programId)).limit(1)
   if (!program) return error(c, "not_found", "Program not found", 404)
   if (program.coachId !== userId) return error(c, "forbidden", "Forbidden", 403)
-  if (!pw.sourceWorkoutId) return error(c, "invalid", "Source workout is missing on the program workout", 400)
+  if (!pw.sourceBlueprintId) return error(c, "invalid", "Source blueprint is missing on the program workout", 400)
 
   const targets: { weekNumber: number; dayOfWeek: number }[] = []
   if (input.applyAcrossAllWeeks) {
@@ -1055,7 +1127,7 @@ coachingRoutes.post("/program-workouts/:id/copy", async (c) => {
 
   const copies = []
   for (const target of targets) {
-    const newSourceId = await cloneSourceWorkout(db, pw.sourceWorkoutId, userId, { status: "template" })
+    const newSourceId = await cloneBlueprint(db, pw.sourceBlueprintId, userId, { isProgramSource: true })
 
     const existingOnDay = await db.select({ order: programWorkouts.order })
       .from(programWorkouts)
@@ -1070,7 +1142,7 @@ coachingRoutes.post("/program-workouts/:id/copy", async (c) => {
     await db.insert(programWorkouts).values({
       id: newPwId,
       programId: pw.programId,
-      sourceWorkoutId: newSourceId,
+      sourceBlueprintId: newSourceId,
       name: pw.name,
       weekNumber: target.weekNumber,
       dayOfWeek: target.dayOfWeek,
@@ -1099,7 +1171,7 @@ coachingRoutes.post("/program-workouts/:id/start", async (c) => {
   const [program] = await db.select().from(programs).where(eq(programs.id, pw.programId)).limit(1)
   if (!program) return error(c, "not_found", "Program not found", 404)
   if (program.clientId !== userId) return error(c, "forbidden", "Only the client can start this workout", 403)
-  if (!pw.sourceWorkoutId) return error(c, "invalid", "Program workout has no source template", 400)
+  if (!pw.sourceBlueprintId) return error(c, "invalid", "Program workout has no source blueprint", 400)
 
   // Idempotency: if there's already an in-progress clone, return it
   const [existing] = await db.select().from(workouts).where(and(
@@ -1109,8 +1181,7 @@ coachingRoutes.post("/program-workouts/:id/start", async (c) => {
   )).limit(1)
   if (existing) return success(c, { workout: existing })
 
-  const newWorkoutId = await cloneSourceWorkout(db, pw.sourceWorkoutId, userId, {
-    status: "in_progress",
+  const newWorkoutId = await startWorkoutFromBlueprint(db, pw.sourceBlueprintId, userId, {
     programWorkoutId: pw.id,
   })
 
@@ -1132,29 +1203,29 @@ coachingRoutes.get("/program-workouts/:id/history", async (c) => {
     return error(c, "forbidden", "Forbidden", 403)
   }
 
-  if (!pw.sourceWorkoutId || !program.clientId) return success(c, { history: [] })
+  if (!pw.sourceBlueprintId || !program.clientId) return success(c, { history: [] })
 
-  // Load planned exercises + sets from the source workout (the plan)
-  const plannedExs = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, pw.sourceWorkoutId))
+  // Load planned exercises + sets from the source blueprint (the plan)
+  const plannedExs = await db.select().from(blueprintExercises).where(eq(blueprintExercises.blueprintId, pw.sourceBlueprintId))
   const plannedExerciseIds = [...new Set(plannedExs.map(e => e.exerciseId))]
   const plannedExerciseRows = plannedExerciseIds.length === 0 ? [] : await db.select({ id: exercises.id, name: exercises.name })
     .from(exercises).where(inArray(exercises.id, plannedExerciseIds))
   const plannedExLookup = new Map(plannedExerciseRows.map(e => [e.id, e]))
-  const plannedSetsRows = plannedExs.length === 0 ? [] : await db.select().from(workoutSets)
-    .where(inArray(workoutSets.workoutExerciseId, plannedExs.map(e => e.id)))
-  const plannedSetsByWe = new Map<string, typeof plannedSetsRows>()
+  const plannedSetsRows = plannedExs.length === 0 ? [] : await db.select().from(blueprintSets)
+    .where(inArray(blueprintSets.blueprintExerciseId, plannedExs.map(e => e.id)))
+  const plannedSetsByBe = new Map<string, typeof plannedSetsRows>()
   for (const s of plannedSetsRows) {
-    const arr = plannedSetsByWe.get(s.workoutExerciseId) ?? []
+    const arr = plannedSetsByBe.get(s.blueprintExerciseId) ?? []
     arr.push(s)
-    plannedSetsByWe.set(s.workoutExerciseId, arr)
+    plannedSetsByBe.set(s.blueprintExerciseId, arr)
   }
   const planned = {
-    exercises: plannedExs.map(we => ({
-      id: we.id,
-      exerciseId: we.exerciseId,
-      order: we.order,
-      name: plannedExLookup.get(we.exerciseId)?.name ?? "(unknown)",
-      sets: (plannedSetsByWe.get(we.id) ?? []).map(s => ({ setNumber: s.setNumber })),
+    exercises: plannedExs.map(be => ({
+      id: be.id,
+      exerciseId: be.exerciseId,
+      order: be.order,
+      name: plannedExLookup.get(be.exerciseId)?.name ?? "(unknown)",
+      sets: (plannedSetsByBe.get(be.id) ?? []).map(s => ({ setNumber: s.setNumber })),
     })),
   }
 

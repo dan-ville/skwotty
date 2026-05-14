@@ -143,7 +143,7 @@ describe("/v1/coaching program workouts · CRUD", () => {
     expect(body.data.workouts).toBeInstanceOf(Array)
   })
 
-  it("POST /programs/:id/workouts creates a program workout + source template", async () => {
+  it("POST /programs/:id/workouts creates a program workout + source blueprint", async () => {
     if (!programId) return
     const { status, body } = await api(`/v1/coaching/programs/${programId}/workouts`, {
       method: "POST",
@@ -158,7 +158,7 @@ describe("/v1/coaching program workouts · CRUD", () => {
     })
     expect(status).toBe(201)
     expect(body.data.programWorkout.name).toBe("Push A")
-    expect(body.data.programWorkout.sourceWorkoutId).toBeTruthy()
+    expect(body.data.programWorkout.sourceBlueprintId).toBeTruthy()
     createdId = body.data.programWorkout.id
   })
 
@@ -172,7 +172,7 @@ describe("/v1/coaching program workouts · CRUD", () => {
     expect(body.data.programWorkout.name).toBe("Push A (updated)")
   })
 
-  it("DELETE /program-workouts/:id removes it and its source template", async () => {
+  it("DELETE /program-workouts/:id removes it and its source blueprint", async () => {
     if (!createdId) return
     const { status } = await api(`/v1/coaching/program-workouts/${createdId}`, { method: "DELETE" })
     expect(status).toBe(204)
@@ -195,7 +195,7 @@ describe("/v1/coaching program workouts · copy + start", () => {
     })
     if (created.status !== 201) return
     const srcId = created.body.data.programWorkout.id
-    const srcSourceWorkoutId = created.body.data.programWorkout.sourceWorkoutId
+    const srcSourceBlueprintId = created.body.data.programWorkout.sourceBlueprintId
 
     const { status, body } = await api(`/v1/coaching/program-workouts/${srcId}/copy`, {
       method: "POST",
@@ -204,7 +204,7 @@ describe("/v1/coaching program workouts · copy + start", () => {
     expect(status).toBe(201)
     expect(body.data.copies).toHaveLength(1)
     expect(body.data.copies[0].dayOfWeek).toBe(3)
-    expect(body.data.copies[0].sourceWorkoutId).not.toBe(srcSourceWorkoutId)
+    expect(body.data.copies[0].sourceBlueprintId).not.toBe(srcSourceBlueprintId)
   })
 
   it("POST /program-workouts/:id/start clones into an in_progress client workout", async () => {
