@@ -100,14 +100,26 @@ The user designated this as a **separate feature branch** — not blocking the v
 - `packages/web/src/lib/api/types.ts` — `ProgramWorkoutListItem.exercises[].sets` is currently `{ setNumber }` only; needs to carry weight/reps/% to support Expanded density and %1RM display. API already returns full set rows; just need to widen the TS type.
 - `packages/api/src/db/schema.ts` — `blueprint_sets` lives here; %1RM column lands here. `program_workouts` may need a `block_id` (or `program_blocks` table) for §6.
 
-## Suggested build order
+## Progress (as of 2026-05-14)
 
-1. **No-overlay + collapsible drawer (no logic change).** Visual refactor only. Both coach + client. Sets up the layout for everything else.
-2. **DayCard density + page-level toggle.** Mostly client-side. Surface the `exercises[].sets` data that's already returned. Widen the TS type so set fields (weight, reps) are accessible.
-3. **Calendar view modes (Week / 2-Week / Month).** Defer "By Block" until §4 lands a `program_blocks` table (or whatever shape).
-4. **%1RM prescription.** Schema change + builder UI + live-workout render. The most invasive piece.
-5. **By Block view mode.** Lands after §4 introduces the block concept.
-6. **(Separate branch) Unified workout builder.** Refactor the three variants into a single component.
+Done:
+
+1. ✅ **Two-panel layout with persistent right-hand sidebar** — commit `e660e23`. Sidebar pinned to viewport edge on lg+, no scrim, collapsible. Empty state when nothing selected.
+2. ✅ **Day-card density toggle (Minimal / Compact / Expanded)** — commit `6512d47`. Persists via localStorage. Widened `ProgramWorkoutListItem.exercises[].sets` to include `weight`, `reps`, `rpe`, `setType`, `isBodyweight`. Helper `formatSetsForDisplay` with 8 Vitest cases.
+3. ✅ **Card sizing pass** — commit `58633f2`. Expanded gets p-5, min-h-22rem, text-lg name. Auto-fill grid (minmax 10/13/15.5rem). Equal-height rows via h-full + grid stretch.
+4. ✅ **Calendar view modes (Week / 2-Week / Month)** — commit `751c84e`. Helpers `monthGridDates`, `programWeekDayForDate` (13 Vitest cases). By Block deferred.
+5. ✅ **Responsive toolbar + bottom Drawer below lg** — commit `a68e7e8`. Toolbar collapses into a `CalendarOptionsMenu` dropdown below md. Workout sidebar is lg+ only; below lg it opens as a shadcn `Drawer` (vaul) from the bottom. Month view also dropped fixed 7-col grid for auto-fill matching Week.
+
+Bonus (not in original v2 spec but completed in same session):
+
+- ✅ **KPI `dayOfWeek` drift fix** — commit `8330bde`. `loadKpisForClient` and `/my-coach` no longer treat `dayOfWeek` as an offset from `startDate`. New API-side pure helpers `programWorkoutDate` and `programCurrentWeek` in `coaching-kpis.ts` (13 Vitest cases).
+- ✅ **Read-only `/program` route for clients** — bundled into commit `e660e23`. Replaces the long-standing placeholder.
+
+Remaining:
+
+6. ⏳ **%1RM prescription per set.** Biggest remaining piece. Schema change on `blueprint_sets`, builder UI for per-set toggle (absolute vs %), hybrid 1RM source (manual override per exercise + auto-derive from `personal_records` heaviest single or Epley estimate), live-workout render of the prescribed %. See [[feedback-coaching-percent-1rm]].
+7. ⏳ **By Block view mode.** Depends on schema decision — user prefers a simple `program.blocks` JSONB array of `{ name, programWorkoutIds }` rather than a normalized table. See [[feedback-coaching-calendar-view-modes]].
+8. ⏳ **(Separate branch) Unified WorkoutBuilder.** Live workout, template editor, and coach drawer Build tab currently diverge. User flagged this as its own branch. See [[feedback-coaching-unified-builder]].
 
 ## Acceptance signal
 
