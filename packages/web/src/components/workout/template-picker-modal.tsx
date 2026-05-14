@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Search, X, FileText } from "lucide-react"
-import { useTemplates, api, type WorkoutData } from "@/lib/api"
+import { useBlueprints, api, type Blueprint } from "@/lib/api"
 
 export function TemplatePickerModal({
   open,
@@ -8,10 +8,10 @@ export function TemplatePickerModal({
   onClose,
 }: {
   open: boolean
-  onSelect: (template: WorkoutData) => void
+  onSelect: (template: Blueprint) => void
   onClose: () => void
 }) {
-  const { data: templates, isLoading } = useTemplates()
+  const { data: templates, isLoading } = useBlueprints()
   const [search, setSearch] = useState("")
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -26,7 +26,7 @@ export function TemplatePickerModal({
     setLoadingId(id)
     setError(null)
     try {
-      const full = await api.templates.getById(id)
+      const full = await api.blueprints.getById(id)
       onSelect(full)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load template")
