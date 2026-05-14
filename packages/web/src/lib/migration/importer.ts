@@ -108,7 +108,7 @@ export interface MigrationData {
       dayOfWeek: number
       weekNumber: number
       order: number
-      sourceWorkoutId: string | null
+      sourceBlueprintId: string | null
     }>
   }>
   coaching: {
@@ -306,6 +306,12 @@ export async function importData(
   }
 
   // 4. Import templates
+  // NOTE: Templates moved to workout_blueprints in the schema split (2026-05).
+  // This raw-SQL path still writes legacy status='template' rows into the local
+  // SQLite mirror; the cloud path (maybeRecordSyncChange) will fail to round-trip
+  // through the server because the workouts table no longer accepts status='template'.
+  // Fix in a follow-up: switch to `api.blueprints.create(...)` and stop touching
+  // the local SQLite mirror for templates (templates have always been server-only).
   for (const t of data.templates) {
     const tId = crypto.randomUUID()
     await execSql(sq,
@@ -361,10 +367,10 @@ export async function importData(
     for (const pw of p.workouts) {
       const pwId = crypto.randomUUID()
       await execSql(sq,
-        `INSERT INTO program_workouts (id, program_id, name, day_of_week, week_number, "order", source_workout_id)
-         VALUES ('${pwId}', '${pId}', ${sqlVal(pw.name)}, ${pw.dayOfWeek}, ${pw.weekNumber}, ${pw.order}, ${sqlVal(pw.sourceWorkoutId)})`,
+        `INSERT INTO program_workouts (id, program_id, name, day_of_week, week_number, "order", source_blueprint_id)
+         VALUES ('${pwId}', '${pId}', ${sqlVal(pw.name)}, ${pw.dayOfWeek}, ${pw.weekNumber}, ${pw.order}, ${sqlVal(pw.sourceBlueprintId)})`,
       )
-      if (syncDb) await maybeRecordSyncChange(syncDb, "program_workouts", pwId, "INSERT", { id: pwId, program_id: pId, name: pw.name, day_of_week: pw.dayOfWeek, week_number: pw.weekNumber, order: pw.order, source_workout_id: pw.sourceWorkoutId })
+      if (syncDb) await maybeRecordSyncChange(syncDb, "program_workouts", pwId, "INSERT", { id: pwId, program_id: pId, name: pw.name, day_of_week: pw.dayOfWeek, week_number: pw.weekNumber, order: pw.order, source_blueprint_id: pw.sourceBlueprintId })
     }
     current++
     onProgress?.("Importing programs", current, total)
