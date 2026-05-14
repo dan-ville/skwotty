@@ -50,14 +50,14 @@ export function registerWorkoutTools(server: McpServer, client: SkwottyClient) {
 
   server.tool(
     "skwotty_create_workout",
-    "Create a new workout. Can be blank, or pre-populated with exercises and sets. Use sourceWorkoutId to clone from a template or previous workout.",
+    "Create a new workout. Can be blank, or pre-populated with exercises and sets. Use sourceBlueprintId to clone from a blueprint (template).",
     {
       name: z.string().optional().describe("Workout name"),
       description: z.string().optional(),
       notes: z.string().optional(),
       status: z.enum(["in_progress", "completed", "draft"]).optional().describe("Workout status (default: in_progress)"),
       bodyweight: z.number().optional().describe("User's bodyweight at time of workout"),
-      sourceWorkoutId: z.string().optional().describe("Clone exercises and sets from this workout or template ID"),
+      sourceBlueprintId: z.string().optional().describe("Clone exercises and sets from this blueprint (template) ID"),
       exercises: z.array(z.object({
         exerciseId: z.string().describe("Exercise ID"),
         order: z.number().describe("Order in workout (1-based)"),
@@ -71,7 +71,7 @@ export function registerWorkoutTools(server: McpServer, client: SkwottyClient) {
           reps: z.number().optional(),
           rpe: z.number().optional().describe("Rate of Perceived Exertion (1-10)"),
         })).optional(),
-      })).optional().describe("Exercises to include (ignored if sourceWorkoutId is provided)"),
+      })).optional().describe("Exercises to include (ignored if sourceBlueprintId is provided)"),
     },
     async (args) => {
       try {

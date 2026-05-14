@@ -6,7 +6,7 @@ const programWorkoutSchema = z.object({
   dayOfWeek: z.number().min(0).max(6),
   weekNumber: z.number().min(1),
   order: z.number().default(0),
-  sourceWorkoutId: z.string().optional(),
+  sourceBlueprintId: z.string().optional(),
 });
 
 export const createProgramDto = z.object({
