@@ -6,7 +6,15 @@ import {
 } from "@skwotty/core"
 import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
-import { workouts, workoutExercises, workoutSets, exercises } from "../db/schema"
+import {
+  workouts,
+  workoutExercises,
+  workoutSets,
+  exercises,
+  workoutBlueprints,
+  blueprintExercises,
+  blueprintSets,
+} from "../db/schema"
 import { checkPersonalRecords } from "../lib/personal-records"
 import { success, error, paginated, noContent, parsePagination } from "../lib/response"
 
@@ -139,38 +147,53 @@ workoutsRoutes.post("/", async (c) => {
 
   const workoutId = crypto.randomUUID()
 
-  // Clone from source if provided
-  if (input.sourceWorkoutId) {
-    const source = await loadWorkout(db, input.sourceWorkoutId)
-    if (!source) return error(c, "not_found", "Source workout not found", 404)
+  // Clone from blueprint if provided
+  if (input.sourceBlueprintId) {
+    const [blueprint] = await db
+      .select()
+      .from(workoutBlueprints)
+      .where(eq(workoutBlueprints.id, input.sourceBlueprintId))
+      .limit(1)
+    if (!blueprint) return error(c, "not_found", "Source blueprint not found", 404)
+
+    const beRows = await db
+      .select()
+      .from(blueprintExercises)
+      .where(eq(blueprintExercises.blueprintId, input.sourceBlueprintId))
+      .orderBy(blueprintExercises.order)
 
     await db.insert(workouts).values({
       id: workoutId,
       userId,
-      name: input.name || source.name,
-      description: input.description || source.description,
+      name: input.name || blueprint.name,
+      description: input.description || blueprint.description,
       status: input.status || "in_progress",
       startedAt: input.status === "in_progress" ? new Date() : null,
-      sourceWorkoutId: input.sourceWorkoutId,
+      sourceBlueprintId: input.sourceBlueprintId,
     })
 
-    for (const ex of source.exercises) {
+    for (const be of beRows) {
       const weId = crypto.randomUUID()
       await db.insert(workoutExercises).values({
         id: weId,
         workoutId,
-        exerciseId: ex.exerciseId,
-        order: ex.order,
-        supersetGroup: ex.supersetGroup,
-        notes: ex.notes,
-        isWarmup: ex.isWarmup,
-        restSeconds: ex.restSeconds,
-        weightUnit: ex.weightUnit,
-        isBodyweight: ex.isBodyweight,
-        trackDuration: ex.trackDuration,
+        exerciseId: be.exerciseId,
+        order: be.order,
+        supersetGroup: be.supersetGroup,
+        notes: be.notes,
+        isWarmup: be.isWarmup,
+        restSeconds: be.restSeconds,
+        weightUnit: be.weightUnit,
+        isBodyweight: be.isBodyweight,
+        trackDuration: be.trackDuration,
       })
 
-      for (const set of ex.sets) {
+      const bSets = await db
+        .select()
+        .from(blueprintSets)
+        .where(eq(blueprintSets.blueprintExerciseId, be.id))
+        .orderBy(blueprintSets.setNumber)
+      for (const set of bSets) {
         await db.insert(workoutSets).values({
           id: crypto.randomUUID(),
           workoutExerciseId: weId,

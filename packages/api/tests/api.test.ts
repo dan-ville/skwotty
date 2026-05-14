@@ -486,13 +486,13 @@ describe("Templates", () => {
     expect(body.data.name).toBe("Updated Template")
   })
 
-  it("POST /v1/workouts with sourceWorkoutId clones from template", async () => {
+  it("POST /v1/workouts with sourceBlueprintId clones from blueprint", async () => {
     const { status, body } = await api("/v1/workouts", {
       method: "POST",
-      body: JSON.stringify({ sourceWorkoutId: templateId }),
+      body: JSON.stringify({ sourceBlueprintId: templateId }),
     })
     expect(status).toBe(201)
-    expect(body.data.sourceWorkoutId).toBe(templateId)
+    expect(body.data.sourceBlueprintId).toBe(templateId)
     expect(body.data.exercises.length).toBe(1)
     expect(body.data.exercises[0].sets.length).toBe(2)
 
