@@ -286,13 +286,19 @@ coachingRoutes.post("/invites", async (c) => {
 
   const link = `${appPublicUrl(c.env)}/coaching/invite/${token}`
 
-  await sendInviteEmail({
-    to: invite.email,
-    coachName: coach.name ?? coach.email,
-    coachEmail: coach.email,
-    inviteLink: link,
-    message: input.message,
-  }, c.env)
+  try {
+    await sendInviteEmail({
+      to: invite.email,
+      coachName: coach.name ?? coach.email,
+      coachEmail: coach.email,
+      inviteLink: link,
+      message: input.message,
+    }, c.env)
+  } catch (e) {
+    // Email is best-effort. The invite was created and the link is in the response;
+    // the coach can copy/share it from the success modal even if delivery failed.
+    console.error("[POST /invites] email send failed:", e)
+  }
 
   return success(c, { invite, link }, 201)
 })
@@ -377,13 +383,18 @@ coachingRoutes.post("/invites/:id/resend", async (c) => {
   if (!coach) return error(c, "not_found", "Coach not found", 404)
 
   const link = `${appPublicUrl(c.env)}/coaching/invite/${invite.token}`
-  await sendInviteEmail({
-    to: invite.email,
-    coachName: coach.name ?? coach.email,
-    coachEmail: coach.email,
-    inviteLink: link,
-    message: invite.message,
-  }, c.env)
+  try {
+    await sendInviteEmail({
+      to: invite.email,
+      coachName: coach.name ?? coach.email,
+      coachEmail: coach.email,
+      inviteLink: link,
+      message: invite.message,
+    }, c.env)
+  } catch (e) {
+    console.error("[POST /invites/:id/resend] email send failed:", e)
+    return error(c, "email_failed", e instanceof Error ? e.message : "Email send failed", 500)
+  }
 
   return success(c, { invite, link })
 })

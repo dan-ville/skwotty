@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 SENTRY_ENVIRONMENT = "production"
 APP_PUBLIC_URL = "https://skwotty.vercel.app"
-EMAIL_FROM = "Skwotty <onboarding@resend.dev>"
+EMAIL_FROM = "Skwotty <noreply@skwotty.app>"
 
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
