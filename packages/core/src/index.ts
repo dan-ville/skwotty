@@ -25,6 +25,7 @@ export {
 } from "./dto/workout.dto"
 export * from "./dto/exercise.dto"
 export * from "./dto/template.dto"
+export * from "./dto/blueprint.dto"
 export * from "./dto/program.dto"
 export * from "./dto/user.dto"
 export * from "./dto/coaching.dto"
