@@ -3,7 +3,9 @@ import { Link } from "@tanstack/react-router"
 import { Calendar, Users } from "lucide-react"
 import { useMyCoach, useProgramWorkouts } from "@/lib/api"
 import { currentWeekNumber } from "@/lib/coaching/current-week-number"
+import { useDensityMode } from "@/lib/coaching/use-density-mode"
 import { WeekView } from "../program-calendar/week-view"
+import { DensityToggle } from "../program-calendar/density-toggle"
 import { WorkoutDetailDrawer } from "./workout-detail-drawer"
 
 export function ProgramView() {
@@ -55,6 +57,7 @@ function ProgramViewInner({
   const [weekNumber, setWeekNumber] = useState(defaultWeek)
   const [openWorkoutId, setOpenWorkoutId] = useState<string | null>(null)
   const [drawerCollapsed, setDrawerCollapsed] = useState(false)
+  const [density, setDensity] = useDensityMode()
 
   const visibleWorkouts = pw.data.filter((w) => w.weekNumber === weekNumber)
   const openWorkout = openWorkoutId ? pw.data.find((w) => w.id === openWorkoutId) ?? null : null
@@ -101,6 +104,8 @@ function ProgramViewInner({
               setDrawerCollapsed(false)
             }}
             readOnly
+            density={density}
+            toolbarRight={<DensityToggle value={density} onChange={setDensity} />}
           />
         )}
       </div>

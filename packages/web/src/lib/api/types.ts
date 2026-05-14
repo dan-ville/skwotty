@@ -322,6 +322,22 @@ export type ProgramWorkoutHistoryItem = {
 
 export type ProgramWorkoutHistoryResponse = { history: ProgramWorkoutHistoryItem[] }
 
+export type ProgramWorkoutSet = {
+  setNumber: number;
+  setType: string;
+  weight: number | null;
+  reps: number | null;
+  rpe: number | null;
+  isBodyweight: boolean;
+};
+
+export type ProgramWorkoutExercise = {
+  id: string;
+  order: number;
+  exercise: { id: string; name: string; primaryMuscles: string | null } | null;
+  sets: ProgramWorkoutSet[];
+};
+
 export type ProgramWorkoutListItem = {
   id: string;
   programId: string;
@@ -332,7 +348,7 @@ export type ProgramWorkoutListItem = {
   order: number;
   notes: string;
   workoutType: string;
-  exercises: { id: string; order: number; exercise: { id: string; name: string; primaryMuscles: string | null } | null; sets: { setNumber: number }[] }[];
+  exercises: ProgramWorkoutExercise[];
 };
 
 export type ProgramWorkoutsResponse = { workouts: ProgramWorkoutListItem[] };

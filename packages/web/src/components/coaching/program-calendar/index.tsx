@@ -4,7 +4,9 @@ import type { ClientDetail } from "@/lib/api/types"
 import { useProgramWorkouts } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { currentWeekNumber } from "@/lib/coaching/current-week-number"
+import { useDensityMode } from "@/lib/coaching/use-density-mode"
 import { WeekView } from "./week-view"
+import { DensityToggle } from "./density-toggle"
 
 export function ProgramCalendar({
   detail,
@@ -46,6 +48,7 @@ function ProgramCalendarInner({
   const { toast } = useToast()
   const pw = useProgramWorkouts(program.id)
   const totalWeeks = Math.max(program.weeks, 1)
+  const [density, setDensity] = useDensityMode()
 
   const defaultWeek = useMemo(
     () => currentWeekNumber(program.startDate ?? null, totalWeeks, new Date()),
@@ -119,6 +122,8 @@ function ProgramCalendarInner({
           onChangeWeek={setWeekNumber}
           onOpenWorkout={(w) => onSelectWorkout(w.id)}
           onAddWorkout={handleAdd}
+          density={density}
+          toolbarRight={<DensityToggle value={density} onChange={setDensity} />}
         />
       )}
     </div>

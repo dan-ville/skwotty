@@ -1,6 +1,8 @@
+import type { ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import type { ProgramWorkoutListItem } from "@/lib/api/types"
 import { weekDateRange } from "@/lib/coaching/week-date-range"
+import type { DensityMode } from "@/lib/coaching/use-density-mode"
 import { DayCard } from "./day-card"
 
 export function WeekView({
@@ -12,6 +14,8 @@ export function WeekView({
   onOpenWorkout,
   onAddWorkout,
   readOnly = false,
+  density = "expanded",
+  toolbarRight,
 }: {
   weekNumber: number
   totalWeeks: number
@@ -21,6 +25,8 @@ export function WeekView({
   onOpenWorkout: (workout: ProgramWorkoutListItem) => void
   onAddWorkout?: (dayOfWeek: number) => void
   readOnly?: boolean
+  density?: DensityMode
+  toolbarRight?: ReactNode
 }) {
   const dates = weekDateRange(startDate, weekNumber)
   // Sort by dayOfWeek so the first-found workout per day wins (multiple-per-day is allowed but rare; later ones are dropped in this view)
@@ -61,6 +67,7 @@ export function WeekView({
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+        {toolbarRight ? <div className="flex items-center gap-2">{toolbarRight}</div> : null}
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-7">
@@ -73,6 +80,7 @@ export function WeekView({
             onOpen={onOpenWorkout}
             onAdd={onAddWorkout ? () => onAddWorkout(dayOfWeek) : undefined}
             readOnly={readOnly}
+            density={density}
           />
         ))}
       </div>
