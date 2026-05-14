@@ -9,11 +9,10 @@ export async function exportJSON(): Promise<MigrationData> {
     api.templates.list(),
   ])
 
-  // Fetch full workout details for all non-template workouts
+  // Fetch full workout details. Templates live in blueprints now, so the
+  // workouts list never contains template-status rows.
   const workoutDetails = await Promise.all(
-    workoutsRaw
-      .filter((w) => w.status !== "template")
-      .map((w) => api.workouts.getById(w.id)),
+    workoutsRaw.map((w) => api.workouts.getById(w.id)),
   )
   const workouts = workoutDetails.filter(
     (w): w is NonNullable<typeof w> => Boolean(w),
@@ -49,7 +48,9 @@ export async function exportJSON(): Promise<MigrationData> {
     for (const we of w.exercises) referencedIds.add(we.exercise.id)
   }
   for (const t of templates) {
-    for (const te of t.exercises) referencedIds.add(te.exercise.id)
+    for (const te of t.exercises) {
+      if (te.exercise) referencedIds.add(te.exercise.id)
+    }
   }
   for (const pr of personalRecords) referencedIds.add(pr.exerciseId)
 
@@ -123,7 +124,7 @@ export async function exportJSON(): Promise<MigrationData> {
       description: t.description,
       exercises: t.exercises.map((te) => ({
         id: te.id,
-        exerciseId: te.exercise.id,
+        exerciseId: te.exerciseId,
         order: te.order,
         supersetGroup: te.supersetGroup,
         notes: te.notes,
