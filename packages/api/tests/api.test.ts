@@ -507,6 +507,67 @@ describe("Templates", () => {
   })
 })
 
+// ── Blueprints ──
+
+describe("Blueprints", () => {
+  let blueprintId: string
+
+  it("POST /v1/blueprints creates a blueprint", async () => {
+    const { status, body } = await api("/v1/blueprints", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Test Blueprint",
+        description: "A test blueprint",
+        exercises: [
+          {
+            exerciseId,
+            order: 0,
+            sets: [
+              { setNumber: 1, setType: "working", weight: 100, reps: 10 },
+              { setNumber: 2, setType: "working", weight: 100, reps: 10 },
+            ],
+          },
+        ],
+      }),
+    })
+    expect(status).toBe(201)
+    expect(body.data.name).toBe("Test Blueprint")
+    expect(body.data.isProgramSource).toBe(false)
+    expect(body.data.exercises.length).toBe(1)
+    expect(body.data.exercises[0].sets.length).toBe(2)
+    blueprintId = body.data.id
+  })
+
+  it("GET /v1/blueprints lists user-facing blueprints (excludes program-source)", async () => {
+    const { status, body } = await api("/v1/blueprints")
+    expect(status).toBe(200)
+    expect(body.data.length).toBeGreaterThan(0)
+    for (const b of body.data) {
+      expect(b.isProgramSource).toBe(false)
+    }
+  })
+
+  it("GET /v1/blueprints/:id returns the blueprint", async () => {
+    const { status, body } = await api(`/v1/blueprints/${blueprintId}`)
+    expect(status).toBe(200)
+    expect(body.data.name).toBe("Test Blueprint")
+  })
+
+  it("PUT /v1/blueprints/:id updates the blueprint", async () => {
+    const { status, body } = await api(`/v1/blueprints/${blueprintId}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: "Updated Blueprint" }),
+    })
+    expect(status).toBe(200)
+    expect(body.data.name).toBe("Updated Blueprint")
+  })
+
+  it("DELETE /v1/blueprints/:id deletes blueprint", async () => {
+    const { status } = await api(`/v1/blueprints/${blueprintId}`, { method: "DELETE" })
+    expect(status).toBe(204)
+  })
+})
+
 // ── Workout Deletion ──
 
 describe("Workout Deletion", () => {

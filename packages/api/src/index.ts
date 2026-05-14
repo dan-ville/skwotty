@@ -10,6 +10,7 @@ import { keysRoutes } from "./routes/keys"
 import { workoutsRoutes } from "./routes/workouts"
 import { exercisesRoutes } from "./routes/exercises"
 import { templatesRoutes } from "./routes/templates"
+import { blueprintsRoutes } from "./routes/blueprints"
 import { userRoutes } from "./routes/user"
 import { mediaRoutes } from "./routes/media"
 import { coachingRoutes, coachingPublicRoutes } from "./routes/coaching"
@@ -54,6 +55,7 @@ app.route("/v1/keys", keysRoutes)
 app.route("/v1/workouts", workoutsRoutes)
 app.route("/v1/exercises", exercisesRoutes)
 app.route("/v1/templates", templatesRoutes)
+app.route("/v1/blueprints", blueprintsRoutes)
 app.route("/v1/me", userRoutes)
 app.route("/v1/media", mediaRoutes)
 app.route("/v1/coaching", coachingRoutes)
