@@ -87,7 +87,7 @@ export function WorkoutBuilderDrawer({
         </nav>
 
         <div className="flex-1 overflow-y-auto">
-          {tab === "build" ? <BuildTab workout={workout} programId={programId} /> : null}
+          {tab === "build" ? <BuildTab workout={workout} programId={programId} onClose={onClose} /> : null}
           {tab === "notes" ? <NotesTab workout={workout} programId={programId} /> : null}
           {tab === "history" ? <HistoryTab workout={workout} /> : null}
         </div>
