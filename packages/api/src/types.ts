@@ -4,6 +4,8 @@ export type Bindings = {
   SENTRY_DSN: string
   SENTRY_ENVIRONMENT?: string
   APP_PUBLIC_URL?: string
+  RESEND_API_KEY?: string
+  EMAIL_FROM?: string
 }
 
 export type Variables = {

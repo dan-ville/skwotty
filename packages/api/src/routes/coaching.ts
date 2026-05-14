@@ -292,7 +292,7 @@ coachingRoutes.post("/invites", async (c) => {
     coachEmail: coach.email,
     inviteLink: link,
     message: input.message,
-  })
+  }, c.env)
 
   return success(c, { invite, link }, 201)
 })
@@ -338,6 +338,7 @@ coachingPublicRoutes.get("/invites/:token", async (c) => {
 coachingRoutes.get("/invites", async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
+  const baseUrl = appPublicUrl(c.env)
 
   const sent = await db
     .select()
@@ -357,7 +358,8 @@ coachingRoutes.get("/invites", async (c) => {
         .orderBy(desc(coachingInvites.createdAt))
     : []
 
-  return success(c, { sent, received })
+  const withLink = <T extends { token: string }>(inv: T) => ({ ...inv, link: `${baseUrl}/coaching/invite/${inv.token}` })
+  return success(c, { sent: sent.map(withLink), received: received.map(withLink) })
 })
 
 // Resend an invite — re-fires the email stub with the same token/link.
@@ -381,7 +383,7 @@ coachingRoutes.post("/invites/:id/resend", async (c) => {
     coachEmail: coach.email,
     inviteLink: link,
     message: invite.message,
-  })
+  }, c.env)
 
   return success(c, { invite, link })
 })

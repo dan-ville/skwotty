@@ -200,6 +200,7 @@ export type Invite = {
   claimedAt: string | null;
   claimedByUserId: string | null;
   createdAt: string;
+  link: string;
 };
 
 export type InviteList = { sent: Invite[]; received: Invite[] };

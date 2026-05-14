@@ -5,17 +5,13 @@ import { useCoachingInvites } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { RelativeTime } from "./shared/relative-time"
 
-function inviteLink(token: string): string {
-  return `${window.location.origin}/coaching/invite/${token}`
-}
-
 export function InviteCard({ invite }: { invite: Invite }) {
   const { cancel, resend } = useCoachingInvites()
   const { toast } = useToast()
   const [copied, setCopied] = useState(false)
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(inviteLink(invite.token))
+    await navigator.clipboard.writeText(invite.link)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
