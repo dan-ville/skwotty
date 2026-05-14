@@ -55,4 +55,5 @@ prisma/dev.db-journal
 # tooling / local config
 .playwright-mcp/
 .tanstack/
+.superpowers/
 network.log

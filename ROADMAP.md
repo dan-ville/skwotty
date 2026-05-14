@@ -912,6 +912,48 @@ No data lives in Supabase in the new architecture — it's all on-device or in C
 
 ---
 
+## 12. Client Progression Analytics (post-coaching-MVP)
+
+### Context
+
+Phases 1–3 of the coaching feature (client roster, program builder, calendar + drawer, client-side view) are specced in `docs/superpowers/specs/2026-05-11-coaching-ui-design.md`. The `Progress` tab on the client detail page is intentionally a placeholder in that spec. This roadmap item is the contents of that tab.
+
+### Scope
+
+- Per-exercise charts (weight, reps, RPE, estimated 1RM over time) using Recharts, scoped to a single client
+- PR history view — chronological list of `personal_records` with the workout context that produced each
+- Workout-to-workout comparison: "How did Week 4's Push compare to Week 1's Push?" — side-by-side or overlay
+- RPE trend heatmaps to identify fatigue accumulation
+- Adherence drill-down: which workouts get skipped, which days are typically missed
+- Volume landmarks per muscle group (sets per week) compared to evidence-based ranges
+
+### Why this is deferred
+
+We need real client data flowing through the MVP before we know which charts actually drive coaching decisions. Building speculative dashboards is a known failure mode.
+
+---
+
+## 13. Periodization Intelligence (post-analytics)
+
+### Context
+
+The coach should be able to see *whether the program they've built is doing what they think it's doing*: hitting hypertrophy volume targets, progressing strength loads at the right cadence, mixing cardio and recovery appropriately.
+
+### Scope
+
+- Block-level overview: 4-8 week program slice with intensity (avg RPE per week) and volume (sets per muscle group per week) bars
+- Hypertrophy volume landmarks — color the volume bars per muscle group against MV / MEV / MAV / MRV ranges from the literature
+- Strength wave detection: identify intensity ramping patterns (e.g., 5/3/1, linear periodization, undulating)
+- Automatic deload detection: flag weeks where load drops sharply across the board
+- Cardio mix: minutes in Z2 / Z3 / Z4+ per week, mapped to the FITT principle
+- Optional goal templates: "Hypertrophy block (8 weeks)", "Strength peak (4 weeks)", "Fat loss conditioning (6 weeks)" — generates suggested ProgramWorkouts
+
+### Why this is deferred
+
+Programming intelligence is downstream of analytics. We need the analytics infrastructure (item 12) and a body of real programs from real coaches before deriving science-driven recommendations is meaningful.
+
+---
+
 ## Summary
 
 | Domain | Selected Approach | Key Principle |
