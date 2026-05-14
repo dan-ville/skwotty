@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "../keys"
 import { api } from "../client"
-import type { ProgramWorkoutsResponse } from "../types"
+import type { ProgramWorkoutListItem, ProgramWorkoutsResponse } from "../types"
 
 export function useProgramWorkouts(programId: string | undefined) {
   const queryClient = useQueryClient()
@@ -21,7 +21,23 @@ export function useProgramWorkouts(programId: string | undefined) {
   const create = useMutation({
     mutationFn: (input: { weekNumber: number; dayOfWeek: number; name: string; workoutType: string; notes?: string }) =>
       api.programs.createProgramWorkout(programId!, input),
-    onSuccess: invalidate,
+    onSuccess: (data) => {
+      // Inject the new workout into the cache synchronously so callers that
+      // open the drawer in their own onSuccess can find it via pw.data before
+      // the invalidate-triggered refetch completes (race fix).
+      if (programId) {
+        queryClient.setQueryData<ProgramWorkoutsResponse>(
+          queryKeys.coaching.programWorkouts(programId),
+          (prev) => ({
+            workouts: [
+              ...(prev?.workouts ?? []),
+              { ...data.programWorkout, exercises: [] } as ProgramWorkoutListItem,
+            ],
+          }),
+        )
+      }
+      invalidate()
+    },
   })
 
   const update = useMutation({

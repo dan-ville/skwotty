@@ -24,6 +24,14 @@ export function NotesTab({
     setSaveState("idle")
   }, [workout.id])
 
+  // Clear pending debounce on unmount so we don't fire a save after the
+  // drawer closes (orphaned mutation, stale state writes).
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [])
+
   function save(next: string) {
     if (next === lastSavedRef.current) return
     setSaveState("saving")

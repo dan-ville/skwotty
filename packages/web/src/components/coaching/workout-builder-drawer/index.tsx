@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { X } from "lucide-react"
 import type { ProgramWorkoutListItem } from "@/lib/api/types"
 import { WorkoutTypeBadge } from "../shared/workout-type-badge"
@@ -21,6 +21,11 @@ export function WorkoutBuilderDrawer({
 }) {
   const [tab, setTab] = useState<Tab>("build")
 
+  // Stable ref so the Esc handler doesn't churn on every parent render
+  // (onClose is typically a fresh arrow function from the parent).
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
   useEffect(() => {
     if (!workout) return
     setTab("build")
@@ -29,11 +34,11 @@ export function WorkoutBuilderDrawer({
   useEffect(() => {
     if (!workout) return
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose()
+      if (e.key === "Escape") onCloseRef.current()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [workout, onClose])
+  }, [workout?.id])
 
   if (!workout) return null
 
