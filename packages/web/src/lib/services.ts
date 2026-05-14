@@ -19,6 +19,12 @@ import type {
   UpdateSetInput,
   UpdateExerciseSettingsInput,
   ProgramWorkoutHistoryResponse,
+  Blueprint,
+  BlueprintListItem,
+  BlueprintSet,
+  BlueprintExercise,
+  CreateBlueprintInput,
+  UpdateBlueprintInput,
 } from "./api/types"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://skwotty-api.dvillegaspro.workers.dev"
@@ -167,7 +173,7 @@ function adaptWorkoutData(raw: any): WorkoutData {
     notes: raw.notes || "",
     bodyweight: raw.bodyweight,
     lastUsedAt: raw.lastUsedAt ?? raw.createdAt,
-    sourceWorkoutId: raw.sourceWorkoutId,
+    sourceBlueprintId: raw.sourceBlueprintId ?? null,
     programWorkoutId: raw.programWorkoutId ?? null,
     exercises: (raw.exercises || []).map(adaptWorkoutExercise),
   }
@@ -184,7 +190,7 @@ function adaptWorkoutListItem(raw: any): WorkoutListItem {
     durationSec: raw.durationSec,
     lastUsedAt: raw.lastUsedAt ?? raw.createdAt,
     programWorkoutId: raw.programWorkoutId ?? null,
-    sourceWorkoutId: raw.sourceWorkoutId,
+    sourceBlueprintId: raw.sourceBlueprintId ?? null,
     exercises: (raw.exercises || []).map((ex: any) => ({
       id: ex.id,
       order: ex.order,
@@ -199,6 +205,71 @@ function adaptWorkoutListItem(raw: any): WorkoutListItem {
         reps: s.reps,
       })),
     })),
+  }
+}
+
+function adaptBlueprintSet(raw: any): BlueprintSet {
+  return {
+    id: raw.id,
+    setNumber: raw.setNumber,
+    setType: raw.setType ?? "working",
+    weight: raw.weight ?? null,
+    reps: raw.reps ?? null,
+    rpe: raw.rpe ?? null,
+    rir: raw.rir ?? null,
+    isBodyweight: !!raw.isBodyweight,
+  }
+}
+
+function adaptBlueprintExercise(raw: any): BlueprintExercise {
+  return {
+    id: raw.id,
+    exerciseId: raw.exerciseId,
+    order: raw.order,
+    supersetGroup: raw.supersetGroup ?? null,
+    notes: raw.notes ?? "",
+    isWarmup: !!raw.isWarmup,
+    restSeconds: raw.restSeconds ?? null,
+    weightUnit: raw.weightUnit ?? "lbs",
+    isBodyweight: !!raw.isBodyweight,
+    trackDuration: !!raw.trackDuration,
+    sets: (raw.sets || []).map(adaptBlueprintSet),
+    exercise: raw.exercise
+      ? {
+          id: raw.exercise.id,
+          name: raw.exercise.name,
+          equipment: raw.exercise.equipment ?? "",
+          primaryMuscles: raw.exercise.primaryMuscles ?? undefined,
+          isBodyweight: raw.exercise.isBodyweight ?? null,
+        }
+      : undefined,
+  }
+}
+
+function adaptBlueprint(raw: any): Blueprint {
+  return {
+    id: raw.id,
+    userId: raw.userId,
+    name: raw.name,
+    description: raw.description ?? "",
+    notes: raw.notes ?? "",
+    workoutType: raw.workoutType ?? "strength",
+    isProgramSource: !!raw.isProgramSource,
+    createdAt: raw.createdAt,
+    exercises: (raw.exercises || []).map(adaptBlueprintExercise),
+  }
+}
+
+function adaptBlueprintListItem(raw: any): BlueprintListItem {
+  return {
+    id: raw.id,
+    userId: raw.userId,
+    name: raw.name,
+    description: raw.description ?? "",
+    notes: raw.notes ?? "",
+    workoutType: raw.workoutType ?? "strength",
+    isProgramSource: !!raw.isProgramSource,
+    createdAt: raw.createdAt,
   }
 }
 
@@ -339,37 +410,44 @@ export function createRemoteServices() {
     },
   }
 
-  const templates = {
-    async list(): Promise<WorkoutListItem[]> {
-      const result = await apiFetch<any[]>("/v1/templates?limit=100")
-      return result.map(adaptWorkoutListItem)
+  const blueprints = {
+    async list(): Promise<BlueprintListItem[]> {
+      const result = await apiFetch<any[]>("/v1/blueprints?limit=100")
+      return result.map(adaptBlueprintListItem)
     },
-    async getById(id: string): Promise<WorkoutData> {
-      const result = await apiFetch<any>(`/v1/templates/${id}`)
-      return adaptWorkoutData(result)
+    async getById(id: string): Promise<Blueprint> {
+      const result = await apiFetch<any>(`/v1/blueprints/${id}`)
+      return adaptBlueprint(result)
     },
-    async create(input: CreateWorkoutInput): Promise<WorkoutData> {
-      const result = await apiFetch<any>("/v1/templates", {
+    async create(input: CreateBlueprintInput): Promise<Blueprint> {
+      const result = await apiFetch<any>("/v1/blueprints", {
         method: "POST",
         body: JSON.stringify({
-          name: input.name || "New Template",
-          description: input.description || "",
+          name: input.name || "New Blueprint",
+          description: input.description ?? "",
+          notes: input.notes ?? "",
+          workoutType: input.workoutType,
           exercises: input.exercises,
         }),
       })
-      return adaptWorkoutData(result)
+      return adaptBlueprint(result)
     },
-    async update(id: string, input: UpdateWorkoutInput): Promise<WorkoutData> {
-      const result = await apiFetch<any>(`/v1/templates/${id}`, {
+    async update(id: string, input: UpdateBlueprintInput): Promise<Blueprint> {
+      const result = await apiFetch<any>(`/v1/blueprints/${id}`, {
         method: "PUT",
         body: JSON.stringify(input),
       })
-      return adaptWorkoutData(result)
+      return adaptBlueprint(result)
     },
     async remove(id: string): Promise<void> {
-      await apiFetch<void>(`/v1/templates/${id}`, { method: "DELETE" })
+      await apiFetch<void>(`/v1/blueprints/${id}`, { method: "DELETE" })
     },
   }
+
+  // Backward-compat alias — templates ARE blueprints (is_program_source = false).
+  // Existing callers that import `api.templates.*` keep working; new code should use
+  // `api.blueprints.*`. This alias should be removed in a follow-up cleanup PR.
+  const templates = blueprints
 
   const user = {
     async getSettings(): Promise<UserSettings> {
@@ -515,7 +593,7 @@ export function createRemoteServices() {
     },
   }
 
-  return { exercises, workouts, templates, user, analytics, coaching, programs }
+  return { exercises, workouts, templates, blueprints, user, analytics, coaching, programs }
 }
 
 // Keep the type name for backward compatibility
