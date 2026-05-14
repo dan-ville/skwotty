@@ -4,6 +4,7 @@ export { useExercises } from "./use-exercises";
 export { useTemplates } from "./use-templates";
 export { usePrograms, useProgram } from "./use-programs";
 export { useProgramWorkouts } from "./use-program-workouts";
+export { useProgramWorkoutHistory } from "./use-program-workout-history";
 export { useCoachingClients, useCoachingClient, useClientHistory } from "./use-coaching-clients";
 export { useCoachingInvites, usePublicInvite, useClaimInvite } from "./use-coaching-invites";
 export { useCoachingRoles } from "./use-coaching-roles";

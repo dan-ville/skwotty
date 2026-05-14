@@ -18,6 +18,7 @@ import type {
   AddSetInput,
   UpdateSetInput,
   UpdateExerciseSettingsInput,
+  ProgramWorkoutHistoryResponse,
 } from "./api/types"
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "https://skwotty-api.dvillegaspro.workers.dev"
@@ -507,6 +508,10 @@ export function createRemoteServices() {
     },
     async startProgramWorkout(id: string): Promise<{ workout: { id: string; status: string } }> {
       return apiFetch(`/v1/coaching/program-workouts/${id}/start`, { method: "POST" })
+    },
+    async getProgramWorkoutHistory(programWorkoutId: string): Promise<ProgramWorkoutHistoryResponse> {
+      const res = await apiFetch<ProgramWorkoutHistoryResponse>(`/v1/coaching/program-workouts/${programWorkoutId}/history`)
+      return res
     },
   }
 
