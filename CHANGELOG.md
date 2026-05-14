@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Program builder calendar (web)** — replaces the week-grouped list view inside the client detail Program tab with a real Week-view calendar (horizontal row of 7 day cards, color-coded left bar by `workoutType`, top-2 exercises preview) and a slide-in workout-builder drawer with three tabs:
+  - **Build** — read-only exercise list with set counts, "Edit exercises →" link to `/templates/$id/edit`, "Delete workout" action.
+  - **Notes** — autosave textarea bound to `program_workouts.notes` (1s debounce + onBlur save, save-state indicator).
+  - **History** — client's prior completions for this program workout with deviation summaries via the existing `formatDeviationSummary` helper; rows link to `/workout/$id`.
+  - Week navigation (prev/next + jump-to selector); "+ week" expands the program and jumps to the new week; clicking an empty day creates a placeholder program workout and opens the drawer on it.
+  - New pure helpers + Vitest coverage: `workoutTypeColor`, `weekDateRange`, `currentWeekNumber` (18 new tests, 107 total web tests passing).
+  - Block view, Month view, drag-to-copy, Alt-drag-across-weeks, and inline exercise editing inside the drawer are deferred to follow-up plans.
 - **Coach roster + invite UI (web)** — first user-facing slice of the coaching feature:
   - Coach roster page at `/coaching/clients` with filter chips (All / Active / Pending / Paused / Archived), name+email search, and per-client KPI cards (this-week completion, 30-day adherence, avg RPE).
   - Invite modal for sending new client invites; supports "Send invite" (fires email stub) and "Copy link instead" (clipboard).
