@@ -236,6 +236,15 @@ export type ClientHistoryItem = {
 
 export type ClientHistoryResponse = { history: ClientHistoryItem[] };
 
+export type ProgramWorkoutHistoryItem = {
+  workoutId: string
+  completedAt: string | null
+  status: string
+  deviation: DeviationSummary
+}
+
+export type ProgramWorkoutHistoryResponse = { history: ProgramWorkoutHistoryItem[] }
+
 export type ProgramWorkoutListItem = {
   id: string;
   programId: string;
