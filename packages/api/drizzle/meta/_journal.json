@@ -15,6 +15,13 @@
       "when": 1778712750598,
       "tag": "0001_absurd_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1778775756006,
+      "tag": "0002_blueprint_split",
+      "breakpoints": true
     }
   ]
 }
