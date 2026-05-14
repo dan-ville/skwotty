@@ -59,8 +59,8 @@ import {
   api,
   queryKeys,
   type Exercise,
-  type WorkoutData,
-  type WorkoutExerciseData,
+  type Blueprint,
+  type BlueprintExercise,
 } from "@/lib/api"
 import { makeDefaultSets, type WorkoutBuilderFormData } from "./types"
 import { BatchExerciseCard } from "./batch-exercise-card"
@@ -190,12 +190,18 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
     name: "exercises",
   })
 
-  // Load existing workout into form (batch mode)
+  // Load existing workout/blueprint into form (batch mode)
   const formInitialized = useRef(false)
   const { data: existingData } = useQuery({
-    queryKey: ["workout", workoutId],
+    queryKey:
+      mode === "template"
+        ? queryKeys.blueprints.detail(workoutId ?? "")
+        : queryKeys.workouts.detail(workoutId ?? ""),
     queryFn: async () => {
       if (!workoutId) return null
+      if (mode === "template") {
+        return api.blueprints.getById(workoutId)
+      }
       return api.workouts.getById(workoutId)
     },
     enabled: !!workoutId && isBatchMode,
@@ -207,33 +213,36 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
       reset({
         name: existingData.name,
         description: existingData.description || "",
-        exercises: existingData.exercises.map((e: WorkoutExerciseData) => ({
-          uid: e.id,
-          exerciseId: e.exercise.id,
-          exerciseName: e.exercise.name,
-          equipment: e.exercise.equipment,
-          isBodyweight: e.exercise.isBodyweight ?? false,
-          order: e.order,
-          restSeconds: e.restSeconds ?? 90,
-          supersetGroup: e.supersetGroup,
-          notes: e.notes ?? "",
-          sets:
-            e.sets.length > 0
-              ? e.sets.map((s) => ({
-                  uid: s.id,
-                  setNumber: s.setNumber,
-                  setType: s.setType as
-                    | "warmup"
-                    | "working"
-                    | "drop"
-                    | "amrap"
-                    | "failure",
-                  weight: s.weight,
-                  reps: s.reps,
-                  rpe: s.rpe,
-                }))
-              : makeDefaultSets(3),
-        })),
+        exercises: existingData.exercises.map((e) => {
+          const exerciseInfo = e.exercise
+          return {
+            uid: e.id,
+            exerciseId: exerciseInfo?.id ?? (e as BlueprintExercise).exerciseId ?? "",
+            exerciseName: exerciseInfo?.name ?? "",
+            equipment: exerciseInfo?.equipment ?? "",
+            isBodyweight: exerciseInfo?.isBodyweight ?? false,
+            order: e.order,
+            restSeconds: e.restSeconds ?? 90,
+            supersetGroup: e.supersetGroup,
+            notes: e.notes ?? "",
+            sets:
+              e.sets.length > 0
+                ? e.sets.map((s) => ({
+                    uid: (s as { id?: string }).id ?? uuid(),
+                    setNumber: s.setNumber,
+                    setType: s.setType as
+                      | "warmup"
+                      | "working"
+                      | "drop"
+                      | "amrap"
+                      | "failure",
+                    weight: s.weight,
+                    reps: s.reps,
+                    rpe: s.rpe,
+                  }))
+                : makeDefaultSets(3),
+          }
+        }),
       })
     }
   }, [existingData, isBatchMode, reset])
@@ -261,8 +270,19 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
         })),
       }))
 
+      if (mode === "template") {
+        const payload = {
+          name: data.name,
+          description: data.description,
+          exercises,
+        }
+        if (workoutId) {
+          return api.blueprints.update(workoutId, payload)
+        }
+        return api.blueprints.create(payload)
+      }
+
       if (mode === "log" && workoutId) {
-        const logDateObj = new Date(logDate + "T12:00:00")
         return api.workouts.update(workoutId, {
           name: data.name,
           description: data.description,
@@ -274,7 +294,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
       const payload = {
         name: data.name,
         description: data.description,
-        status: mode === "template" ? "template" : "planned",
+        status: "planned",
         exercises,
       }
 
@@ -284,9 +304,13 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
       return api.workouts.create(payload)
     },
     onSuccess: (result) => {
-      queryClient.setQueryData(queryKeys.workouts.detail(result.id), result);
-      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.templates.all });
+      if (mode === "template") {
+        queryClient.setQueryData(queryKeys.blueprints.detail(result.id), result);
+        queryClient.invalidateQueries({ queryKey: queryKeys.blueprints.all });
+      } else {
+        queryClient.setQueryData(queryKeys.workouts.detail(result.id), result);
+        queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      }
       if (onSave) {
         onSave({ id: result.id, name: result.name })
       } else if (mode === "log") {
@@ -341,17 +365,17 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
     })
   }
 
-  function loadFromTemplate(template: WorkoutData) {
+  function loadFromTemplate(template: Blueprint) {
     const current = methods.getValues()
     reset({
       name: current.name,
       description: current.description,
-      exercises: template.exercises.map((e: WorkoutExerciseData) => ({
+      exercises: template.exercises.map((e: BlueprintExercise) => ({
         uid: uuid(),
-        exerciseId: e.exercise.id,
-        exerciseName: e.exercise.name,
-        equipment: e.exercise.equipment,
-        isBodyweight: e.exercise.isBodyweight ?? false,
+        exerciseId: e.exercise?.id ?? e.exerciseId,
+        exerciseName: e.exercise?.name ?? "",
+        equipment: e.exercise?.equipment ?? "",
+        isBodyweight: e.exercise?.isBodyweight ?? false,
         order: e.order,
         restSeconds: e.restSeconds ?? 90,
         supersetGroup: e.supersetGroup,
@@ -455,14 +479,17 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
   }
 
   // ── Redirects for wrong status (must be in useEffect to avoid updating during render) ──
+  // Template mode operates on blueprints (no status field) — never redirect based on workout status.
   const statusRedirectTo: "/workout/$id/edit" | "/workout/$id/live" | null =
-    !isBatchMode && workout.data?.status === "planned" && mode === "live"
-      ? "/workout/$id/edit"
-      : !isBatchMode && workout.data?.status === "in_progress" && mode === "completed"
-        ? "/workout/$id/live"
-        : !isBatchMode && workout.data?.status === "planned" && mode === "completed"
-          ? "/workout/$id/edit"
-          : null
+    mode === "template"
+      ? null
+      : !isBatchMode && workout.data?.status === "planned" && mode === "live"
+        ? "/workout/$id/edit"
+        : !isBatchMode && workout.data?.status === "in_progress" && mode === "completed"
+          ? "/workout/$id/live"
+          : !isBatchMode && workout.data?.status === "planned" && mode === "completed"
+            ? "/workout/$id/edit"
+            : null
 
   useEffect(() => {
     if (statusRedirectTo && workoutId) {

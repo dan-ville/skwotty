@@ -153,20 +153,10 @@ function NewWorkoutPage() {
                       {template.description}
                     </p>
                   )}
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {template.exercises.map((ex, i) => (
-                      <span
-                        key={i}
-                        className="rounded bg-secondary px-2 py-0.5 text-xs text-secondary-foreground"
-                      >
-                        {ex.exercise.name}
-                      </span>
-                    ))}
-                  </div>
                 </button>
                 <div className="mt-3 flex items-center gap-3 border-t border-border pt-3">
                   <button
-                    onClick={() => planEmpty.mutate({ name: template.name, sourceWorkoutId: template.id })}
+                    onClick={() => planEmpty.mutate({ name: template.name, sourceBlueprintId: template.id })}
                     disabled={planEmpty.isPending}
                     className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
                   >

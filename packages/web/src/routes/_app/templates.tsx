@@ -2,45 +2,15 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import {
   Plus,
   ClipboardList,
-  Clock,
   Trash2,
   Play,
   ChevronRight,
 } from "lucide-react"
-import { format, parseISO } from "date-fns"
-import { useTemplates, useWorkouts, type WorkoutListItem } from "@/lib/api"
+import { useTemplates, useWorkouts } from "@/lib/api"
 
 export const Route = createFileRoute("/_app/templates")({
   component: TemplatesPage,
 })
-
-type ExerciseEntry = WorkoutListItem["exercises"][number]
-
-function formatExerciseSets(ex: ExerciseEntry) {
-  const sets = ex.sets
-  if (!sets || sets.length === 0) {
-    return "0 sets"
-  }
-
-  const total = sets.length
-  const warmups = sets.filter((s) => s.setType === "warmup").length
-  const working = sets.filter((s) => s.setType === "working").length
-  const drops = sets.filter((s) => s.setType === "drop").length
-  const amraps = sets.filter((s) => s.setType === "amrap").length
-  const failures = sets.filter((s) => s.setType === "failure").length
-
-  if (working === total) {
-    return `${total} sets`
-  }
-
-  const parts: string[] = []
-  if (warmups > 0) parts.push(`${warmups}W`)
-  if (working > 0) parts.push(`${working}x`)
-  if (drops > 0) parts.push(`${drops}D`)
-  if (amraps > 0) parts.push(`${amraps}A`)
-  if (failures > 0) parts.push(`${failures}F`)
-  return parts.join(" + ")
-}
 
 function TemplatesPage() {
   const navigate = useNavigate()
@@ -100,30 +70,7 @@ function TemplatesPage() {
                       {template.description}
                     </p>
                   )}
-                  {template.lastUsedAt && (
-                    <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      Last used{" "}
-                      {format(parseISO(template.lastUsedAt), "MMM d, yyyy")}
-                    </p>
-                  )}
                 </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                {template.exercises
-                  .sort((a, b) => a.order - b.order)
-                  .map((ex) => (
-                    <span
-                      key={ex.id}
-                      className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
-                    >
-                      {ex.exercise.name}{" "}
-                      <span className="text-muted-foreground">
-                        {formatExerciseSets(ex)}
-                      </span>
-                    </span>
-                  ))}
               </div>
 
               <div className="mt-3 flex gap-2">
