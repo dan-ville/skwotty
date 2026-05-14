@@ -5,8 +5,11 @@ import { useProgramWorkouts } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { currentWeekNumber } from "@/lib/coaching/current-week-number"
 import { useDensityMode } from "@/lib/coaching/use-density-mode"
+import { useViewMode } from "@/lib/coaching/use-view-mode"
 import { WeekView } from "./week-view"
+import { MonthView } from "./month-view"
 import { DensityToggle } from "./density-toggle"
+import { ViewModeToggle } from "./view-mode-toggle"
 
 export function ProgramCalendar({
   detail,
@@ -49,6 +52,7 @@ function ProgramCalendarInner({
   const pw = useProgramWorkouts(program.id)
   const totalWeeks = Math.max(program.weeks, 1)
   const [density, setDensity] = useDensityMode()
+  const [viewMode, setViewMode] = useViewMode()
 
   const defaultWeek = useMemo(
     () => currentWeekNumber(program.startDate ?? null, totalWeeks, new Date()),
@@ -56,12 +60,14 @@ function ProgramCalendarInner({
   )
   const [weekNumber, setWeekNumber] = useState(defaultWeek)
 
-  const visibleWorkouts = pw.data.filter((w) => w.weekNumber === weekNumber)
+  const today = new Date()
+  const [monthYear, setMonthYear] = useState(today.getUTCFullYear())
+  const [monthMonth, setMonthMonth] = useState(today.getUTCMonth() + 1)
 
-  function handleAdd(dayOfWeek: number) {
+  function handleAdd(targetWeek: number, dayOfWeek: number) {
     pw.create.mutate(
       {
-        weekNumber,
+        weekNumber: targetWeek,
         dayOfWeek,
         name: "Untitled workout",
         workoutType: "strength",
@@ -85,6 +91,13 @@ function ProgramCalendarInner({
       onError: (e) => toast(`Could not expand: ${e.message}`, "error"),
     })
   }
+
+  const toolbar = (
+    <>
+      <ViewModeToggle value={viewMode} onChange={setViewMode} />
+      <DensityToggle value={density} onChange={setDensity} />
+    </>
+  )
 
   return (
     <div className="space-y-4">
@@ -113,17 +126,34 @@ function ProgramCalendarInner({
         <div className="rounded-lg border border-red-900/50 bg-red-950/30 p-4 text-sm text-red-300">
           Could not load workouts: {pw.error.message}
         </div>
+      ) : viewMode === "month" ? (
+        <MonthView
+          year={monthYear}
+          month={monthMonth}
+          totalWeeks={totalWeeks}
+          startDate={program.startDate ?? null}
+          workouts={pw.data}
+          onChangeMonth={(y, m) => {
+            setMonthYear(y)
+            setMonthMonth(m)
+          }}
+          onOpenWorkout={(w) => onSelectWorkout(w.id)}
+          onAddWorkout={handleAdd}
+          density={density}
+          toolbarRight={toolbar}
+        />
       ) : (
         <WeekView
           weekNumber={weekNumber}
           totalWeeks={totalWeeks}
+          weekSpan={viewMode === "two-week" ? 2 : 1}
           startDate={program.startDate ?? null}
-          workouts={visibleWorkouts}
+          workouts={pw.data}
           onChangeWeek={setWeekNumber}
           onOpenWorkout={(w) => onSelectWorkout(w.id)}
           onAddWorkout={handleAdd}
           density={density}
-          toolbarRight={<DensityToggle value={density} onChange={setDensity} />}
+          toolbarRight={toolbar}
         />
       )}
     </div>

@@ -4,8 +4,11 @@ import { Calendar, Users } from "lucide-react"
 import { useMyCoach, useProgramWorkouts } from "@/lib/api"
 import { currentWeekNumber } from "@/lib/coaching/current-week-number"
 import { useDensityMode } from "@/lib/coaching/use-density-mode"
+import { useViewMode } from "@/lib/coaching/use-view-mode"
 import { WeekView } from "../program-calendar/week-view"
+import { MonthView } from "../program-calendar/month-view"
 import { DensityToggle } from "../program-calendar/density-toggle"
+import { ViewModeToggle } from "../program-calendar/view-mode-toggle"
 import { WorkoutDetailDrawer } from "./workout-detail-drawer"
 
 export function ProgramView() {
@@ -58,10 +61,26 @@ function ProgramViewInner({
   const [openWorkoutId, setOpenWorkoutId] = useState<string | null>(null)
   const [drawerCollapsed, setDrawerCollapsed] = useState(false)
   const [density, setDensity] = useDensityMode()
+  const [viewMode, setViewMode] = useViewMode()
 
-  const visibleWorkouts = pw.data.filter((w) => w.weekNumber === weekNumber)
+  const today = new Date()
+  const [monthYear, setMonthYear] = useState(today.getUTCFullYear())
+  const [monthMonth, setMonthMonth] = useState(today.getUTCMonth() + 1)
+
   const openWorkout = openWorkoutId ? pw.data.find((w) => w.id === openWorkoutId) ?? null : null
   const drawerOpen = !!openWorkout
+
+  const toolbar = (
+    <>
+      <ViewModeToggle value={viewMode} onChange={setViewMode} />
+      <DensityToggle value={density} onChange={setDensity} />
+    </>
+  )
+
+  function handleOpenWorkout(w: { id: string }) {
+    setOpenWorkoutId(w.id)
+    setDrawerCollapsed(false)
+  }
 
   // Right padding = sidebar width + a 1.5rem gap (matches the page's md:p-6 padding)
   const desktopSidebarWidth = drawerCollapsed
@@ -92,20 +111,34 @@ function ProgramViewInner({
           <div className="rounded-lg border border-red-900/50 bg-red-950/30 p-4 text-sm text-red-300">
             Could not load workouts: {pw.error.message}
           </div>
+        ) : viewMode === "month" ? (
+          <MonthView
+            year={monthYear}
+            month={monthMonth}
+            totalWeeks={totalWeeks}
+            startDate={program.startDate ?? null}
+            workouts={pw.data}
+            onChangeMonth={(y, m) => {
+              setMonthYear(y)
+              setMonthMonth(m)
+            }}
+            onOpenWorkout={handleOpenWorkout}
+            readOnly
+            density={density}
+            toolbarRight={toolbar}
+          />
         ) : (
           <WeekView
             weekNumber={weekNumber}
             totalWeeks={totalWeeks}
+            weekSpan={viewMode === "two-week" ? 2 : 1}
             startDate={program.startDate ?? null}
-            workouts={visibleWorkouts}
+            workouts={pw.data}
             onChangeWeek={setWeekNumber}
-            onOpenWorkout={(w) => {
-              setOpenWorkoutId(w.id)
-              setDrawerCollapsed(false)
-            }}
+            onOpenWorkout={handleOpenWorkout}
             readOnly
             density={density}
-            toolbarRight={<DensityToggle value={density} onChange={setDensity} />}
+            toolbarRight={toolbar}
           />
         )}
       </div>
