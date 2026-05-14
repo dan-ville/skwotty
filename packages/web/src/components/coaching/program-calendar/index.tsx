@@ -10,6 +10,7 @@ import { WeekView } from "./week-view"
 import { MonthView } from "./month-view"
 import { DensityToggle } from "./density-toggle"
 import { ViewModeToggle } from "./view-mode-toggle"
+import { CalendarOptionsMenu } from "./calendar-options-menu"
 
 export function ProgramCalendar({
   detail,
@@ -92,10 +93,21 @@ function ProgramCalendarInner({
     })
   }
 
+  // Inline toggles on md+ (labels appear at lg+); compact dropdown below md.
   const toolbar = (
     <>
-      <ViewModeToggle value={viewMode} onChange={setViewMode} />
-      <DensityToggle value={density} onChange={setDensity} />
+      <div className="hidden md:flex md:items-center md:gap-2">
+        <ViewModeToggle value={viewMode} onChange={setViewMode} />
+        <DensityToggle value={density} onChange={setDensity} />
+      </div>
+      <div className="md:hidden">
+        <CalendarOptionsMenu
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          density={density}
+          onDensityChange={setDensity}
+        />
+      </div>
     </>
   )
 

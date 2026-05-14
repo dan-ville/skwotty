@@ -5,10 +5,12 @@ import { useMyCoach, useProgramWorkouts } from "@/lib/api"
 import { currentWeekNumber } from "@/lib/coaching/current-week-number"
 import { useDensityMode } from "@/lib/coaching/use-density-mode"
 import { useViewMode } from "@/lib/coaching/use-view-mode"
+import { Drawer, DrawerContent } from "@/components/ui/drawer"
 import { WeekView } from "../program-calendar/week-view"
 import { MonthView } from "../program-calendar/month-view"
 import { DensityToggle } from "../program-calendar/density-toggle"
 import { ViewModeToggle } from "../program-calendar/view-mode-toggle"
+import { CalendarOptionsMenu } from "../program-calendar/calendar-options-menu"
 import { WorkoutDetailDrawer } from "./workout-detail-drawer"
 
 export function ProgramView() {
@@ -70,10 +72,21 @@ function ProgramViewInner({
   const openWorkout = openWorkoutId ? pw.data.find((w) => w.id === openWorkoutId) ?? null : null
   const drawerOpen = !!openWorkout
 
+  // Inline toggles on md+ (labels appear at lg+); compact dropdown below md.
   const toolbar = (
     <>
-      <ViewModeToggle value={viewMode} onChange={setViewMode} />
-      <DensityToggle value={density} onChange={setDensity} />
+      <div className="hidden md:flex md:items-center md:gap-2">
+        <ViewModeToggle value={viewMode} onChange={setViewMode} />
+        <DensityToggle value={density} onChange={setDensity} />
+      </div>
+      <div className="md:hidden">
+        <CalendarOptionsMenu
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          density={density}
+          onDensityChange={setDensity}
+        />
+      </div>
     </>
   )
 
@@ -82,10 +95,10 @@ function ProgramViewInner({
     setDrawerCollapsed(false)
   }
 
-  // Right padding = sidebar width + a 1.5rem gap (matches the page's md:p-6 padding)
+  // Persistent sidebar is lg+ only; below lg the workout opens as a bottom Drawer.
   const desktopSidebarWidth = drawerCollapsed
-    ? "md:pr-[4.5rem]"
-    : "md:pr-[29.5rem] lg:pr-[33.5rem]"
+    ? "lg:pr-[4.5rem]"
+    : "lg:pr-[29.5rem] xl:pr-[33.5rem]"
 
   return (
     <>
@@ -143,10 +156,10 @@ function ProgramViewInner({
         )}
       </div>
 
-      {/* Desktop: persistent right sidebar pinned to viewport edge */}
+      {/* lg+: persistent right sidebar pinned to viewport edge */}
       <aside
-        className={`fixed top-0 right-0 z-30 hidden h-svh md:flex ${
-          drawerCollapsed ? "w-12" : "w-[28rem] lg:w-[32rem]"
+        className={`fixed top-0 right-0 z-30 hidden h-svh lg:flex ${
+          drawerCollapsed ? "w-12" : "w-[28rem] xl:w-[32rem]"
         }`}
       >
         <WorkoutDetailDrawer
@@ -157,17 +170,26 @@ function ProgramViewInner({
         />
       </aside>
 
-      {/* Mobile: slides in over the page (between TopBar and BottomNav) when a workout is selected */}
-      {drawerOpen ? (
-        <aside className="fixed inset-x-0 bottom-20 top-14 z-30 flex md:hidden">
-          <WorkoutDetailDrawer
-            workout={openWorkout}
-            collapsed={false}
-            onToggleCollapse={() => setDrawerCollapsed((v) => !v)}
-            onDeselect={() => setOpenWorkoutId(null)}
-          />
-        </aside>
-      ) : null}
+      {/* Below lg: bottom-up Drawer */}
+      <Drawer
+        open={drawerOpen}
+        onOpenChange={(open) => {
+          if (!open) setOpenWorkoutId(null)
+        }}
+      >
+        <DrawerContent className="lg:hidden">
+          {openWorkout ? (
+            <div className="flex h-[85vh] flex-col">
+              <WorkoutDetailDrawer
+                workout={openWorkout}
+                collapsed={false}
+                onToggleCollapse={() => setDrawerCollapsed((v) => !v)}
+                onDeselect={() => setOpenWorkoutId(null)}
+              />
+            </div>
+          ) : null}
+        </DrawerContent>
+      </Drawer>
     </>
   )
 }

@@ -1,10 +1,13 @@
 import { useProgramWorkouts } from "@/lib/api"
+import { Drawer, DrawerContent } from "@/components/ui/drawer"
 import { WorkoutBuilderDrawer } from "../workout-builder-drawer"
 
-// Page-level wrapper that pins the workout-builder panel to the right edge of the
-// viewport (desktop) or slides it in over the calendar (mobile). The page-level
-// container in the route component is responsible for reserving right padding so
-// page chrome (header, KPIs, tab nav) doesn't go under this sidebar.
+// Page-level wrapper for the workout-builder panel.
+// - lg+ (desktop): persistent right-hand sidebar pinned to the viewport edge,
+//   full height. The page-level container reserves right padding so chrome
+//   doesn't go under it.
+// - Below lg: opens as a bottom-up shadcn Drawer when a workout is selected.
+//   Closing the drawer deselects the workout.
 export function ProgramBuilderSidebar({
   programId,
   selectedWorkoutId,
@@ -25,10 +28,10 @@ export function ProgramBuilderSidebar({
 
   return (
     <>
-      {/* Desktop: fixed to the right edge of the viewport, full height */}
+      {/* lg+: fixed right-hand sidebar */}
       <aside
-        className={`fixed top-0 right-0 z-30 hidden h-svh md:flex ${
-          collapsed ? "w-12" : "w-[28rem] lg:w-[32rem]"
+        className={`fixed top-0 right-0 z-30 hidden h-svh lg:flex ${
+          collapsed ? "w-12" : "w-[28rem] xl:w-[32rem]"
         }`}
       >
         <WorkoutBuilderDrawer
@@ -40,18 +43,27 @@ export function ProgramBuilderSidebar({
         />
       </aside>
 
-      {/* Mobile: slides in over the page (between TopBar and BottomNav) when a workout is selected */}
-      {workout ? (
-        <aside className="fixed inset-x-0 bottom-20 top-14 z-30 flex md:hidden">
-          <WorkoutBuilderDrawer
-            workout={workout}
-            programId={programId}
-            collapsed={false}
-            onToggleCollapse={onToggleCollapse}
-            onDeselect={onDeselect}
-          />
-        </aside>
-      ) : null}
+      {/* Below lg: bottom-up Drawer. Only mounts the contents when a workout is selected. */}
+      <Drawer
+        open={!!workout}
+        onOpenChange={(open) => {
+          if (!open) onDeselect()
+        }}
+      >
+        <DrawerContent className="lg:hidden">
+          {workout ? (
+            <div className="flex h-[85vh] flex-col">
+              <WorkoutBuilderDrawer
+                workout={workout}
+                programId={programId}
+                collapsed={false}
+                onToggleCollapse={onToggleCollapse}
+                onDeselect={onDeselect}
+              />
+            </div>
+          ) : null}
+        </DrawerContent>
+      </Drawer>
     </>
   )
 }

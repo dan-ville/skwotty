@@ -38,7 +38,7 @@ export function ViewModeToggle({
             title={meta.label}
           >
             <Icon className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{meta.label}</span>
+            <span className="hidden lg:inline">{meta.label}</span>
           </button>
         )
       })}

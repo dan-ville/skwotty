@@ -5,7 +5,6 @@ import type { DensityMode } from "@/lib/coaching/use-density-mode"
 import { monthGridDates, programWeekDayForDate } from "@/lib/coaching/month-grid"
 import { DayCard } from "./day-card"
 
-const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -36,7 +35,9 @@ export function MonthView({
   density?: DensityMode
   toolbarRight?: ReactNode
 }) {
-  const cells = monthGridDates(year, month)
+  // Only render in-month days. The grid auto-flows by card width — no calendar
+  // column alignment — so leading/trailing month padding would just be visual noise.
+  const inMonthCells = monthGridDates(year, month).filter((c) => c.inMonth)
 
   // (week-day) → workout, first-by-order wins
   const byWeekDay = new Map<string, ProgramWorkoutListItem>()
@@ -53,6 +54,19 @@ export function MonthView({
     if (month === 12) onChangeMonth(year + 1, 1)
     else onChangeMonth(year, month + 1)
   }
+
+  // Single column below md; auto-fill grid at md+ with density-specific card widths
+  // (matches WeekView so card sizing is consistent across view modes).
+  const gridClass =
+    density === "minimal"
+      ? "grid grid-cols-1 gap-2 md:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]"
+      : density === "compact"
+        ? "grid grid-cols-1 gap-3 md:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]"
+        : "grid grid-cols-1 gap-4 md:grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))]"
+
+  const inProgramCells = inMonthCells.filter(
+    (c) => programWeekDayForDate(c.date, startDate, totalWeeks) !== null,
+  )
 
   return (
     <div className="space-y-4">
@@ -79,53 +93,32 @@ export function MonthView({
         {toolbarRight ? <div className="flex items-center gap-2">{toolbarRight}</div> : null}
       </div>
 
-      {/* Weekday header row */}
-      <div className="grid grid-cols-7 gap-2">
-        {WEEKDAY_SHORT.map((name) => (
-          <div
-            key={name}
-            className="px-1 text-center text-[10px] font-semibold uppercase tracking-wide text-zinc-500"
-          >
-            {name}
-          </div>
-        ))}
-      </div>
-
-      {/* Calendar grid: fixed 7 columns, all cells equal-height per row */}
-      <div className="grid grid-cols-7 gap-2">
-        {cells.map((cell, i) => {
-          const map = programWeekDayForDate(cell.date, startDate, totalWeeks)
-          const workout = map ? byWeekDay.get(`${map.weekNumber}-${map.dayOfWeek}`) ?? null : null
-          const inProgram = map !== null
-
-          // Out-of-program days render as dimmed empty cells (no Add CTA)
-          if (!inProgram) {
+      {inProgramCells.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-zinc-800 p-6 text-center text-sm text-muted-foreground">
+          No program days in {MONTH_NAMES[month - 1]} {year}.
+        </div>
+      ) : (
+        <div className={gridClass}>
+          {inMonthCells.map((cell, i) => {
+            const map = programWeekDayForDate(cell.date, startDate, totalWeeks)
+            // Skip non-program days inside the month — they'd just be dimmed noise.
+            if (!map) return null
+            const workout = byWeekDay.get(`${map.weekNumber}-${map.dayOfWeek}`) ?? null
             return (
-              <div
+              <DayCard
                 key={i}
-                className={`flex min-h-[5rem] flex-col items-start rounded-lg border border-zinc-900 bg-zinc-950/30 p-2 text-left ${
-                  cell.inMonth ? "opacity-50" : "opacity-25"
-                }`}
-              >
-                <span className="text-[10px] text-zinc-600">{cell.date.getUTCDate()}</span>
-              </div>
+                dayOfWeek={map.dayOfWeek}
+                date={cell.date}
+                workout={workout}
+                onOpen={onOpenWorkout}
+                onAdd={onAddWorkout ? () => onAddWorkout(map.weekNumber, map.dayOfWeek) : undefined}
+                readOnly={readOnly}
+                density={density}
+              />
             )
-          }
-
-          return (
-            <DayCard
-              key={i}
-              dayOfWeek={map.dayOfWeek}
-              date={cell.date}
-              workout={workout}
-              onOpen={onOpenWorkout}
-              onAdd={onAddWorkout ? () => onAddWorkout(map.weekNumber, map.dayOfWeek) : undefined}
-              readOnly={readOnly}
-              density={density}
-            />
-          )
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   )
 }

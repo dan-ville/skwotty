@@ -29,11 +29,12 @@ function ClientDetailPage() {
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<string | null>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const showSidebar = tab === "program"
-  // Right padding = sidebar width + a 1.5rem gap (matches the page's md:p-6 padding)
+  // Persistent sidebar is lg+ only; below lg the workout opens as a bottom Drawer
+  // so no page padding is needed there.
   const sidebarPadding = showSidebar
     ? sidebarCollapsed
-      ? "md:pr-[4.5rem]"
-      : "md:pr-[29.5rem] lg:pr-[33.5rem]"
+      ? "lg:pr-[4.5rem]"
+      : "lg:pr-[29.5rem] xl:pr-[33.5rem]"
     : ""
 
   function setTab(next: TabKey) {
