@@ -34,6 +34,8 @@ import {
   computeAdherence,
   computePRsThisMonth,
   computeAvgRpe,
+  programWorkoutDate,
+  programCurrentWeek,
 } from "../lib/coaching-kpis"
 import { computeDeviation } from "../lib/coaching-deviation"
 
@@ -99,19 +101,16 @@ async function loadKpisForClient(
     eq(workouts.status, "completed"),
   ))
 
-  // Parse startDate as UTC midnight so all subsequent UTC arithmetic stays consistent
-  // with startOfIsoWeek/thirtyAgo/sixtyAgo (which are UTC-anchored).
-  const startDate = program.startDate
-    ? new Date(`${program.startDate}T00:00:00.000Z`)
-    : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+  // When startDate is null, fall back to today's UTC midnight as the anchor. The
+  // programWorkoutDate helper anchors week 1 to the Sunday on or before startDate, so
+  // dayOfWeek is a real weekday (0=Sun..6=Sat), not an offset from startDate.
+  const startDateStr = program.startDate
+    ?? `${now.getUTCFullYear().toString().padStart(4, "0")}-${(now.getUTCMonth() + 1).toString().padStart(2, "0")}-${now.getUTCDate().toString().padStart(2, "0")}`
   const allProgramWorkouts = await db.select().from(programWorkouts)
     .where(eq(programWorkouts.programId, program.id))
 
-  // dayOfWeek convention: 0 = Sunday … 6 = Saturday (per createProgramWorkoutDto schema).
   function dateForPw(pw: { weekNumber: number; dayOfWeek: number }): Date {
-    const d = new Date(startDate)
-    d.setUTCDate(d.getUTCDate() + (pw.weekNumber - 1) * 7 + pw.dayOfWeek)
-    return d
+    return programWorkoutDate(startDateStr, pw)
   }
 
   let currentPlanned = 0
@@ -554,18 +553,17 @@ coachingRoutes.get("/my-coach", async (c) => {
   )).limit(1)
 
   const now = new Date()
-  const startOfWeek = startOfIsoWeek(now)
 
   let thisWeek: any[] = []
   let today: any = null
 
   if (program) {
-    // Compute the current week number relative to program.startDate (UTC).
-    const startDate = program.startDate
-      ? new Date(`${program.startDate}T00:00:00.000Z`)
-      : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-    const weekDiff = Math.floor((startOfWeek.getTime() - startDate.getTime()) / (7 * 24 * 60 * 60 * 1000))
-    const currentWeek = weekDiff + 1
+    // Compute the 1-indexed program week today falls in. Anchored to the Sunday on
+    // or before program.startDate so dayOfWeek (0=Sun..6=Sat) is a real weekday, not
+    // an offset from startDate.
+    const startDateStr = program.startDate
+      ?? `${now.getUTCFullYear().toString().padStart(4, "0")}-${(now.getUTCMonth() + 1).toString().padStart(2, "0")}-${now.getUTCDate().toString().padStart(2, "0")}`
+    const currentWeek = Math.max(1, programCurrentWeek(startDateStr, now))
 
     const pwsThisWeek = await db.select().from(programWorkouts).where(and(
       eq(programWorkouts.programId, program.id),

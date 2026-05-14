@@ -37,6 +37,41 @@ export function computePRsThisMonth(prs: { exerciseName: string; achievedAt: Dat
   return { count, exercises }
 }
 
+// Compute the UTC date a given program workout falls on.
+// `startDate` is the program's start date as an ISO date string (YYYY-MM-DD).
+// `weekNumber` is 1-indexed. `dayOfWeek` follows the createProgramWorkoutDto convention:
+// 0 = Sunday, 1 = Monday, ..., 6 = Saturday.
+//
+// We anchor week 1 to the Sunday on or before `startDate`, then add `(weekNumber - 1) * 7 + dayOfWeek` days.
+// This makes `dayOfWeek` a real weekday, not an offset from `startDate`.
+export function programWorkoutDate(
+  startDate: string,
+  pw: { weekNumber: number; dayOfWeek: number },
+): Date {
+  const parsed = new Date(`${startDate}T00:00:00.000Z`)
+  const anchorSunday = new Date(parsed)
+  anchorSunday.setUTCDate(parsed.getUTCDate() - parsed.getUTCDay())
+  const out = new Date(anchorSunday)
+  out.setUTCDate(anchorSunday.getUTCDate() + (pw.weekNumber - 1) * 7 + pw.dayOfWeek)
+  return out
+}
+
+// Compute the 1-indexed program week that `today` falls in.
+// Anchored to the Sunday on or before `startDate` so it agrees with programWorkoutDate's
+// dayOfWeek convention. Caller is responsible for clamping into [1, totalWeeks] if needed.
+// Returns 0 when `today` is in the week immediately before the program starts; negative for earlier weeks.
+export function programCurrentWeek(startDate: string, today: Date): number {
+  const parsed = new Date(`${startDate}T00:00:00.000Z`)
+  const anchorSunday = new Date(parsed)
+  anchorSunday.setUTCDate(parsed.getUTCDate() - parsed.getUTCDay())
+
+  const todaySunday = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()))
+  todaySunday.setUTCDate(todaySunday.getUTCDate() - todaySunday.getUTCDay())
+
+  const msPerWeek = 7 * 24 * 60 * 60 * 1000
+  return Math.round((todaySunday.getTime() - anchorSunday.getTime()) / msPerWeek) + 1
+}
+
 export type AvgRpe = { current: number | null; prior: number | null; delta: number }
 
 export function computeAvgRpe(args: { currentRpes: number[]; priorRpes: number[] }): AvgRpe {
