@@ -52,7 +52,7 @@ function ProgramCalendarInner({
       },
       {
         onSuccess: ({ programWorkout }) => {
-          // Server returns { programWorkout: { id, name, sourceWorkoutId, ... } }
+          // Server returns { programWorkout: { id, name, sourceBlueprintId, ... } }
           // (same shape consumed by the deleted AddProgramWorkoutModal).
           setOpenWorkoutId(programWorkout.id)
         },
