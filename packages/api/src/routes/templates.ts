@@ -3,26 +3,43 @@ import { eq, and } from "drizzle-orm"
 import { createTemplateDto, updateTemplateDto } from "@skwotty/core"
 import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
-import { workouts, workoutExercises, workoutSets, exercises } from "../db/schema"
+import { workoutBlueprints, blueprintExercises, blueprintSets, exercises } from "../db/schema"
 import { success, error, paginated, noContent, parsePagination } from "../lib/response"
 
+/**
+ * /v1/templates is an alias kept for backward compatibility while existing clients
+ * migrate to /v1/blueprints. Reads filter user-facing templates (is_program_source = false)
+ * out of the workout_blueprints table; writes create/update blueprint rows.
+ */
 export const templatesRoutes = new Hono<AppEnv>()
 
 async function loadTemplate(db: ReturnType<typeof createDb>, id: string) {
-  const [workout] = await db.select().from(workouts).where(and(eq(workouts.id, id), eq(workouts.status, "template"))).limit(1)
-  if (!workout) return null
+  const [blueprint] = await db
+    .select()
+    .from(workoutBlueprints)
+    .where(and(eq(workoutBlueprints.id, id), eq(workoutBlueprints.isProgramSource, false)))
+    .limit(1)
+  if (!blueprint) return null
 
-  const weRows = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, id)).orderBy(workoutExercises.order)
+  const beRows = await db
+    .select()
+    .from(blueprintExercises)
+    .where(eq(blueprintExercises.blueprintId, id))
+    .orderBy(blueprintExercises.order)
 
   const exercisesWithSets = await Promise.all(
-    weRows.map(async (we) => {
-      const sets = await db.select().from(workoutSets).where(eq(workoutSets.workoutExerciseId, we.id)).orderBy(workoutSets.setNumber)
-      const [exercise] = await db.select().from(exercises).where(eq(exercises.id, we.exerciseId)).limit(1)
-      return { ...we, exercise: exercise ?? null, sets }
+    beRows.map(async (be) => {
+      const sets = await db
+        .select()
+        .from(blueprintSets)
+        .where(eq(blueprintSets.blueprintExerciseId, be.id))
+        .orderBy(blueprintSets.setNumber)
+      const [exercise] = await db.select().from(exercises).where(eq(exercises.id, be.exerciseId)).limit(1)
+      return { ...be, exercise: exercise ?? null, sets }
     }),
   )
 
-  return { ...workout, exercises: exercisesWithSets }
+  return { ...blueprint, exercises: exercisesWithSets }
 }
 
 // GET /v1/templates
@@ -31,11 +48,15 @@ templatesRoutes.get("/", async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const { limit, offset } = parsePagination(c)
 
-  const allRows = await db.select().from(workouts).where(and(eq(workouts.userId, userId), eq(workouts.status, "template"))).orderBy(workouts.name)
+  const allRows = await db
+    .select()
+    .from(workoutBlueprints)
+    .where(and(eq(workoutBlueprints.userId, userId), eq(workoutBlueprints.isProgramSource, false)))
+    .orderBy(workoutBlueprints.name)
   const total = allRows.length
   const page = allRows.slice(offset, offset + limit)
 
-  const results = await Promise.all(page.map((w) => loadTemplate(db, w.id)))
+  const results = await Promise.all(page.map((b) => loadTemplate(db, b.id)))
   return paginated(c, results.filter(Boolean), total, limit, offset)
 })
 
@@ -47,20 +68,20 @@ templatesRoutes.post("/", async (c) => {
   const input = createTemplateDto.parse(body)
 
   const templateId = crypto.randomUUID()
-  await db.insert(workouts).values({
+  await db.insert(workoutBlueprints).values({
     id: templateId,
     userId,
     name: input.name,
     description: input.description,
-    status: "template",
+    isProgramSource: false,
   })
 
   for (let i = 0; i < input.exercises.length; i++) {
     const ex = input.exercises[i]
-    const weId = crypto.randomUUID()
-    await db.insert(workoutExercises).values({
-      id: weId,
-      workoutId: templateId,
+    const beId = crypto.randomUUID()
+    await db.insert(blueprintExercises).values({
+      id: beId,
+      blueprintId: templateId,
       exerciseId: ex.exerciseId,
       order: ex.order ?? i,
       supersetGroup: ex.supersetGroup ?? null,
@@ -69,11 +90,13 @@ templatesRoutes.post("/", async (c) => {
     })
 
     const setsData: Array<{ setNumber: number; setType: string; weight?: number | null; reps?: number | null; rpe?: number | null }> =
-      ex.sets && ex.sets.length > 0 ? ex.sets : Array.from({ length: 3 }, (_, j) => ({ setNumber: j + 1, setType: "working" }))
+      ex.sets && ex.sets.length > 0
+        ? ex.sets
+        : Array.from({ length: 3 }, (_, j) => ({ setNumber: j + 1, setType: "working" }))
     for (const s of setsData) {
-      await db.insert(workoutSets).values({
+      await db.insert(blueprintSets).values({
         id: crypto.randomUUID(),
-        workoutExerciseId: weId,
+        blueprintExerciseId: beId,
         setNumber: s.setNumber,
         setType: s.setType || "working",
         weight: s.weight ?? null,
@@ -107,7 +130,17 @@ templatesRoutes.put("/:id", async (c) => {
   const body = await c.req.json()
   const input = updateTemplateDto.parse(body)
 
-  const [existing] = await db.select().from(workouts).where(and(eq(workouts.id, id), eq(workouts.userId, userId), eq(workouts.status, "template"))).limit(1)
+  const [existing] = await db
+    .select()
+    .from(workoutBlueprints)
+    .where(
+      and(
+        eq(workoutBlueprints.id, id),
+        eq(workoutBlueprints.userId, userId),
+        eq(workoutBlueprints.isProgramSource, false),
+      ),
+    )
+    .limit(1)
   if (!existing) return error(c, "not_found", "Template not found", 404)
 
   const updates: Record<string, unknown> = {}
@@ -115,17 +148,17 @@ templatesRoutes.put("/:id", async (c) => {
   if (input.description !== undefined) updates.description = input.description
 
   if (Object.keys(updates).length > 0) {
-    await db.update(workouts).set(updates).where(eq(workouts.id, id))
+    await db.update(workoutBlueprints).set(updates).where(eq(workoutBlueprints.id, id))
   }
 
   if (input.exercises) {
-    await db.delete(workoutExercises).where(eq(workoutExercises.workoutId, id))
+    await db.delete(blueprintExercises).where(eq(blueprintExercises.blueprintId, id))
     for (let i = 0; i < input.exercises.length; i++) {
       const ex = input.exercises[i]
-      const weId = crypto.randomUUID()
-      await db.insert(workoutExercises).values({
-        id: weId,
-        workoutId: id,
+      const beId = crypto.randomUUID()
+      await db.insert(blueprintExercises).values({
+        id: beId,
+        blueprintId: id,
         exerciseId: ex.exerciseId,
         order: ex.order ?? i,
         supersetGroup: ex.supersetGroup ?? null,
@@ -133,11 +166,13 @@ templatesRoutes.put("/:id", async (c) => {
         restSeconds: ex.restSeconds ?? null,
       })
       const setsData: Array<{ setNumber: number; setType: string; weight?: number | null; reps?: number | null; rpe?: number | null }> =
-      ex.sets && ex.sets.length > 0 ? ex.sets : Array.from({ length: 3 }, (_, j) => ({ setNumber: j + 1, setType: "working" }))
+        ex.sets && ex.sets.length > 0
+          ? ex.sets
+          : Array.from({ length: 3 }, (_, j) => ({ setNumber: j + 1, setType: "working" }))
       for (const s of setsData) {
-        await db.insert(workoutSets).values({
+        await db.insert(blueprintSets).values({
           id: crypto.randomUUID(),
-          workoutExerciseId: weId,
+          blueprintExerciseId: beId,
           setNumber: s.setNumber,
           setType: s.setType || "working",
           weight: s.weight ?? null,
@@ -158,9 +193,19 @@ templatesRoutes.delete("/:id", async (c) => {
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
 
-  const [existing] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, id), eq(workouts.userId, userId), eq(workouts.status, "template"))).limit(1)
+  const [existing] = await db
+    .select({ id: workoutBlueprints.id })
+    .from(workoutBlueprints)
+    .where(
+      and(
+        eq(workoutBlueprints.id, id),
+        eq(workoutBlueprints.userId, userId),
+        eq(workoutBlueprints.isProgramSource, false),
+      ),
+    )
+    .limit(1)
   if (!existing) return error(c, "not_found", "Template not found", 404)
 
-  await db.delete(workouts).where(eq(workouts.id, id))
+  await db.delete(workoutBlueprints).where(eq(workoutBlueprints.id, id))
   return noContent(c)
 })

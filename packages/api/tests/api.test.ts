@@ -460,7 +460,6 @@ describe("Templates", () => {
     })
     expect(status).toBe(201)
     expect(body.data.name).toBe("Test Template")
-    expect(body.data.status).toBe("template")
     expect(body.data.exercises.length).toBe(1)
     expect(body.data.exercises[0].sets.length).toBe(2)
     templateId = body.data.id
