@@ -86,7 +86,7 @@ export const workouts = pgTable("workouts", {
   durationSec: integer("duration_sec"),
   notes: text("notes").notNull().default(""),
   bodyweight: real("bodyweight"),
-  sourceWorkoutId: text("source_workout_id"),
+  sourceBlueprintId: text("source_blueprint_id").references(() => workoutBlueprints.id, { onDelete: "set null" }),
   workoutType: text("workout_type").notNull().default("strength"),
   programWorkoutId: text("program_workout_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -127,6 +127,52 @@ export const workoutSets = pgTable("workout_sets", {
   isBodyweight: boolean("is_bodyweight").notNull().default(false),
 }, (t) => [
   index("idx_ws_exercise").on(t.workoutExerciseId),
+])
+
+// ── Workout Blueprints (definitions — reusable templates + program-source rows) ──
+
+export const workoutBlueprints = pgTable("workout_blueprints", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  workoutType: text("workout_type").notNull().default("strength"),
+  isProgramSource: boolean("is_program_source").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_blueprints_user").on(t.userId),
+  index("idx_blueprints_user_kind").on(t.userId, t.isProgramSource),
+])
+
+export const blueprintExercises = pgTable("blueprint_exercises", {
+  id: text("id").primaryKey(),
+  blueprintId: text("blueprint_id").notNull().references(() => workoutBlueprints.id, { onDelete: "cascade" }),
+  exerciseId: text("exercise_id").notNull().references(() => exercises.id),
+  order: integer("order").notNull(),
+  supersetGroup: integer("superset_group"),
+  notes: text("notes").notNull().default(""),
+  isWarmup: boolean("is_warmup").notNull().default(false),
+  restSeconds: integer("rest_seconds"),
+  weightUnit: text("weight_unit").notNull().default("lbs"),
+  isBodyweight: boolean("is_bodyweight").notNull().default(false),
+  trackDuration: boolean("track_duration").notNull().default(false),
+}, (t) => [
+  index("idx_be_blueprint").on(t.blueprintId),
+])
+
+export const blueprintSets = pgTable("blueprint_sets", {
+  id: text("id").primaryKey(),
+  blueprintExerciseId: text("blueprint_exercise_id").notNull().references(() => blueprintExercises.id, { onDelete: "cascade" }),
+  setNumber: integer("set_number").notNull(),
+  setType: text("set_type").notNull().default("working"),
+  weight: real("weight"),
+  reps: integer("reps"),
+  rpe: real("rpe"),
+  rir: integer("rir"),
+  isBodyweight: boolean("is_bodyweight").notNull().default(false),
+}, (t) => [
+  index("idx_bs_exercise").on(t.blueprintExerciseId),
 ])
 
 // ── Personal Records ──
@@ -180,7 +226,7 @@ export const programs = pgTable("programs", {
 export const programWorkouts = pgTable("program_workouts", {
   id: text("id").primaryKey(),
   programId: text("program_id").notNull().references(() => programs.id, { onDelete: "cascade" }),
-  sourceWorkoutId: text("source_workout_id").references(() => workouts.id),
+  sourceBlueprintId: text("source_blueprint_id").references(() => workoutBlueprints.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   dayOfWeek: integer("day_of_week").notNull(),
   weekNumber: integer("week_number").notNull(),
