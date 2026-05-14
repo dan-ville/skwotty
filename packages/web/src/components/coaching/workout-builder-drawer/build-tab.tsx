@@ -42,7 +42,7 @@ export function BuildTab({
     toast("Workout saved", "success")
   }
 
-  if (!workout.sourceWorkoutId) {
+  if (!workout.sourceBlueprintId) {
     return (
       <div className="p-4 space-y-4">
         <p className="rounded-lg border border-red-900/50 bg-red-950/30 p-3 text-sm text-red-300">
@@ -64,9 +64,9 @@ export function BuildTab({
   return (
     <div className="space-y-3">
       <WorkoutBuilder
-        key={workout.sourceWorkoutId}
+        key={workout.sourceBlueprintId}
         mode="template"
-        workoutId={workout.sourceWorkoutId}
+        workoutId={workout.sourceBlueprintId}
         embedded
         onSave={handleSave}
       />
