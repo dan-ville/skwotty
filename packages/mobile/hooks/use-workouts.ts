@@ -14,7 +14,7 @@ export function useWorkouts() {
   });
 
   const create = useMutation({
-    mutationFn: (input?: { name?: string; sourceWorkoutId?: string }) =>
+    mutationFn: (input?: { name?: string; sourceBlueprintId?: string }) =>
       services.workouts.create(userId, {
         status: "in_progress",
         ...input,

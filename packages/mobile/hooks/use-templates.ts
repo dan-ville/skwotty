@@ -33,7 +33,7 @@ export function useTemplates() {
   const startWorkout = useMutation({
     mutationFn: (templateId: string) =>
       services.workouts.create(userId, {
-        sourceWorkoutId: templateId,
+        sourceBlueprintId: templateId,
         status: "in_progress",
       }),
     onSettled: () => {
