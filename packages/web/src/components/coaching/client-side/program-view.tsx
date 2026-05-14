@@ -1,0 +1,135 @@
+import { useMemo, useState } from "react"
+import { Link } from "@tanstack/react-router"
+import { Calendar, Users } from "lucide-react"
+import { useMyCoach, useProgramWorkouts } from "@/lib/api"
+import { currentWeekNumber } from "@/lib/coaching/current-week-number"
+import { WeekView } from "../program-calendar/week-view"
+import { WorkoutDetailDrawer } from "./workout-detail-drawer"
+
+export function ProgramView() {
+  const myCoach = useMyCoach()
+
+  if (myCoach.isLoading) {
+    return (
+      <div className="flex justify-center py-12">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    )
+  }
+
+  const program = myCoach.data?.program ?? null
+
+  if (!myCoach.data || !program) {
+    return (
+      <div className="mx-auto max-w-xl p-6 text-center">
+        <Users className="mx-auto mb-3 h-10 w-10 text-muted-foreground/30" />
+        <h1 className="text-xl font-semibold">No active program</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          You'll see your program here once your coach sets one up.
+        </p>
+        <Link
+          to="/coaching/my-coach"
+          className="mt-4 inline-flex items-center rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
+        >
+          Go to my coach
+        </Link>
+      </div>
+    )
+  }
+
+  return <ProgramViewInner program={program} />
+}
+
+function ProgramViewInner({
+  program,
+}: {
+  program: NonNullable<NonNullable<ReturnType<typeof useMyCoach>["data"]>["program"]>
+}) {
+  const pw = useProgramWorkouts(program.id)
+  const totalWeeks = Math.max(program.weeks, 1)
+
+  const defaultWeek = useMemo(
+    () => currentWeekNumber(program.startDate ?? null, totalWeeks, new Date()),
+    [program.startDate, totalWeeks],
+  )
+  const [weekNumber, setWeekNumber] = useState(defaultWeek)
+  const [openWorkoutId, setOpenWorkoutId] = useState<string | null>(null)
+  const [drawerCollapsed, setDrawerCollapsed] = useState(false)
+
+  const visibleWorkouts = pw.data.filter((w) => w.weekNumber === weekNumber)
+  const openWorkout = openWorkoutId ? pw.data.find((w) => w.id === openWorkoutId) ?? null : null
+  const drawerOpen = !!openWorkout
+
+  // Right padding = sidebar width + a 1.5rem gap (matches the page's md:p-6 padding)
+  const desktopSidebarWidth = drawerCollapsed
+    ? "md:pr-[4.5rem]"
+    : "md:pr-[29.5rem] lg:pr-[33.5rem]"
+
+  return (
+    <>
+      <div className={`space-y-5 p-4 md:p-6 ${desktopSidebarWidth}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="flex items-center gap-2 text-xl font-bold text-zinc-100">
+              <Calendar className="h-5 w-5 text-primary" />
+              {program.name}
+            </h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {totalWeeks} week{totalWeeks === 1 ? "" : "s"} · {pw.data.length} workout
+              {pw.data.length === 1 ? "" : "s"}
+            </p>
+          </div>
+        </div>
+
+        {pw.isLoading ? (
+          <div className="flex justify-center py-12">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          </div>
+        ) : pw.error ? (
+          <div className="rounded-lg border border-red-900/50 bg-red-950/30 p-4 text-sm text-red-300">
+            Could not load workouts: {pw.error.message}
+          </div>
+        ) : (
+          <WeekView
+            weekNumber={weekNumber}
+            totalWeeks={totalWeeks}
+            startDate={program.startDate ?? null}
+            workouts={visibleWorkouts}
+            onChangeWeek={setWeekNumber}
+            onOpenWorkout={(w) => {
+              setOpenWorkoutId(w.id)
+              setDrawerCollapsed(false)
+            }}
+            readOnly
+          />
+        )}
+      </div>
+
+      {/* Desktop: persistent right sidebar pinned to viewport edge */}
+      <aside
+        className={`fixed top-0 right-0 z-30 hidden h-svh md:flex ${
+          drawerCollapsed ? "w-12" : "w-[28rem] lg:w-[32rem]"
+        }`}
+      >
+        <WorkoutDetailDrawer
+          workout={openWorkout}
+          collapsed={drawerCollapsed}
+          onToggleCollapse={() => setDrawerCollapsed((v) => !v)}
+          onDeselect={() => setOpenWorkoutId(null)}
+        />
+      </aside>
+
+      {/* Mobile: slides in over the page (between TopBar and BottomNav) when a workout is selected */}
+      {drawerOpen ? (
+        <aside className="fixed inset-x-0 bottom-20 top-14 z-30 flex md:hidden">
+          <WorkoutDetailDrawer
+            workout={openWorkout}
+            collapsed={false}
+            onToggleCollapse={() => setDrawerCollapsed((v) => !v)}
+            onDeselect={() => setOpenWorkoutId(null)}
+          />
+        </aside>
+      ) : null}
+    </>
+  )
+}

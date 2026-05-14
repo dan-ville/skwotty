@@ -1,13 +1,20 @@
 import { useMemo, useState } from "react"
 import { CalendarPlus } from "lucide-react"
-import type { ClientDetail, ProgramWorkoutListItem } from "@/lib/api/types"
+import type { ClientDetail } from "@/lib/api/types"
 import { useProgramWorkouts } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { currentWeekNumber } from "@/lib/coaching/current-week-number"
 import { WeekView } from "./week-view"
-import { WorkoutBuilderDrawer } from "../workout-builder-drawer"
 
-export function ProgramCalendar({ detail }: { detail: ClientDetail }) {
+export function ProgramCalendar({
+  detail,
+  selectedWorkoutId,
+  onSelectWorkout,
+}: {
+  detail: ClientDetail
+  selectedWorkoutId: string | null
+  onSelectWorkout: (id: string | null) => void
+}) {
   const program = detail.program
 
   if (!program) {
@@ -18,13 +25,23 @@ export function ProgramCalendar({ detail }: { detail: ClientDetail }) {
     )
   }
 
-  return <ProgramCalendarInner program={program} />
+  return (
+    <ProgramCalendarInner
+      program={program}
+      selectedWorkoutId={selectedWorkoutId}
+      onSelectWorkout={onSelectWorkout}
+    />
+  )
 }
 
 function ProgramCalendarInner({
   program,
+  selectedWorkoutId: _selectedWorkoutId,
+  onSelectWorkout,
 }: {
   program: NonNullable<ClientDetail["program"]>
+  selectedWorkoutId: string | null
+  onSelectWorkout: (id: string | null) => void
 }) {
   const { toast } = useToast()
   const pw = useProgramWorkouts(program.id)
@@ -35,11 +52,8 @@ function ProgramCalendarInner({
     [program.startDate, totalWeeks],
   )
   const [weekNumber, setWeekNumber] = useState(defaultWeek)
-  const [openWorkoutId, setOpenWorkoutId] = useState<string | null>(null)
 
   const visibleWorkouts = pw.data.filter((w) => w.weekNumber === weekNumber)
-  const openWorkout: ProgramWorkoutListItem | null =
-    openWorkoutId ? pw.data.find((w) => w.id === openWorkoutId) ?? null : null
 
   function handleAdd(dayOfWeek: number) {
     pw.create.mutate(
@@ -52,9 +66,7 @@ function ProgramCalendarInner({
       },
       {
         onSuccess: ({ programWorkout }) => {
-          // Server returns { programWorkout: { id, name, sourceBlueprintId, ... } }
-          // (same shape consumed by the deleted AddProgramWorkoutModal).
-          setOpenWorkoutId(programWorkout.id)
+          onSelectWorkout(programWorkout.id)
         },
         onError: (e) => toast(`Could not add workout: ${e.message}`, "error"),
       },
@@ -105,16 +117,10 @@ function ProgramCalendarInner({
           startDate={program.startDate ?? null}
           workouts={visibleWorkouts}
           onChangeWeek={setWeekNumber}
-          onOpenWorkout={(w) => setOpenWorkoutId(w.id)}
+          onOpenWorkout={(w) => onSelectWorkout(w.id)}
           onAddWorkout={handleAdd}
         />
       )}
-
-      <WorkoutBuilderDrawer
-        workout={openWorkout}
-        programId={program.id}
-        onClose={() => setOpenWorkoutId(null)}
-      />
     </div>
   )
 }

@@ -17,14 +17,26 @@ export function DayCard({
   workout,
   onOpen,
   onAdd,
+  readOnly = false,
 }: {
   dayOfWeek: number
   date: Date | null
   workout: ProgramWorkoutListItem | null
   onOpen: (workout: ProgramWorkoutListItem) => void
-  onAdd: () => void
+  onAdd?: () => void
+  readOnly?: boolean
 }) {
   if (!workout) {
+    if (readOnly) {
+      return (
+        <div className="flex h-32 w-full flex-col items-start justify-between rounded-xl border border-dashed border-zinc-800 bg-zinc-950/40 p-3 text-left">
+          <span className="text-xs font-medium text-muted-foreground">
+            {formatDateLabel(date, dayOfWeek)}
+          </span>
+          <span className="text-xs italic text-zinc-600">Rest day</span>
+        </div>
+      )
+    }
     return (
       <button
         onClick={onAdd}

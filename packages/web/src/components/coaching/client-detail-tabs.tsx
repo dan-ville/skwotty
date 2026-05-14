@@ -20,10 +20,14 @@ export function ClientDetailTabs({
   detail,
   tab,
   onTabChange,
+  selectedWorkoutId,
+  onSelectWorkout,
 }: {
   detail: ClientDetail
   tab: TabKey
   onTabChange: (next: TabKey) => void
+  selectedWorkoutId: string | null
+  onSelectWorkout: (id: string | null) => void
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTabChange(v as TabKey)} className="mt-6">
@@ -34,7 +38,11 @@ export function ClientDetailTabs({
       </TabsList>
 
       <TabsContent value="program" className="mt-4">
-        <ProgramTab detail={detail} />
+        <ProgramTab
+          detail={detail}
+          selectedWorkoutId={selectedWorkoutId}
+          onSelectWorkout={onSelectWorkout}
+        />
       </TabsContent>
       <TabsContent value="progress" className="mt-4">
         <ProgressTab />

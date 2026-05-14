@@ -11,6 +11,7 @@ export function WeekView({
   onChangeWeek,
   onOpenWorkout,
   onAddWorkout,
+  readOnly = false,
 }: {
   weekNumber: number
   totalWeeks: number
@@ -18,7 +19,8 @@ export function WeekView({
   workouts: ProgramWorkoutListItem[]
   onChangeWeek: (week: number) => void
   onOpenWorkout: (workout: ProgramWorkoutListItem) => void
-  onAddWorkout: (dayOfWeek: number) => void
+  onAddWorkout?: (dayOfWeek: number) => void
+  readOnly?: boolean
 }) {
   const dates = weekDateRange(startDate, weekNumber)
   // Sort by dayOfWeek so the first-found workout per day wins (multiple-per-day is allowed but rare; later ones are dropped in this view)
@@ -69,7 +71,8 @@ export function WeekView({
             date={dates[dayOfWeek]}
             workout={byDay.get(dayOfWeek) ?? null}
             onOpen={onOpenWorkout}
-            onAdd={() => onAddWorkout(dayOfWeek)}
+            onAdd={onAddWorkout ? () => onAddWorkout(dayOfWeek) : undefined}
+            readOnly={readOnly}
           />
         ))}
       </div>
