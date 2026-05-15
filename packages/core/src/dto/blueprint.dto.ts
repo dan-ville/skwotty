@@ -8,6 +8,7 @@ export const BlueprintSetSchema = z.object({
   reps: z.number().int().nullable(),
   rpe: z.number().nullable(),
   rir: z.number().int().nullable(),
+  prescribedPct1rm: z.number().nullable(),
   isBodyweight: z.boolean(),
 })
 export type BlueprintSet = z.infer<typeof BlueprintSetSchema>
@@ -69,6 +70,7 @@ export const CreateBlueprintInputSchema = z.object({
       reps: z.number().int().nullable().optional(),
       rpe: z.number().nullable().optional(),
       rir: z.number().int().nullable().optional(),
+      prescribedPct1rm: z.number().min(0).max(200).nullable().optional(),
       isBodyweight: z.boolean().optional(),
     })),
   })),

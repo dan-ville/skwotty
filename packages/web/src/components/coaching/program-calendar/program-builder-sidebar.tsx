@@ -1,5 +1,6 @@
 import { useProgramWorkouts } from "@/lib/api"
 import { Drawer, DrawerContent } from "@/components/ui/drawer"
+import { useIsBelowLg } from "@/hooks/use-mobile"
 import { WorkoutBuilderDrawer } from "../workout-builder-drawer"
 
 // Page-level wrapper for the workout-builder panel.
@@ -25,6 +26,10 @@ export function ProgramBuilderSidebar({
   const workout = selectedWorkoutId
     ? pw.data.find((w) => w.id === selectedWorkoutId) ?? null
     : null
+  // The vaul Drawer renders a full-viewport overlay that ignores responsive
+  // utility classes, so we must conditionally mount the entire Drawer tree —
+  // gating only DrawerContent leaves the scrim covering lg+ users.
+  const isBelowLg = useIsBelowLg()
 
   return (
     <>
@@ -44,26 +49,28 @@ export function ProgramBuilderSidebar({
       </aside>
 
       {/* Below lg: bottom-up Drawer. Only mounts the contents when a workout is selected. */}
-      <Drawer
-        open={!!workout}
-        onOpenChange={(open) => {
-          if (!open) onDeselect()
-        }}
-      >
-        <DrawerContent className="lg:hidden">
-          {workout ? (
-            <div className="flex h-[85vh] flex-col">
-              <WorkoutBuilderDrawer
-                workout={workout}
-                programId={programId}
-                collapsed={false}
-                onToggleCollapse={onToggleCollapse}
-                onDeselect={onDeselect}
-              />
-            </div>
-          ) : null}
-        </DrawerContent>
-      </Drawer>
+      {isBelowLg ? (
+        <Drawer
+          open={!!workout}
+          onOpenChange={(open) => {
+            if (!open) onDeselect()
+          }}
+        >
+          <DrawerContent>
+            {workout ? (
+              <div className="flex h-[85vh] flex-col">
+                <WorkoutBuilderDrawer
+                  workout={workout}
+                  programId={programId}
+                  collapsed={false}
+                  onToggleCollapse={onToggleCollapse}
+                  onDeselect={onDeselect}
+                />
+              </div>
+            ) : null}
+          </DrawerContent>
+        </Drawer>
+      ) : null}
     </>
   )
 }

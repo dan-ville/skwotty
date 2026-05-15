@@ -134,6 +134,7 @@ function adaptSet(raw: any): SetData {
     reps: raw.reps,
     rpe: raw.rpe,
     rir: raw.rir,
+    prescribedPct1rm: raw.prescribedPct1rm ?? null,
     durationSec: raw.durationSec ?? null,
     completed: !!raw.completed,
     isBodyweight: !!raw.isBodyweight,
@@ -217,6 +218,7 @@ function adaptBlueprintSet(raw: any): BlueprintSet {
     reps: raw.reps ?? null,
     rpe: raw.rpe ?? null,
     rir: raw.rir ?? null,
+    prescribedPct1rm: raw.prescribedPct1rm ?? null,
     isBodyweight: !!raw.isBodyweight,
   }
 }
@@ -460,6 +462,19 @@ export function createRemoteServices() {
         body: JSON.stringify(data),
       })
       return adaptUserSettings(result)
+    },
+    async getOneRepMaxes(exerciseIds?: string[]): Promise<import("./api/types").OneRepMaxEntry[]> {
+      const q = exerciseIds && exerciseIds.length > 0 ? `?exerciseIds=${exerciseIds.map(encodeURIComponent).join(",")}` : ""
+      return apiFetch<import("./api/types").OneRepMaxEntry[]>(`/v1/me/one-rep-maxes${q}`)
+    },
+    async setOneRepMax(exerciseId: string, weight: number): Promise<import("./api/types").OneRepMaxEntry> {
+      return apiFetch<import("./api/types").OneRepMaxEntry>(`/v1/me/one-rep-maxes/${exerciseId}`, {
+        method: "PUT",
+        body: JSON.stringify({ weight }),
+      })
+    },
+    async deleteOneRepMax(exerciseId: string): Promise<void> {
+      await apiFetch<void>(`/v1/me/one-rep-maxes/${exerciseId}`, { method: "DELETE" })
     },
   }
 

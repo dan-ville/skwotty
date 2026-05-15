@@ -12,6 +12,11 @@ import {
   type PreviousSetData,
 } from "@/lib/api"
 
+// Rounds a weight to the nearest gym-friendly increment (2.5 lb / kg).
+function roundToNearest(value: number, step = 2.5): number {
+  return Math.round(value / step) * step
+}
+
 export function LiveSetRow({
   set,
   exerciseId,
@@ -23,6 +28,7 @@ export function LiveSetRow({
   isBodyweight,
   trackDuration,
   weightUnit,
+  oneRepMax,
 }: {
   set: SetData
   exerciseId: string
@@ -34,6 +40,7 @@ export function LiveSetRow({
   isBodyweight: boolean
   trackDuration?: boolean
   weightUnit: string
+  oneRepMax?: number | null
 }) {
   const { toast } = useToast()
   const [weight, setWeight] = useState(set.weight ?? 0)
@@ -91,29 +98,46 @@ export function LiveSetRow({
       <span className="text-center text-xs font-mono text-muted-foreground cursor-grab active:cursor-grabbing">
         {set.setNumber}
       </span>
-      {!isBodyweight && (
-        <input
-          type="number"
-          value={weight || ""}
-          onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
-          onBlur={() => {
-            if (weight !== set.weight)
-              updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-          className={cn(
-            "h-8 w-full rounded border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
-            set.completed ? "border-success/30" : "border-border",
-          )}
-          placeholder={
-            previousSet?.weight != null
-              ? String(previousSet.weight)
-              : weightUnit
-          }
-          min={0}
-          step={0.5}
-        />
-      )}
+      {!isBodyweight && (() => {
+        const hintWeight =
+          set.prescribedPct1rm != null && oneRepMax != null
+            ? roundToNearest((oneRepMax * set.prescribedPct1rm) / 100, 2.5)
+            : null
+        const placeholder = hintWeight != null
+          ? String(hintWeight)
+          : previousSet?.weight != null
+            ? String(previousSet.weight)
+            : weightUnit
+        return (
+          <div className="relative w-full">
+            <input
+              type="number"
+              value={weight || ""}
+              onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
+              onBlur={() => {
+                if (weight !== set.weight)
+                  updateSet.mutate({ exerciseId, setId: set.id, data: { weight } })
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className={cn(
+                "h-8 w-full rounded border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary",
+                set.completed ? "border-success/30" : set.prescribedPct1rm != null ? "border-primary/40" : "border-border",
+              )}
+              placeholder={placeholder}
+              min={0}
+              step={0.5}
+            />
+            {set.prescribedPct1rm != null ? (
+              <span
+                className="pointer-events-none absolute -top-1.5 right-1 rounded bg-primary/15 px-1 py-px text-[9px] font-semibold text-primary"
+                title={oneRepMax != null ? `${set.prescribedPct1rm}% of ${oneRepMax} ${weightUnit}` : "Set your 1RM to see suggested weight"}
+              >
+                {set.prescribedPct1rm}%
+              </span>
+            ) : null}
+          </div>
+        )
+      })()}
       {trackDuration ? (
         <input
           type="number"

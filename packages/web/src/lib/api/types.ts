@@ -12,6 +12,7 @@ export type SetData = {
   reps: number | null;
   rpe: number | null;
   rir: number | null;
+  prescribedPct1rm: number | null;
   durationSec: number | null;
   completed: boolean;
   isBodyweight: boolean;
@@ -95,6 +96,7 @@ export type BlueprintSet = {
   reps: number | null;
   rpe: number | null;
   rir: number | null;
+  prescribedPct1rm: number | null;
   isBodyweight: boolean;
 };
 
@@ -155,6 +157,7 @@ export type CreateBlueprintInput = {
       reps?: number | null;
       rpe?: number | null;
       rir?: number | null;
+      prescribedPct1rm?: number | null;
       isBodyweight?: boolean;
     }[];
   }[];
@@ -328,6 +331,7 @@ export type ProgramWorkoutSet = {
   weight: number | null;
   reps: number | null;
   rpe: number | null;
+  prescribedPct1rm: number | null;
   isBodyweight: boolean;
 };
 
@@ -413,6 +417,13 @@ export type AnalyticsData = {
 
 // ── User domain ──
 
+export type OneRepMaxEntry = {
+  exerciseId: string;
+  weight: number;
+  source: "manual" | "estimated_1rm" | "max_weight";
+  updatedAt?: string;
+};
+
 export type UserSettings = {
   id: string;
   name: string | null;
@@ -432,7 +443,7 @@ export type UserSettings = {
 // ── Mutation input types ──
 
 export type UpdateSetInput = Partial<
-  Pick<SetData, "weight" | "reps" | "rpe" | "rir" | "durationSec" | "completed" | "setType">
+  Pick<SetData, "weight" | "reps" | "rpe" | "rir" | "prescribedPct1rm" | "durationSec" | "completed" | "setType">
 >;
 
 export type AddSetInput = {
@@ -442,6 +453,7 @@ export type AddSetInput = {
   weight?: number | null;
   reps?: number | null;
   rpe?: number | null;
+  prescribedPct1rm?: number | null;
 };
 
 export type AddExerciseInput = {

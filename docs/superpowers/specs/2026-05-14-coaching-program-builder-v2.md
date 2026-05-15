@@ -117,9 +117,19 @@ Bonus (not in original v2 spec but completed in same session):
 
 Remaining:
 
-6. ⏳ **%1RM prescription per set.** Biggest remaining piece. Schema change on `blueprint_sets`, builder UI for per-set toggle (absolute vs %), hybrid 1RM source (manual override per exercise + auto-derive from `personal_records` heaviest single or Epley estimate), live-workout render of the prescribed %. See [[feedback-coaching-percent-1rm]].
+6. ✅ **%1RM prescription per set.** Landed end-to-end in one slice:
+   - Schema: `prescribed_pct_1rm` (real, nullable) added to `blueprint_sets` and `workout_sets`; new `user_one_rep_maxes(user_id, exercise_id, weight, updated_at)` table with composite PK. Migration `0003_true_night_nurse.sql`.
+   - Core DTOs widened (`BlueprintSetSchema`, `programWorkoutSetDto`, `setInputSchema`, `addSetDto`, `updateSetDto`).
+   - API routes: blueprints/workouts/coaching round-trip the new column. Clone-from-blueprint flow copies the prescribed % into the live `workout_sets`. New endpoints under `/v1/me/one-rep-maxes` (GET list / GET by exerciseIds / PUT upsert / DELETE) with batched resolver in `packages/api/src/lib/one-rep-max.ts` (prefers manual override, falls back to `estimated_1rm` then `max_weight` PRs).
+   - Coach builder UI: per-set `%` toggle in `batch-set-rows.tsx`. Mode flip clears the other field; visual cue via primary-tinted border.
+   - Day-card / client drawer: `formatSetsForDisplay` now renders "75% × 8" (or "75-85% × 8" / "75% × 8-12" when ranges vary) when every working set is %-prescribed. Client workout-detail-drawer summary uses the same helper.
+   - Live workout: `LiveSetRow` + `MobileSetRow` show a small `75%` badge over the weight input when prescribed, and pre-fill the placeholder with a 2.5-lb-rounded suggested weight derived from `useOneRepMaxes`. No 1RM on file → badge still shown, hint missing (client enters manually).
 7. ⏳ **By Block view mode.** Depends on schema decision — user prefers a simple `program.blocks` JSONB array of `{ name, programWorkoutIds }` rather than a normalized table. See [[feedback-coaching-calendar-view-modes]].
 8. ⏳ **(Separate branch) Unified WorkoutBuilder.** Live workout, template editor, and coach drawer Build tab currently diverge. User flagged this as its own branch. See [[feedback-coaching-unified-builder]].
+
+Open follow-ups under §6 (not blocking):
+- No settings UI to enter the manual 1RM yet (the PUT endpoint exists). A `/profile` → "One-rep maxes" page would round out the hybrid source.
+- The `prod` Neon DB needs `pnpm --filter @skwotty/api db:push` (or the new migration applied via `drizzle-kit migrate`) before the deployed API can write the new column. Local tests run against the deployed worker so they did not exercise the new path.
 
 ## Acceptance signal
 

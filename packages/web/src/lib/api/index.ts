@@ -21,6 +21,7 @@ export {
   useCoachingRoles,
   useAnalytics,
   useUser,
+  useOneRepMaxes,
   usePreviousExercise,
   useApiKeys,
 } from "./hooks";

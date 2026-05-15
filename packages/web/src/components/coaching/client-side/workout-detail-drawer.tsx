@@ -4,6 +4,7 @@ import { CalendarRange, ChevronLeft, ChevronRight, Loader2, Play, StickyNote, X 
 import type { ProgramWorkoutListItem } from "@/lib/api/types"
 import { useMyCoach } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
+import { formatSetsForDisplay } from "@/lib/coaching/format-sets"
 import { WorkoutTypeBadge } from "../shared/workout-type-badge"
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -148,6 +149,7 @@ export function WorkoutDetailDrawer({
               ) : (
                 <ul className="space-y-2">
                   {exercises.map((ex, i) => {
+                    const summary = formatSetsForDisplay(ex.sets ?? [])
                     const setCount = ex.sets?.length ?? 0
                     return (
                       <li
@@ -163,8 +165,8 @@ export function WorkoutDetailDrawer({
                             <p className="text-[11px] text-zinc-500">{ex.exercise.primaryMuscles}</p>
                           ) : null}
                         </div>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {setCount} set{setCount === 1 ? "" : "s"}
+                        <span className="shrink-0 font-mono text-xs text-zinc-400">
+                          {summary || `${setCount} set${setCount === 1 ? "" : "s"}`}
                         </span>
                       </li>
                     )

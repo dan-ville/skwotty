@@ -38,6 +38,7 @@ export const programWorkoutSetDto = z.object({
   reps: z.number().int().nullable().optional(),
   rpe: z.number().nullable().optional(),
   rir: z.number().int().nullable().optional(),
+  prescribedPct1rm: z.number().min(0).max(200).nullable().optional(),
   durationSec: z.number().int().nullable().optional(),
   isBodyweight: z.boolean().default(false),
 })

@@ -26,7 +26,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
-import { useWorkout, usePreviousExercise, type WorkoutExerciseData } from "@/lib/api"
+import { useWorkout, usePreviousExercise, useOneRepMaxes, type WorkoutExerciseData } from "@/lib/api"
 import { supersetColors } from "../constants"
 import { LiveSetRow } from "./live-set-row"
 import { LiveExerciseSettingsPanel } from "./live-exercise-settings"
@@ -55,6 +55,9 @@ export function LiveExerciseCard({
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
   const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
+  const hasPrescribedPct = exercise.sets.some((s) => s.prescribedPct1rm != null)
+  const { map: oneRepMaxMap } = useOneRepMaxes(hasPrescribedPct ? [exercise.exercise.id] : undefined)
+  const oneRepMax = oneRepMaxMap.get(exercise.exercise.id)?.weight ?? null
   const completedCount = exercise.sets.filter((s) => s.completed).length
 
   const setSensors = useSensors(
@@ -240,6 +243,7 @@ export function LiveExerciseCard({
                     isBodyweight={exercise.isBodyweight}
                     trackDuration={exercise.trackDuration}
                     weightUnit={exercise.weightUnit ?? "lbs"}
+                    oneRepMax={oneRepMax}
                     onComplete={() => onStartRest(exercise.restSeconds)}
                     onDelete={() =>
                       deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })

@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { queryKeys } from "../keys";
 import { api } from "../client";
-import type { UserSettings } from "../types";
+import type { UserSettings, OneRepMaxEntry } from "../types";
 
 export function useUser() {
   const queryClient = useQueryClient();
@@ -25,4 +26,28 @@ export function useUser() {
     error: query.error,
     updateSettings,
   };
+}
+
+// Resolves the user's active 1RM per exercise (manual override + auto-derive).
+// Returns a Map<exerciseId, OneRepMaxEntry> for cheap lookup in render code.
+// When `exerciseIds` is empty or undefined, the query is disabled.
+export function useOneRepMaxes(exerciseIds: string[] | undefined) {
+  const sorted = useMemo(
+    () => (exerciseIds && exerciseIds.length > 0 ? [...exerciseIds].sort() : []),
+    [exerciseIds],
+  );
+  const query = useQuery<OneRepMaxEntry[]>({
+    queryKey: queryKeys.user.oneRepMaxes(sorted),
+    queryFn: () => api.user.getOneRepMaxes(sorted),
+    enabled: sorted.length > 0,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const map = useMemo(() => {
+    const m = new Map<string, OneRepMaxEntry>();
+    for (const entry of query.data ?? []) m.set(entry.exerciseId, entry);
+    return m;
+  }, [query.data]);
+
+  return { map, isLoading: query.isLoading, error: query.error };
 }

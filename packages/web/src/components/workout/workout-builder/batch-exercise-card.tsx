@@ -23,12 +23,14 @@ export function BatchExerciseCard({
   onRemove,
   onDuplicate,
   onToggleSuperset,
+  defaultToPercent = false,
 }: {
   index: number
   item: WorkoutBuilderFormData["exercises"][number]
   onRemove: () => void
   onDuplicate: () => void
   onToggleSuperset: () => void
+  defaultToPercent?: boolean
 }) {
   const { register, watch, setValue } = useFormContext<WorkoutBuilderFormData>()
   const [showSettings, setShowSettings] = useState(false)
@@ -198,6 +200,7 @@ export function BatchExerciseCard({
           exerciseIndex={index}
           isBodyweight={item.isBodyweight}
           weightUnit={item.weightUnit ?? "lbs"}
+          defaultToPercent={defaultToPercent}
         />
       </div>
     </div>

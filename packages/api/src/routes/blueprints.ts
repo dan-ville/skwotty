@@ -85,6 +85,7 @@ blueprintsRoutes.post("/", async (c) => {
       reps?: number | null
       rpe?: number | null
       rir?: number | null
+      prescribedPct1rm?: number | null
       isBodyweight?: boolean
     }> = ex.sets && ex.sets.length > 0
       ? ex.sets
@@ -99,6 +100,7 @@ blueprintsRoutes.post("/", async (c) => {
         reps: s.reps ?? null,
         rpe: s.rpe ?? null,
         rir: s.rir ?? null,
+        prescribedPct1rm: s.prescribedPct1rm ?? null,
         isBodyweight: s.isBodyweight ?? false,
       })
     }
@@ -171,6 +173,7 @@ blueprintsRoutes.put("/:id", async (c) => {
         reps?: number | null
         rpe?: number | null
         rir?: number | null
+        prescribedPct1rm?: number | null
         isBodyweight?: boolean
       }> = ex.sets && ex.sets.length > 0
         ? ex.sets
@@ -185,6 +188,7 @@ blueprintsRoutes.put("/:id", async (c) => {
           reps: s.reps ?? null,
           rpe: s.rpe ?? null,
           rir: s.rir ?? null,
+          prescribedPct1rm: s.prescribedPct1rm ?? null,
           isBodyweight: s.isBodyweight ?? false,
         })
       }

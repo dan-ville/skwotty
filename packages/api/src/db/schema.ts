@@ -121,6 +121,10 @@ export const workoutSets = pgTable("workout_sets", {
   reps: integer("reps"),
   rpe: real("rpe"),
   rir: integer("rir"),
+  // Copied from the source blueprint when the workout is seeded from one.
+  // Live-workout UI renders "x% × reps" alongside the actual weight input;
+  // the absolute `weight` column still records what the client actually lifted.
+  prescribedPct1rm: real("prescribed_pct_1rm"),
   completed: boolean("completed").notNull().default(false),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   durationSec: integer("duration_sec"),
@@ -170,9 +174,27 @@ export const blueprintSets = pgTable("blueprint_sets", {
   reps: integer("reps"),
   rpe: real("rpe"),
   rir: integer("rir"),
+  // When non-null, the coach is prescribing intensity as % of the client's 1RM
+  // rather than an absolute weight. Render path prefers this over `weight`.
+  prescribedPct1rm: real("prescribed_pct_1rm"),
   isBodyweight: boolean("is_bodyweight").notNull().default(false),
 }, (t) => [
   index("idx_bs_exercise").on(t.blueprintExerciseId),
+])
+
+// ── 1RM (manual override per exercise) ──
+// When set, takes precedence over the auto-derived 1RM from personal_records.
+// Used to convert prescribed `prescribed_pct_1rm` into an actual-weight hint
+// in the live-workout flow.
+
+export const userOneRepMaxes = pgTable("user_one_rep_maxes", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  exerciseId: text("exercise_id").notNull().references(() => exercises.id, { onDelete: "cascade" }),
+  weight: real("weight").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.userId, t.exerciseId] }),
+  index("idx_user_1rm_user").on(t.userId),
 ])
 
 // ── Personal Records ──

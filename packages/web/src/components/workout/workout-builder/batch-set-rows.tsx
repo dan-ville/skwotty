@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { Plus, Copy, X } from "lucide-react"
+import { Plus, Copy, X, Percent } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { v4 as uuid } from "uuid"
 import { RpePickerCompact } from "../rpe-picker"
@@ -25,10 +25,12 @@ export function BatchSetRows({
   exerciseIndex,
   isBodyweight,
   weightUnit = "lbs",
+  defaultToPercent = false,
 }: {
   exerciseIndex: number
   isBodyweight: boolean
   weightUnit?: string
+  defaultToPercent?: boolean
 }) {
   const { control, watch, setValue } = useFormContext<WorkoutBuilderFormData>()
   const { fields, append, remove, insert, move } = useFieldArray({
@@ -37,6 +39,11 @@ export function BatchSetRows({
   })
 
   const sets = watch(`exercises.${exerciseIndex}.sets`)
+  // Swap the column header when every working set is %-prescribed. Mixed mode
+  // (some %, some absolute) keeps the weight-unit label since the unit still
+  // applies to the non-% rows.
+  const workingSets = sets?.filter((s) => s.setType !== "warmup") ?? []
+  const allPercent = workingSets.length > 0 && workingSets.every((s) => s.prescribedPct1rm != null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -53,6 +60,7 @@ export function BatchSetRows({
       weight: current.weight,
       reps: current.reps,
       rpe: current.rpe,
+      prescribedPct1rm: current.prescribedPct1rm,
     })
   }
 
@@ -77,16 +85,24 @@ export function BatchSetRows({
           "grid items-center gap-1.5 px-1 mb-1",
           isBodyweight
             ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2rem_2rem]"
-            : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_2rem]",
+            : "grid-cols-[2rem_minmax(0,1fr)_1.5rem_minmax(0,1fr)_3rem_2rem_2rem]",
         )}
       >
         <span className="text-[10px] font-medium text-muted-foreground text-center">
           Set
         </span>
         {!isBodyweight && (
-          <span className="text-[10px] font-medium text-muted-foreground text-center">
-            {weightUnit === "kg" ? "kg" : "lbs"}
-          </span>
+          <>
+            <span
+              className={cn(
+                "text-[10px] font-medium text-center",
+                allPercent ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              {allPercent ? "% of 1RM" : weightUnit === "kg" ? "kg" : "lbs"}
+            </span>
+            <span />
+          </>
         )}
         <span className="text-[10px] font-medium text-muted-foreground text-center">
           Reps
@@ -137,6 +153,7 @@ export function BatchSetRows({
             weight: null,
             reps: null,
             rpe: null,
+            prescribedPct1rm: defaultToPercent ? 75 : null,
           })
         }
         className="mt-1.5 flex h-8 w-full items-center justify-center gap-1 rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
@@ -162,12 +179,23 @@ function SortableBatchSetRow({
   setIndex: number
   exerciseIndex: number
   isBodyweight: boolean
-  set: { weight: number | null; reps: number | null; rpe: number | null }
+  set: { weight: number | null; reps: number | null; rpe: number | null; prescribedPct1rm: number | null }
   onDuplicate: () => void
   onRemove: () => void
   canRemove: boolean
 }) {
   const { setValue } = useFormContext<WorkoutBuilderFormData>()
+  const isPercentMode = set.prescribedPct1rm !== null
+
+  function togglePercentMode() {
+    if (isPercentMode) {
+      setValue(`exercises.${exerciseIndex}.sets.${setIndex}.prescribedPct1rm`, null, { shouldDirty: true })
+    } else {
+      // Switching to % erases the absolute weight; the value the client lifts is filled at workout time.
+      setValue(`exercises.${exerciseIndex}.sets.${setIndex}.weight`, null, { shouldDirty: true })
+      setValue(`exercises.${exerciseIndex}.sets.${setIndex}.prescribedPct1rm`, 75, { shouldDirty: true })
+    }
+  }
   const {
     attributes,
     listeners,
@@ -192,7 +220,7 @@ function SortableBatchSetRow({
         "grid items-center gap-1.5 px-1 py-1 rounded-lg touch-none",
         isBodyweight
           ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2rem_2rem]"
-          : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_2rem]",
+          : "grid-cols-[2rem_minmax(0,1fr)_1.5rem_minmax(0,1fr)_3rem_2rem_2rem]",
         isDragging && "z-50 opacity-50 bg-secondary",
       )}
     >
@@ -200,23 +228,46 @@ function SortableBatchSetRow({
         {setIndex + 1}
       </span>
       {!isBodyweight && (
-        <input
-          type="number"
-          value={set.weight ?? ""}
-          onChange={(e) => {
-            const val =
-              e.target.value === "" ? null : Number(e.target.value)
-            setValue(
-              `exercises.${exerciseIndex}.sets.${setIndex}.weight`,
-              val,
-              { shouldDirty: true },
-            )
-          }}
-          className="h-8 w-full rounded border border-border bg-secondary px-2 text-center font-mono text-sm outline-none focus:border-primary"
-          placeholder="—"
-          min={0}
-          step={0.5}
-        />
+        <>
+          <input
+            type="number"
+            value={isPercentMode ? (set.prescribedPct1rm ?? "") : (set.weight ?? "")}
+            onChange={(e) => {
+              const val = e.target.value === "" ? null : Number(e.target.value)
+              const field = isPercentMode ? "prescribedPct1rm" : "weight"
+              setValue(
+                `exercises.${exerciseIndex}.sets.${setIndex}.${field}`,
+                val,
+                { shouldDirty: true },
+              )
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            className={cn(
+              "h-8 w-full rounded border bg-secondary px-2 text-center font-mono text-sm outline-none",
+              isPercentMode
+                ? "border-primary/60 text-primary focus:border-primary"
+                : "border-border focus:border-primary",
+            )}
+            placeholder={isPercentMode ? "%" : "—"}
+            min={0}
+            max={isPercentMode ? 200 : undefined}
+            step={isPercentMode ? 1 : 0.5}
+          />
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); togglePercentMode() }}
+            onPointerDown={(e) => e.stopPropagation()}
+            title={isPercentMode ? "Switch to absolute weight" : "Prescribe as % of 1RM"}
+            className={cn(
+              "flex h-7 w-6 items-center justify-center rounded text-[10px] font-semibold transition-colors",
+              isPercentMode
+                ? "bg-primary/15 text-primary"
+                : "text-muted-foreground/50 hover:text-primary",
+            )}
+          >
+            <Percent className="h-3 w-3" />
+          </button>
+        </>
       )}
       <input
         type="number"

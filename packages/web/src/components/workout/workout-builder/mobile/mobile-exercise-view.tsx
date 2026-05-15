@@ -20,6 +20,7 @@ import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
   usePreviousExercise,
+  useOneRepMaxes,
   type WorkoutExerciseData,
 } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -47,6 +48,9 @@ export function MobileExerciseView({
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
   const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
+  const hasPrescribedPct = exercise.sets.some((s) => s.prescribedPct1rm != null)
+  const { map: oneRepMaxMap } = useOneRepMaxes(hasPrescribedPct ? [exercise.exercise.id] : undefined)
+  const oneRepMax = oneRepMaxMap.get(exercise.exercise.id)?.weight ?? null
   const completedCount = exercise.sets.filter((s) => s.completed).length
 
   const {
@@ -199,6 +203,7 @@ export function MobileExerciseView({
                 isBodyweight={exercise.isBodyweight}
                 trackDuration={exercise.trackDuration}
                 weightUnit={exercise.weightUnit ?? "lbs"}
+                oneRepMax={oneRepMax}
                 onComplete={() => onStartRest(exercise.restSeconds)}
                 onDelete={() =>
                   deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })

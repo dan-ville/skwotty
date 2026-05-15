@@ -55,6 +55,10 @@ export const queryKeys = {
   user: {
     roles: ["user", "roles"] as const,
     settings: ["user-settings"] as const,
+    oneRepMaxes: (exerciseIds?: readonly string[]) =>
+      exerciseIds && exerciseIds.length > 0
+        ? (["user", "one-rep-maxes", [...exerciseIds].sort().join(",")] as const)
+        : (["user", "one-rep-maxes"] as const),
   },
   apiKeys: {
     all: ["api-keys"] as const,

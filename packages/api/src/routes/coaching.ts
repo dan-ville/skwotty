@@ -973,6 +973,7 @@ coachingRoutes.post("/programs/:programId/workouts", async (c) => {
         reps: set.reps ?? null,
         rpe: set.rpe ?? null,
         rir: set.rir ?? null,
+        prescribedPct1rm: set.prescribedPct1rm ?? null,
         isBodyweight: set.isBodyweight,
       })
     }
@@ -1064,6 +1065,7 @@ coachingRoutes.put("/program-workouts/:id", async (c) => {
           reps: set.reps ?? null,
           rpe: set.rpe ?? null,
           rir: set.rir ?? null,
+          prescribedPct1rm: set.prescribedPct1rm ?? null,
           isBodyweight: set.isBodyweight,
         })
       }

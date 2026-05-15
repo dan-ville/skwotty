@@ -1,10 +1,12 @@
 import { Hono } from "hono"
-import { eq } from "drizzle-orm"
+import { eq, and } from "drizzle-orm"
 import { updateSettingsDto } from "@skwotty/core"
+import { z } from "zod"
 import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
-import { users } from "../db/schema"
-import { success, error } from "../lib/response"
+import { users, userOneRepMaxes } from "../db/schema"
+import { success, error, noContent } from "../lib/response"
+import { resolveOneRepMaxesBatch } from "../lib/one-rep-max"
 
 export const userRoutes = new Hono<AppEnv>()
 
@@ -46,4 +48,79 @@ userRoutes.put("/", async (c) => {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
   const { hashedPassword, ...safe } = user!
   return success(c, safe)
+})
+
+// ── 1RM (per-exercise) ──
+
+// GET /v1/me/one-rep-maxes — returns the active 1RM per exercise. When the
+// client passes `?exerciseIds=a,b,c`, only those are resolved (typical
+// live-workout case). Without the filter, returns manual overrides only.
+const oneRmInputSchema = z.object({
+  weight: z.number().positive().max(2000),
+})
+
+userRoutes.get("/one-rep-maxes", async (c) => {
+  const userId = c.get("userId")
+  const db = createDb(c.env.DATABASE_URL)
+  const raw = c.req.query("exerciseIds")
+  const ids = raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : null
+
+  if (!ids) {
+    const rows = await db
+      .select()
+      .from(userOneRepMaxes)
+      .where(eq(userOneRepMaxes.userId, userId))
+    return success(
+      c,
+      rows.map((r) => ({
+        exerciseId: r.exerciseId,
+        weight: r.weight,
+        source: "manual" as const,
+        updatedAt: r.updatedAt,
+      })),
+    )
+  }
+
+  const resolved = await resolveOneRepMaxesBatch(db, userId, ids)
+  return success(
+    c,
+    Array.from(resolved.entries()).map(([exerciseId, { weight, source }]) => ({
+      exerciseId,
+      weight,
+      source,
+    })),
+  )
+})
+
+// PUT /v1/me/one-rep-maxes/:exerciseId — upsert a manual override.
+userRoutes.put("/one-rep-maxes/:exerciseId", async (c) => {
+  const userId = c.get("userId")
+  const exerciseId = c.req.param("exerciseId")
+  const db = createDb(c.env.DATABASE_URL)
+  const body = await c.req.json()
+  const input = oneRmInputSchema.parse(body)
+
+  const now = new Date()
+  await db
+    .insert(userOneRepMaxes)
+    .values({ userId, exerciseId, weight: input.weight, updatedAt: now })
+    .onConflictDoUpdate({
+      target: [userOneRepMaxes.userId, userOneRepMaxes.exerciseId],
+      set: { weight: input.weight, updatedAt: now },
+    })
+
+  return success(c, { exerciseId, weight: input.weight, source: "manual" as const, updatedAt: now })
+})
+
+// DELETE /v1/me/one-rep-maxes/:exerciseId — remove the manual override
+// (auto-derive will resume).
+userRoutes.delete("/one-rep-maxes/:exerciseId", async (c) => {
+  const userId = c.get("userId")
+  const exerciseId = c.req.param("exerciseId")
+  const db = createDb(c.env.DATABASE_URL)
+
+  await db
+    .delete(userOneRepMaxes)
+    .where(and(eq(userOneRepMaxes.userId, userId), eq(userOneRepMaxes.exerciseId, exerciseId)))
+  return noContent(c)
 })

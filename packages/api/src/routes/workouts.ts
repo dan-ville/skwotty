@@ -203,6 +203,7 @@ workoutsRoutes.post("/", async (c) => {
           reps: set.reps,
           rpe: set.rpe,
           rir: set.rir,
+          prescribedPct1rm: set.prescribedPct1rm,
           isBodyweight: set.isBodyweight,
         })
       }
@@ -244,6 +245,7 @@ workoutsRoutes.post("/", async (c) => {
             reps: s.reps ?? null,
             rpe: s.rpe ?? null,
             rir: s.rir ?? null,
+            prescribedPct1rm: s.prescribedPct1rm ?? null,
             isBodyweight: s.isBodyweight ?? false,
             durationSec: s.durationSec ?? null,
           })
@@ -331,6 +333,7 @@ workoutsRoutes.put("/:id", async (c) => {
           reps: s.reps ?? null,
           rpe: s.rpe ?? null,
           rir: s.rir ?? null,
+          prescribedPct1rm: s.prescribedPct1rm ?? null,
           isBodyweight: s.isBodyweight ?? false,
           durationSec: s.durationSec ?? null,
         })
@@ -485,6 +488,7 @@ workoutsRoutes.post("/:id/exercises/:entryId/sets", async (c) => {
     reps: input.reps ?? null,
     rpe: input.rpe ?? null,
     rir: input.rir ?? null,
+    prescribedPct1rm: input.prescribedPct1rm ?? null,
     isBodyweight: input.isBodyweight ?? false,
     durationSec: input.durationSec ?? null,
   })
@@ -511,6 +515,7 @@ workoutsRoutes.put("/:id/exercises/:entryId/sets/:setId", async (c) => {
   if (input.reps !== undefined) updates.reps = input.reps
   if (input.rpe !== undefined) updates.rpe = input.rpe
   if (input.rir !== undefined) updates.rir = input.rir
+  if (input.prescribedPct1rm !== undefined) updates.prescribedPct1rm = input.prescribedPct1rm
   if (input.isBodyweight !== undefined) updates.isBodyweight = input.isBodyweight
   if (input.durationSec !== undefined) updates.durationSec = input.durationSec
   if (input.completed !== undefined) {

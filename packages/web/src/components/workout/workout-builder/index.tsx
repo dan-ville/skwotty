@@ -101,6 +101,11 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const isBatchMode = mode === "template" || mode === "planned" || mode === "log"
+  // % of 1RM is the default for every mode except a live workout — coaches
+  // and lifters almost always think in intensity, not absolute load. Live
+  // mode is the one place you're entering the actual weight on the bar in
+  // real time, so absolute weight stays the default there.
+  const defaultToPercent = mode !== "live"
 
   // ── Shared state ──
   const [showExercisePicker, setShowExercisePicker] = useState(false)
@@ -239,8 +244,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
                     weight: s.weight,
                     reps: s.reps,
                     rpe: s.rpe,
+                    prescribedPct1rm: (s as { prescribedPct1rm?: number | null }).prescribedPct1rm ?? null,
                   }))
-                : makeDefaultSets(3),
+                : makeDefaultSets(3, defaultToPercent),
           }
         }),
       })
@@ -267,6 +273,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
           weight: s.weight,
           reps: s.reps,
           rpe: s.rpe,
+          prescribedPct1rm: s.prescribedPct1rm,
         })),
       }))
 
@@ -341,7 +348,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
       restSeconds: 90,
       supersetGroup: null,
       notes: "",
-      sets: makeDefaultSets(3),
+      sets: makeDefaultSets(3, defaultToPercent),
     })
     setShowExercisePicker(false)
     setSearchQuery("")
@@ -393,8 +400,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
               weight: s.weight,
               reps: s.reps,
               rpe: s.rpe,
+              prescribedPct1rm: (s as { prescribedPct1rm?: number | null }).prescribedPct1rm ?? null,
             }))
-          : makeDefaultSets(3),
+          : makeDefaultSets(3, defaultToPercent),
       })),
     }, { keepDirty: true })
     setShowTemplatePicker(false)
@@ -627,6 +635,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
                         onRemove={() => remove(index)}
                         onDuplicate={() => duplicateExercise(index)}
                         onToggleSuperset={() => toggleSuperset(index)}
+                        defaultToPercent={defaultToPercent}
                       />
                     ))}
                   </div>
