@@ -11,6 +11,6 @@ export { useCoachingInvites, usePublicInvite, useClaimInvite } from "./use-coach
 export { useCoachingRoles } from "./use-coaching-roles";
 export { useMyCoach } from "./use-my-coach";
 export { useAnalytics } from "./use-analytics";
-export { useUser, useOneRepMaxes } from "./use-user";
+export { useUser, useOneRepMaxes, useManualOneRepMaxes } from "./use-user";
 export { usePreviousExercise } from "./use-previous-exercise";
 export { useApiKeys } from "./use-api-keys";

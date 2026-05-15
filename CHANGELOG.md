@@ -2,7 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.5.0]
+
+### Added
+- **feat(coaching): By-Block calendar view** — adds a 4th view-mode alongside Week / 2-Week / Month, plus the data model that backs it. Coaches group program workouts into named phases (e.g. "Hypertrophy", "Peak", "Deload") and the calendar renders them as grouped sections. Workouts not in any block fall into an "Unassigned" group. Clients see blocks read-only on `/program`.
+  - **Schema (`0004_condemned_the_enforcers.sql`)**: `programs.blocks jsonb NOT NULL DEFAULT '[]'`. Shape `{ id, name, programWorkoutIds }[]` — JSONB rather than a normalized `program_blocks` table since the structure is small, mutates as a unit, and is never queried on inner fields.
+  - **API**: `PUT /v1/coaching/programs/:id` whitelists `blocks` on the update path; new `api.programs.updateProgramBlocks(programId, next)` on the web service layer. `programBlockSchema` added to `@skwotty/core` and wired into `updateProgramDto`.
+  - **UI**: new `BlockView` component with a "Manage blocks" modal that handles block CRUD (add / rename / delete / reorder) and per-workout assignment (select dropdown). Stale IDs (deleted workouts) are filtered from the UI so the assignment counters stay honest. Coach-side mounts the writable view in `program-calendar/index.tsx`; client-side `program-view.tsx` mounts the same `BlockView` in read-only mode.
+- **feat(coaching): manual 1RM settings UI** — new "One-Rep Maxes" section on `/settings`. Users can add, edit, or delete a manual 1RM per exercise; the existing live-workout pct→weight resolver picks up the manual value over any auto-derived estimate. Built on the existing `/v1/me/one-rep-maxes` endpoints with a new `useManualOneRepMaxes` hook (TanStack Query mutations invalidate the whole `["user","one-rep-maxes"]` namespace so the live workout placeholder updates immediately). The list endpoint now joins `exercises` so the UI can render the exercise name without a second round-trip.
+
+## [0.4.1]
 
 ### Added
 - **feat(coaching): %1RM prescription per set** — coaches can now prescribe a set as a percentage of the client's 1RM instead of an absolute weight. End-to-end across schema + API + UI:

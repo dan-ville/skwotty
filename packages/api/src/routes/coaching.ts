@@ -831,6 +831,7 @@ coachingRoutes.put("/programs/:programId", async (c) => {
   if (input.description !== undefined) patch.description = input.description
   if (input.status !== undefined) patch.status = input.status
   if (input.startDate !== undefined) patch.startDate = input.startDate
+  if (input.blocks !== undefined) patch.blocks = input.blocks
 
   if (Object.keys(patch).length > 0) {
     await db.update(programs).set(patch).where(eq(programs.id, programId))

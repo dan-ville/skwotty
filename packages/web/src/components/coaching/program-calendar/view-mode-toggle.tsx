@@ -1,10 +1,11 @@
-import { CalendarDays, Columns2, Grid3x3 } from "lucide-react"
+import { CalendarDays, Columns2, Grid3x3, Layers } from "lucide-react"
 import { VIEW_MODES, type ViewMode } from "@/lib/coaching/use-view-mode"
 
 const LABELS: Record<ViewMode, { label: string; icon: typeof CalendarDays }> = {
   week: { label: "Week", icon: CalendarDays },
   "two-week": { label: "2-Week", icon: Columns2 },
   month: { label: "Month", icon: Grid3x3 },
+  block: { label: "By Block", icon: Layers },
 }
 
 export function ViewModeToggle({

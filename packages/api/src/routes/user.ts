@@ -4,7 +4,7 @@ import { updateSettingsDto } from "@skwotty/core"
 import { z } from "zod"
 import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
-import { users, userOneRepMaxes } from "../db/schema"
+import { users, userOneRepMaxes, exercises } from "../db/schema"
 import { success, error, noContent } from "../lib/response"
 import { resolveOneRepMaxesBatch } from "../lib/one-rep-max"
 
@@ -66,14 +66,23 @@ userRoutes.get("/one-rep-maxes", async (c) => {
   const ids = raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : null
 
   if (!ids) {
+    // List manual overrides only, joined with the exercise so the settings UI
+    // can render the exercise name without a second round-trip.
     const rows = await db
-      .select()
+      .select({
+        exerciseId: userOneRepMaxes.exerciseId,
+        weight: userOneRepMaxes.weight,
+        updatedAt: userOneRepMaxes.updatedAt,
+        exerciseName: exercises.name,
+      })
       .from(userOneRepMaxes)
+      .leftJoin(exercises, eq(exercises.id, userOneRepMaxes.exerciseId))
       .where(eq(userOneRepMaxes.userId, userId))
     return success(
       c,
       rows.map((r) => ({
         exerciseId: r.exerciseId,
+        exerciseName: r.exerciseName ?? "",
         weight: r.weight,
         source: "manual" as const,
         updatedAt: r.updatedAt,

@@ -124,12 +124,11 @@ Remaining:
    - Coach builder UI: per-set `%` toggle in `batch-set-rows.tsx`. Mode flip clears the other field; visual cue via primary-tinted border.
    - Day-card / client drawer: `formatSetsForDisplay` now renders "75% × 8" (or "75-85% × 8" / "75% × 8-12" when ranges vary) when every working set is %-prescribed. Client workout-detail-drawer summary uses the same helper.
    - Live workout: `LiveSetRow` + `MobileSetRow` show a small `75%` badge over the weight input when prescribed, and pre-fill the placeholder with a 2.5-lb-rounded suggested weight derived from `useOneRepMaxes`. No 1RM on file → badge still shown, hint missing (client enters manually).
-7. ⏳ **By Block view mode.** Depends on schema decision — user prefers a simple `program.blocks` JSONB array of `{ name, programWorkoutIds }` rather than a normalized table. See [[feedback-coaching-calendar-view-modes]].
+7. ✅ **By Block view mode** (shipped 2026-05-15). Migration `0004_condemned_the_enforcers.sql` adds a JSONB `programs.blocks` column with shape `{ id, name, programWorkoutIds }[]` — chosen over a normalized table because the structure mutates as a unit and is never queried on inner fields. `PUT /v1/coaching/programs/:id` whitelists the `blocks` field on the update path. New `BlockView` component renders blocks as grouped sections with workouts and an "Unassigned" tail; the Manage panel exposes inline block CRUD + per-workout assignment via a dropdown. Coach side is writable, client `/program` mounts the same component in read-only mode. Stale IDs (deleted workouts) are filtered defensively so assignment counters stay honest without a transactional cleanup.
 8. ⏳ **(Separate branch) Unified WorkoutBuilder.** Live workout, template editor, and coach drawer Build tab currently diverge. User flagged this as its own branch. See [[feedback-coaching-unified-builder]].
 
-Open follow-ups under §6 (not blocking):
-- No settings UI to enter the manual 1RM yet (the PUT endpoint exists). A `/profile` → "One-rep maxes" page would round out the hybrid source.
-- The `prod` Neon DB needs `pnpm --filter @skwotty/api db:push` (or the new migration applied via `drizzle-kit migrate`) before the deployed API can write the new column. Local tests run against the deployed worker so they did not exercise the new path.
+Open follow-ups under §6 (closed 2026-05-15):
+- ✅ **Manual 1RM settings UI** — new `OneRepMaxesSection` on `/settings`: list / inline-edit / delete manual 1RMs via `useManualOneRepMaxes`. The list endpoint now joins `exercises` so the UI gets the exercise name without a second round-trip. Mutations invalidate the whole `["user","one-rep-maxes"]` namespace so the live-workout placeholder picks up changes immediately.
 
 ## Acceptance signal
 

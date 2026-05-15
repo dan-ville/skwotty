@@ -197,6 +197,12 @@ export type ProgramWorkout = {
   }[];
 };
 
+export type ProgramBlock = {
+  id: string;
+  name: string;
+  programWorkoutIds: string[];
+};
+
 export type Program = {
   id: string;
   name: string;
@@ -205,6 +211,7 @@ export type Program = {
   weeks: number;
   status: string;
   workouts: ProgramWorkout[];
+  blocks?: ProgramBlock[];
 };
 
 export type ProgramDetail = Program & {
@@ -265,6 +272,7 @@ export type ClientDetail = {
     status: string;
     startDate: string | null;
     weeks: number;
+    blocks?: ProgramBlock[];
     createdAt: string;
   } | null;
   kpis: CoachKpis;
@@ -419,6 +427,7 @@ export type AnalyticsData = {
 
 export type OneRepMaxEntry = {
   exerciseId: string;
+  exerciseName?: string;
   weight: number;
   source: "manual" | "estimated_1rm" | "max_weight";
   updatedAt?: string;

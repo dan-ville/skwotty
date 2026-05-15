@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CalendarPlus } from "lucide-react"
-import type { ClientDetail } from "@/lib/api/types"
-import { useProgramWorkouts } from "@/lib/api"
+import type { ClientDetail, ProgramBlock } from "@/lib/api/types"
+import { useProgramWorkouts, api } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
 import { currentWeekNumber } from "@/lib/coaching/current-week-number"
 import { useDensityMode } from "@/lib/coaching/use-density-mode"
 import { useViewMode } from "@/lib/coaching/use-view-mode"
 import { WeekView } from "./week-view"
 import { MonthView } from "./month-view"
+import { BlockView } from "./block-view"
 import { DensityToggle } from "./density-toggle"
 import { ViewModeToggle } from "./view-mode-toggle"
 import { CalendarOptionsMenu } from "./calendar-options-menu"
@@ -50,10 +52,30 @@ function ProgramCalendarInner({
   onSelectWorkout: (id: string | null) => void
 }) {
   const { toast } = useToast()
+  const queryClient = useQueryClient()
   const pw = useProgramWorkouts(program.id)
   const totalWeeks = Math.max(program.weeks, 1)
   const [density, setDensity] = useDensityMode()
   const [viewMode, setViewMode] = useViewMode()
+
+  // Local working copy of blocks — seeded from server, updated optimistically
+  // when the coach saves from the Manage panel so the view doesn't flicker
+  // while ClientDetail re-fetches.
+  const [blocks, setBlocks] = useState<ProgramBlock[]>(program.blocks ?? [])
+
+  const saveBlocks = useMutation({
+    mutationFn: (next: ProgramBlock[]) =>
+      api.programs.updateProgramBlocks(program.id, next),
+    onSuccess: (_data, next) => {
+      setBlocks(next)
+      // Program blocks live on the ClientDetail payload, which is keyed by
+      // clientId not programId. Invalidate the whole coaching namespace so the
+      // next visit re-fetches with the persisted state.
+      queryClient.invalidateQueries({ queryKey: ["coaching"] })
+      toast("Blocks saved", "success")
+    },
+    onError: (err) => toast(`Could not save blocks: ${err.message}`, "error"),
+  })
 
   const defaultWeek = useMemo(
     () => currentWeekNumber(program.startDate ?? null, totalWeeks, new Date()),
@@ -152,6 +174,15 @@ function ProgramCalendarInner({
           onOpenWorkout={(w) => onSelectWorkout(w.id)}
           onAddWorkout={handleAdd}
           density={density}
+          toolbarRight={toolbar}
+        />
+      ) : viewMode === "block" ? (
+        <BlockView
+          blocks={blocks}
+          workouts={pw.data}
+          onOpenWorkout={(w) => onSelectWorkout(w.id)}
+          onSaveBlocks={(next) => saveBlocks.mutate(next)}
+          isSaving={saveBlocks.isPending}
           toolbarRight={toolbar}
         />
       ) : (

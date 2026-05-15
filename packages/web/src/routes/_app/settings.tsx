@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
-import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileText, Check, AlertCircle, Loader2, Key, ChevronRight, Users } from "lucide-react"
-import { useUser } from "@/lib/api"
+import { User, Dumbbell, SlidersHorizontal, HardDrive, Download, Upload, FileText, Check, AlertCircle, Loader2, Key, ChevronRight, Users, Gauge, Plus, Trash2 } from "lucide-react"
+import { useUser, useManualOneRepMaxes, useExercises, type Exercise } from "@/lib/api"
+import { ExercisePickerModal } from "@/components/workout/exercise-picker-modal"
 import { useToast } from "@/components/ui/toast"
 import { cn } from "@/lib/utils"
 import { Switch } from "@/components/ui/switch"
@@ -55,6 +56,7 @@ function SettingsPage() {
             })
           }
         />
+        <OneRepMaxesSection unitSystem={settings.unitSystem} />
         <DisplaySection
           settings={settings}
           onSave={(data) =>
@@ -253,6 +255,227 @@ function WorkoutDefaultsSection({
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+// ── 1RM Section ──
+//
+// Users can pin a manual one-rep max per exercise. The live workout uses these
+// to convert a coach's %-prescription into a suggested weight (no manual
+// override → falls back to the best estimated_1rm or max_weight PR on file).
+// Deleting a row here reverts that exercise to the auto-derive fallback.
+
+function OneRepMaxesSection({ unitSystem }: { unitSystem: string }) {
+  const { toast } = useToast()
+  const { data: oneRepMaxes, isLoading, upsert, remove } = useManualOneRepMaxes()
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerQuery, setPickerQuery] = useState("")
+  const [pendingExercise, setPendingExercise] = useState<Exercise | null>(null)
+  const [pendingWeight, setPendingWeight] = useState("")
+  const unitLabel = unitSystem === "metric" ? "kg" : "lbs"
+
+  const { data: searchableExercises } = useExercises({
+    search: pickerQuery,
+    enabled: pickerOpen,
+  })
+
+  function handleSelectExercise(exercise: Exercise) {
+    setPickerOpen(false)
+    setPickerQuery("")
+    setPendingExercise(exercise)
+    setPendingWeight("")
+  }
+
+  function handleSavePending() {
+    if (!pendingExercise) return
+    const weight = Number(pendingWeight)
+    if (!weight || weight <= 0) {
+      toast("Enter a weight above zero", "error")
+      return
+    }
+    upsert.mutate(
+      { exerciseId: pendingExercise.id, weight },
+      {
+        onSuccess: () => {
+          toast(`${pendingExercise.name} 1RM saved`, "success")
+          setPendingExercise(null)
+          setPendingWeight("")
+        },
+        onError: () => toast("Failed to save 1RM", "error"),
+      },
+    )
+  }
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="mb-1 flex items-center gap-2">
+        <Gauge className="h-5 w-5 text-muted-foreground" />
+        <h2 className="font-semibold">One-Rep Maxes</h2>
+      </div>
+      <p className="mb-4 text-xs text-muted-foreground">
+        Coach-prescribed %-of-1RM sets use these to suggest a working weight.
+        Exercises without a saved 1RM fall back to your best PR estimate.
+      </p>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-6">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {oneRepMaxes.length === 0 && !pendingExercise ? (
+            <p className="rounded-lg border border-dashed border-border bg-secondary/30 px-3 py-4 text-center text-sm text-muted-foreground">
+              No 1RMs saved yet.
+            </p>
+          ) : null}
+
+          {oneRepMaxes.map((entry) => (
+            <OneRepMaxRow
+              key={entry.exerciseId}
+              entry={entry}
+              unitLabel={unitLabel}
+              onSave={(weight) =>
+                upsert.mutate(
+                  { exerciseId: entry.exerciseId, weight },
+                  {
+                    onSuccess: () => toast("1RM updated", "success"),
+                    onError: () => toast("Failed to update", "error"),
+                  },
+                )
+              }
+              onDelete={() => {
+                if (!confirm(`Remove the saved 1RM for ${entry.exerciseName || "this exercise"}? It will fall back to your auto-derived PR estimate.`)) return
+                remove.mutate(entry.exerciseId, {
+                  onSuccess: () => toast("1RM removed", "success"),
+                  onError: () => toast("Failed to remove", "error"),
+                })
+              }}
+            />
+          ))}
+
+          {pendingExercise ? (
+            <div className="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 p-2.5">
+              <span className="flex-1 truncate text-sm font-medium">
+                {pendingExercise.name}
+              </span>
+              <input
+                type="number"
+                value={pendingWeight}
+                onChange={(e) => setPendingWeight(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSavePending()
+                  if (e.key === "Escape") setPendingExercise(null)
+                }}
+                placeholder={unitLabel}
+                className="h-9 w-24 rounded-lg border border-border bg-secondary px-2 text-right font-mono text-sm outline-none focus:border-primary"
+                min={0}
+                step={2.5}
+                autoFocus
+              />
+              <button
+                type="button"
+                onClick={handleSavePending}
+                disabled={upsert.isPending}
+                className="rounded-lg bg-primary px-3 h-9 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingExercise(null)}
+                className="rounded-lg h-9 w-9 flex items-center justify-center text-muted-foreground hover:text-foreground"
+                title="Cancel"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            Add 1RM
+          </button>
+        </div>
+      )}
+
+      <ExercisePickerModal
+        open={pickerOpen}
+        searchQuery={pickerQuery}
+        onSearchChange={setPickerQuery}
+        exercises={searchableExercises}
+        onSelect={handleSelectExercise}
+        onClose={() => {
+          setPickerOpen(false)
+          setPickerQuery("")
+        }}
+      />
+    </div>
+  )
+}
+
+function OneRepMaxRow({
+  entry,
+  unitLabel,
+  onSave,
+  onDelete,
+}: {
+  entry: { exerciseId: string; exerciseName?: string; weight: number }
+  unitLabel: string
+  onSave: (weight: number) => void
+  onDelete: () => void
+}) {
+  const [value, setValue] = useState(String(entry.weight))
+
+  useEffect(() => {
+    setValue(String(entry.weight))
+  }, [entry.weight])
+
+  function commit() {
+    const num = Number(value)
+    if (!num || num <= 0 || num === entry.weight) {
+      setValue(String(entry.weight))
+      return
+    }
+    onSave(num)
+  }
+
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-border bg-secondary/30 p-2.5">
+      <span className="flex-1 truncate text-sm font-medium">
+        {entry.exerciseName || entry.exerciseId}
+      </span>
+      <div className="flex items-center gap-1">
+        <input
+          type="number"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur()
+            if (e.key === "Escape") {
+              setValue(String(entry.weight))
+              ;(e.target as HTMLInputElement).blur()
+            }
+          }}
+          className="h-9 w-20 rounded-lg border border-border bg-secondary px-2 text-right font-mono text-sm outline-none focus:border-primary"
+          min={0}
+          step={2.5}
+        />
+        <span className="text-xs text-muted-foreground w-6">{unitLabel}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onDelete}
+        className="rounded-lg h-9 w-9 flex items-center justify-center text-muted-foreground hover:text-destructive"
+        title="Remove 1RM"
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
     </div>
   )
 }

@@ -9,6 +9,14 @@ const programWorkoutSchema = z.object({
   sourceBlueprintId: z.string().optional(),
 });
 
+// Coach-defined phase grouping for the By-Block calendar view.
+export const programBlockSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(80),
+  programWorkoutIds: z.array(z.string()).default([]),
+});
+export type ProgramBlockDto = z.infer<typeof programBlockSchema>;
+
 export const createProgramDto = z.object({
   name: z.string().min(1, "Program name is required"),
   description: z.string().default(""),
@@ -16,6 +24,7 @@ export const createProgramDto = z.object({
   weeks: z.number().min(1).max(52).default(4),
   clientId: z.string().nullable().default(null),
   workouts: z.array(programWorkoutSchema).default([]),
+  blocks: z.array(programBlockSchema).default([]),
 });
 
 export type CreateProgramDto = z.infer<typeof createProgramDto>;
@@ -28,6 +37,7 @@ export const updateProgramDto = z.object({
   status: z.enum(PROGRAM_STATUSES).optional(),
   clientId: z.string().nullable().optional(),
   workouts: z.array(programWorkoutSchema).optional(),
+  blocks: z.array(programBlockSchema).optional(),
 });
 
 export type UpdateProgramDto = z.infer<typeof updateProgramDto>;

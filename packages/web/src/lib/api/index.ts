@@ -22,6 +22,7 @@ export {
   useAnalytics,
   useUser,
   useOneRepMaxes,
+  useManualOneRepMaxes,
   usePreviousExercise,
   useApiKeys,
 } from "./hooks";

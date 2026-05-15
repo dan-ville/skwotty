@@ -230,6 +230,18 @@ export const media = pgTable("media", {
 
 // ── Programs ──
 
+// `blocks` groups program workouts into coach-defined phases (e.g. "Hypertrophy
+// block", "Strength block") for the By-Block calendar view. JSONB rather than
+// a normalized `program_blocks` table — the structure is small, mutates
+// together, and never gets queried on its inner fields. Each block stores a
+// stable `id` so the UI can keep React keys + assignment refs durable across
+// renames.
+export type ProgramBlock = {
+  id: string
+  name: string
+  programWorkoutIds: string[]
+}
+
 export const programs = pgTable("programs", {
   id: text("id").primaryKey(),
   coachId: text("coach_id").notNull().references(() => users.id),
@@ -239,6 +251,7 @@ export const programs = pgTable("programs", {
   status: text("status").notNull().default("active"),
   startDate: text("start_date"),
   weeks: integer("weeks").notNull().default(4),
+  blocks: jsonb("blocks").notNull().$type<ProgramBlock[]>().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("idx_programs_coach").on(t.coachId),

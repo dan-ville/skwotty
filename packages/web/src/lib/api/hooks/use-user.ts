@@ -28,6 +28,36 @@ export function useUser() {
   };
 }
 
+// Lists the user's manual 1RM overrides (no exerciseIds filter → manual only).
+// Useful for the settings page; for live-workout hint resolution use
+// useOneRepMaxes(exerciseIds) which also includes auto-derived PRs.
+export function useManualOneRepMaxes() {
+  const queryClient = useQueryClient()
+  const query = useQuery<OneRepMaxEntry[]>({
+    queryKey: queryKeys.user.oneRepMaxes(),
+    queryFn: () => api.user.getOneRepMaxes(),
+  })
+
+  const upsert = useMutation({
+    mutationFn: ({ exerciseId, weight }: { exerciseId: string; weight: number }) =>
+      api.user.setOneRepMax(exerciseId, weight),
+    onSuccess: () => {
+      // Invalidate all 1RM caches — the filtered variants used by live workouts
+      // need to pick up the new manual override.
+      queryClient.invalidateQueries({ queryKey: ["user", "one-rep-maxes"] })
+    },
+  })
+
+  const remove = useMutation({
+    mutationFn: (exerciseId: string) => api.user.deleteOneRepMax(exerciseId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["user", "one-rep-maxes"] })
+    },
+  })
+
+  return { data: query.data ?? [], isLoading: query.isLoading, upsert, remove }
+}
+
 // Resolves the user's active 1RM per exercise (manual override + auto-derive).
 // Returns a Map<exerciseId, OneRepMaxEntry> for cheap lookup in render code.
 // When `exerciseIds` is empty or undefined, the query is disabled.

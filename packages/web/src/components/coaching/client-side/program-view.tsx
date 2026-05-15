@@ -8,6 +8,7 @@ import { useViewMode } from "@/lib/coaching/use-view-mode"
 import { Drawer, DrawerContent } from "@/components/ui/drawer"
 import { WeekView } from "../program-calendar/week-view"
 import { MonthView } from "../program-calendar/month-view"
+import { BlockView } from "../program-calendar/block-view"
 import { DensityToggle } from "../program-calendar/density-toggle"
 import { ViewModeToggle } from "../program-calendar/view-mode-toggle"
 import { CalendarOptionsMenu } from "../program-calendar/calendar-options-menu"
@@ -138,6 +139,15 @@ function ProgramViewInner({
             onOpenWorkout={handleOpenWorkout}
             readOnly
             density={density}
+            toolbarRight={toolbar}
+          />
+        ) : viewMode === "block" ? (
+          <BlockView
+            blocks={program.blocks ?? []}
+            workouts={pw.data}
+            onOpenWorkout={handleOpenWorkout}
+            onSaveBlocks={() => { /* read-only for clients */ }}
+            readOnly
             toolbarRight={toolbar}
           />
         ) : (

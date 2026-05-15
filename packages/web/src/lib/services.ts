@@ -599,6 +599,15 @@ export function createRemoteServices() {
         body: JSON.stringify({ additionalWeeks }),
       })
     },
+    async updateProgramBlocks(
+      programId: string,
+      blocks: import("./api/types").ProgramBlock[],
+    ): Promise<{ program: { id: string; blocks: import("./api/types").ProgramBlock[] } }> {
+      return apiFetch(`/v1/coaching/programs/${programId}`, {
+        method: "PUT",
+        body: JSON.stringify({ blocks }),
+      })
+    },
     async startProgramWorkout(id: string): Promise<{ workout: { id: string; status: string } }> {
       return apiFetch(`/v1/coaching/program-workouts/${id}/start`, { method: "POST" })
     },

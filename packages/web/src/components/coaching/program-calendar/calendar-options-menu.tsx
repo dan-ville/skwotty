@@ -15,6 +15,7 @@ const VIEW_LABELS: Record<ViewMode, string> = {
   week: "Week",
   "two-week": "2-Week",
   month: "Month",
+  block: "By Block",
 }
 
 const DENSITY_LABELS: Record<DensityMode, string> = {

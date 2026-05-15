@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-export const VIEW_MODES = ["week", "two-week", "month"] as const
+export const VIEW_MODES = ["week", "two-week", "month", "block"] as const
 export type ViewMode = (typeof VIEW_MODES)[number]
 
 const STORAGE_KEY = "skwotty.coaching.view-mode"
