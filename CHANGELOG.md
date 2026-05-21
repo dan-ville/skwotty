@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.1] - 2026-05-21
+
+### Internal
+- Unified `WorkoutBuilder` rendering layer: a single `SetRow` + `ExerciseCard` now back the live workout, template editor, coach drawer Build tab, and completed-edit view. Variants are expressed as capability flags rather than parallel component trees. The `embedded` prop is derived from `onSave + onClose` rather than passed explicitly. No user-visible behavior change.
+
 ## [0.5.0]
 
 ### Added

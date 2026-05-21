@@ -63,10 +63,8 @@ import {
   type BlueprintExercise,
 } from "@/lib/api"
 import { makeDefaultSets, type WorkoutBuilderFormData } from "./types"
-import { BatchExerciseCard } from "./batch-exercise-card"
-import { LiveExerciseCard } from "./live-exercise-card"
+import { BatchExerciseCard, LiveExerciseCard, EditableExerciseCard } from "./exercise-card"
 import { ReadOnlyExerciseCard } from "./completed-read-only-card"
-import { EditableExerciseCard } from "./completed-editable-card"
 import {
   FinishWorkoutModal,
   CancelWorkoutModal,
@@ -83,23 +81,17 @@ type WorkoutBuilderProps = {
   mode: BuilderMode
   onSave?: (workout: { id: string; name: string }) => void
   onClose?: () => void
-  /**
-   * When true, drops the page chrome (header bar, max-width wrapper) so the
-   * builder fits inside a host container like the coaching drawer, and shows
-   * a "Template +" affordance to load exercises from an existing template.
-   * Currently only honored in template mode.
-   */
-  embedded?: boolean
 }
 
 // ══════════════════════════════════════════════
 // ── MAIN COMPONENT ──
 // ══════════════════════════════════════════════
 
-export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = false }: WorkoutBuilderProps) {
+export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuilderProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { toast } = useToast()
+  const isEmbedded = !!onSave && !!onClose
   const isBatchMode = mode === "template" || mode === "planned" || mode === "log"
   // % of 1RM is the default for every mode except a live workout — coaches
   // and lifters almost always think in intensity, not absolute load. Live
@@ -544,12 +536,12 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
 
     return (
       <FormProvider {...methods}>
-        <div className={embedded ? "p-4 space-y-4" : "mx-auto max-w-3xl p-4 md:p-6"}>
-          {!embedded ? (
+        <div className={isEmbedded ? "p-4 space-y-4" : "mx-auto max-w-3xl p-4 md:p-6"}>
+          {!isEmbedded ? (
             <WorkoutHeader title={title} onBack={() => onClose ? onClose() : router.history.back()} />
           ) : null}
 
-          {embedded && mode === "template" ? (
+          {isEmbedded && mode === "template" ? (
             <button
               type="button"
               onClick={() => setShowTemplatePicker(true)}
@@ -566,14 +558,14 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
           >
             <div>
               <label className="mb-1.5 block text-sm font-medium">
-                {mode === "template" && !embedded ? "Template Name" : "Workout Name"}
+                {mode === "template" && !isEmbedded ? "Template Name" : "Workout Name"}
               </label>
               <input
                 type="text"
                 {...register("name")}
                 className="h-12 w-full rounded-xl border border-border bg-secondary px-4 outline-none focus:border-primary"
                 placeholder={
-                  mode === "template" && !embedded
+                  mode === "template" && !isEmbedded
                     ? "e.g. Push Day, Upper Body A"
                     : "e.g. Monday Workout"
                 }
@@ -585,7 +577,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
               )}
             </div>
 
-            {mode === "template" && !embedded && (
+            {mode === "template" && !isEmbedded && (
               <div>
                 <label className="mb-1.5 block text-sm font-medium">
                   Description (optional)
@@ -673,7 +665,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
                   <Check className="h-5 w-5" />
                   {saveMutation.isPending ? "Logging..." : "Log Workout"}
                 </>
-              ) : mode === "template" && !embedded ? (
+              ) : mode === "template" && !isEmbedded ? (
                 <>
                   <Save className="h-5 w-5" />
                   {saveMutation.isPending ? "Saving..." : "Save Template"}
@@ -730,7 +722,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose, embedded = fa
               setShowCreateExercise(false)
             }}
           />
-          {embedded && mode === "template" ? (
+          {isEmbedded && mode === "template" ? (
             <TemplatePickerModal
               open={showTemplatePicker}
               onClose={() => setShowTemplatePicker(false)}

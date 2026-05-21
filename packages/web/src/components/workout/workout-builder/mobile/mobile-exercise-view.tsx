@@ -1,30 +1,16 @@
 
 import { useState } from "react"
 import { useSortable } from "@dnd-kit/sortable"
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core"
-import {
-  SortableContext,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { GripVertical, Settings, Plus, Trash2, Timer } from "lucide-react"
+import { GripVertical, Settings, Trash2, Timer } from "lucide-react"
 import { useToast } from "@/components/ui/toast"
 import {
   useWorkout,
-  usePreviousExercise,
   useOneRepMaxes,
   type WorkoutExerciseData,
 } from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { MobileSetRow } from "./mobile-set-row"
+import { LiveSetRowsList } from "../set-rows-list"
 import { MobileSettingsDrawer } from "./mobile-settings-drawer"
 import { NotesTextarea } from "@/components/ui/notes-textarea"
 
@@ -44,10 +30,9 @@ export function MobileExerciseView({
   const { toast } = useToast()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notes, setNotes] = useState(exercise.notes ?? "")
-  const { addSet, deleteSet, reorderSets, updateExerciseSettings } = useWorkout(workoutId, {
+  const { updateExerciseSettings } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
-  const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
   const hasPrescribedPct = exercise.sets.some((s) => s.prescribedPct1rm != null)
   const { map: oneRepMaxMap } = useOneRepMaxes(hasPrescribedPct ? [exercise.exercise.id] : undefined)
   const oneRepMax = oneRepMaxMap.get(exercise.exercise.id)?.weight ?? null
@@ -63,24 +48,6 @@ export function MobileExerciseView({
   } = useSortable({ id: exercise.id })
 
   const style = { transform: CSS.Transform.toString(transform), transition }
-
-  const setSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
-  )
-
-  function handleSetDragEnd(event: DragEndEvent) {
-    const { active, over } = event
-    if (!over || active.id === over.id) return
-    const setIds = exercise.sets.map((s) => s.id)
-    const oldIndex = setIds.indexOf(active.id as string)
-    const newIndex = setIds.indexOf(over.id as string)
-    if (oldIndex === -1 || newIndex === -1) return
-    const reordered = [...setIds]
-    const [moved] = reordered.splice(oldIndex, 1)
-    reordered.splice(newIndex, 0, moved)
-    reorderSets.mutate({ exerciseId: exercise.id, setIds: reordered })
-  }
 
   return (
     <div
@@ -187,74 +154,16 @@ export function MobileExerciseView({
         <span />
       </div>
 
-      {/* Set rows */}
-      {(() => {
-        const setRows = (
-          <div className="px-1 space-y-0.5">
-            {exercise.sets.map((set) => (
-              <MobileSetRow
-                key={set.id}
-                set={set}
-                exerciseId={exercise.id}
-                workoutId={workoutId}
-                previousSet={previousSets?.find(
-                  (p) => p.setNumber === set.setNumber,
-                )}
-                isBodyweight={exercise.isBodyweight}
-                trackDuration={exercise.trackDuration}
-                weightUnit={exercise.weightUnit ?? "lbs"}
-                oneRepMax={oneRepMax}
-                onComplete={() => onStartRest(exercise.restSeconds)}
-                onDelete={() =>
-                  deleteSet.mutate({ exerciseId: exercise.id, setId: set.id })
-                }
-                onDuplicate={() =>
-                  addSet.mutate({
-                    exerciseId: exercise.id,
-                    isBodyweight: exercise.isBodyweight,
-                    setCount: exercise.sets.length,
-                    weight: set.weight,
-                    reps: set.reps,
-                    rpe: set.rpe,
-                    setType: set.setType,
-                  })
-                }
-              />
-            ))}
-          </div>
-        )
-        return reorderMode ? (
-          <DndContext
-            sensors={setSensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleSetDragEnd}
-          >
-            <SortableContext
-              items={exercise.sets.map((s) => s.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              {setRows}
-            </SortableContext>
-          </DndContext>
-        ) : setRows
-      })()}
-
-      {/* Actions */}
-      <div className="px-4 py-3">
-        <button
-          onClick={() =>
-            addSet.mutate({
-              exerciseId: exercise.id,
-              isBodyweight: exercise.isBodyweight,
-              setCount: exercise.sets.length,
-            })
-          }
-          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary hover:text-primary"
-        >
-          <Plus className="h-4 w-4" />
-          Add Set
-        </button>
-      </div>
+      {/* Set rows + Add Set */}
+      <LiveSetRowsList
+        exercise={exercise}
+        workoutId={workoutId}
+        mode="live"
+        reorderMode={reorderMode}
+        oneRepMax={oneRepMax}
+        mobile
+        onCompletedTransition={() => onStartRest(exercise.restSeconds)}
+      />
 
       {/* Settings drawer */}
       <MobileSettingsDrawer

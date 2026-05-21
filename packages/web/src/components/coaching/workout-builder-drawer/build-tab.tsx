@@ -67,8 +67,8 @@ export function BuildTab({
         key={workout.sourceBlueprintId}
         mode="template"
         workoutId={workout.sourceBlueprintId}
-        embedded
         onSave={handleSave}
+        onClose={onClose}
       />
       <div className="border-t border-zinc-800 p-4">
         <button
