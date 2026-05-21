@@ -13,6 +13,7 @@ import { templatesRoutes } from "./routes/templates"
 import { blueprintsRoutes } from "./routes/blueprints"
 import { userRoutes } from "./routes/user"
 import { mediaRoutes } from "./routes/media"
+import { feedbackRoutes } from "./routes/feedback"
 import { coachingRoutes, coachingPublicRoutes } from "./routes/coaching"
 import { error } from "./lib/response"
 import { createDb } from "./db/connection"
@@ -58,6 +59,7 @@ app.route("/v1/templates", templatesRoutes)
 app.route("/v1/blueprints", blueprintsRoutes)
 app.route("/v1/me", userRoutes)
 app.route("/v1/media", mediaRoutes)
+app.route("/v1/feedback", feedbackRoutes)
 app.route("/v1/coaching", coachingRoutes)
 
 // Global error handler

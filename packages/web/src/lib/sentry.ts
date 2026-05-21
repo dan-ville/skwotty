@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react"
+import { composeSentryUrl, postFeedback } from "./feedback"
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN
 
@@ -18,6 +19,43 @@ export function initSentry() {
         blockAllMedia: false,
       }),
       Sentry.consoleLoggingIntegration({ levels: ["log", "warn", "error"] }),
+      Sentry.feedbackIntegration({
+        autoInject: true,
+        enableScreenshot: true,
+        colorScheme: "system",
+        showName: false,
+        showEmail: false,
+        useSentryUser: { email: "email", name: "username" },
+        themeLight: { accentBackground: "#3b82f6" },
+        themeDark: { accentBackground: "#3b82f6" },
+        onSubmitSuccess: (data: { message: string; name: string; email: string }, eventId: string) => {
+          const sessionId = localStorage.getItem("skwotty_session")
+          if (!sessionId) return  // anonymous: Sentry captured it, but no GitHub issue
+          const orgSlug = import.meta.env.VITE_SENTRY_ORG_SLUG ?? ""
+          const projectSlug = import.meta.env.VITE_SENTRY_PROJECT_SLUG ?? ""
+          const sentryUrl = composeSentryUrl({ orgSlug, projectSlug, eventID: eventId })
+          if (!sentryUrl) {
+            Sentry.addBreadcrumb({
+              category: "feedback-bridge",
+              level: "warning",
+              message: "VITE_SENTRY_ORG_SLUG or VITE_SENTRY_PROJECT_SLUG missing — skipping GitHub bridge",
+            })
+            return
+          }
+          const apiUrl = import.meta.env.VITE_API_URL || "https://skwotty-api.dvillegaspro.workers.dev"
+          postFeedback(
+            {
+              message: data.message,
+              name: data.name || undefined,
+              email: data.email || undefined,
+              url: window.location.href,
+              eventID: eventId,
+              sentryUrl,
+            },
+            { apiUrl, sessionId },
+          )  // fire-and-forget
+        },
+      }),
     ],
     tracesSampleRate: 1.0,
     replaysSessionSampleRate: 0,

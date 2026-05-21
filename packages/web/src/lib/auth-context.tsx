@@ -1,6 +1,7 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from "react"
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import { Sentry } from "./sentry"
 
 type User = {
   id: string
@@ -27,12 +28,22 @@ function loadSession(): { sessionId: string | null; user: User | null } {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(loadSession)
+
+  useEffect(() => {
+    if (state.user) {
+      Sentry.setUser({ id: state.user.id, email: state.user.email, ...(state.user.name ? { username: state.user.name } : {}) })
+    }
+    // Run only once on mount — subsequent changes go through login/logout
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const queryClient = useQueryClient()
 
   const login = useCallback((sessionId: string, user: User) => {
     localStorage.setItem("skwotty_session", sessionId)
     localStorage.setItem("skwotty_user", JSON.stringify(user))
     setState({ sessionId, user })
+    Sentry.setUser({ id: user.id, email: user.email, ...(user.name ? { username: user.name } : {}) })
     queryClient.clear()
   }, [queryClient])
 
@@ -49,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem("skwotty_session")
     localStorage.removeItem("skwotty_user")
     setState({ sessionId: null, user: null })
+    Sentry.setUser(null)
     queryClient.clear()
   }, [queryClient])
 

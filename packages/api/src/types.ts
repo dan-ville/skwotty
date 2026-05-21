@@ -6,6 +6,8 @@ export type Bindings = {
   APP_PUBLIC_URL?: string
   RESEND_API_KEY?: string
   EMAIL_FROM?: string
+  GITHUB_FEEDBACK_TOKEN?: string
+  GITHUB_FEEDBACK_REPO?: string
 }
 
 export type Variables = {

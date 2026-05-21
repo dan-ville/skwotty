@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.0",
+    "@octokit/core": "^7.0.6",
     "@sentry/cloudflare": "^10.52.0",
     "@sentry/hono": "^10.52.0",
     "@skwotty/core": "workspace:*",
