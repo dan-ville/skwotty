@@ -1,10 +1,12 @@
 import { Hono } from "hono"
-import { eq, and } from "drizzle-orm"
+import { eq, and, isNull } from "drizzle-orm"
 import { createTemplateDto, updateTemplateDto } from "@skwotty/core"
 import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
 import { workoutBlueprints, blueprintExercises, blueprintSets, exercises } from "../db/schema"
 import { success, error, paginated, noContent, parsePagination } from "../lib/response"
+import { logAudit } from "../lib/audit"
+import { requireScope } from "../middleware/auth"
 
 /**
  * /v1/templates is an alias kept for backward compatibility while existing clients
@@ -17,7 +19,13 @@ async function loadTemplate(db: ReturnType<typeof createDb>, id: string) {
   const [blueprint] = await db
     .select()
     .from(workoutBlueprints)
-    .where(and(eq(workoutBlueprints.id, id), eq(workoutBlueprints.isProgramSource, false)))
+    .where(
+      and(
+        eq(workoutBlueprints.id, id),
+        eq(workoutBlueprints.isProgramSource, false),
+        isNull(workoutBlueprints.deletedAt),
+      ),
+    )
     .limit(1)
   if (!blueprint) return null
 
@@ -43,7 +51,7 @@ async function loadTemplate(db: ReturnType<typeof createDb>, id: string) {
 }
 
 // GET /v1/templates
-templatesRoutes.get("/", async (c) => {
+templatesRoutes.get("/", requireScope("templates:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const { limit, offset } = parsePagination(c)
@@ -51,7 +59,13 @@ templatesRoutes.get("/", async (c) => {
   const allRows = await db
     .select()
     .from(workoutBlueprints)
-    .where(and(eq(workoutBlueprints.userId, userId), eq(workoutBlueprints.isProgramSource, false)))
+    .where(
+      and(
+        eq(workoutBlueprints.userId, userId),
+        eq(workoutBlueprints.isProgramSource, false),
+        isNull(workoutBlueprints.deletedAt),
+      ),
+    )
     .orderBy(workoutBlueprints.name)
   const total = allRows.length
   const page = allRows.slice(offset, offset + limit)
@@ -61,7 +75,7 @@ templatesRoutes.get("/", async (c) => {
 })
 
 // POST /v1/templates
-templatesRoutes.post("/", async (c) => {
+templatesRoutes.post("/", requireScope("templates:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const body = await c.req.json()
@@ -107,11 +121,12 @@ templatesRoutes.post("/", async (c) => {
   }
 
   const result = await loadTemplate(db, templateId)
+  logAudit(c, db, "template.create", "template", templateId, { name: input.name })
   return success(c, result, 201)
 })
 
 // GET /v1/templates/:id
-templatesRoutes.get("/:id", async (c) => {
+templatesRoutes.get("/:id", requireScope("templates:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const result = await loadTemplate(db, c.req.param("id"))
@@ -123,7 +138,7 @@ templatesRoutes.get("/:id", async (c) => {
 })
 
 // PUT /v1/templates/:id
-templatesRoutes.put("/:id", async (c) => {
+templatesRoutes.put("/:id", requireScope("templates:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
@@ -138,6 +153,7 @@ templatesRoutes.put("/:id", async (c) => {
         eq(workoutBlueprints.id, id),
         eq(workoutBlueprints.userId, userId),
         eq(workoutBlueprints.isProgramSource, false),
+        isNull(workoutBlueprints.deletedAt),
       ),
     )
     .limit(1)
@@ -184,28 +200,31 @@ templatesRoutes.put("/:id", async (c) => {
   }
 
   const result = await loadTemplate(db, id)
+  logAudit(c, db, "template.update", "template", id)
   return success(c, result)
 })
 
-// DELETE /v1/templates/:id
-templatesRoutes.delete("/:id", async (c) => {
+// DELETE /v1/templates/:id — soft delete.
+templatesRoutes.delete("/:id", requireScope("templates:delete"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
 
   const [existing] = await db
-    .select({ id: workoutBlueprints.id })
+    .select({ id: workoutBlueprints.id, name: workoutBlueprints.name })
     .from(workoutBlueprints)
     .where(
       and(
         eq(workoutBlueprints.id, id),
         eq(workoutBlueprints.userId, userId),
         eq(workoutBlueprints.isProgramSource, false),
+        isNull(workoutBlueprints.deletedAt),
       ),
     )
     .limit(1)
   if (!existing) return error(c, "not_found", "Template not found", 404)
 
-  await db.delete(workoutBlueprints).where(eq(workoutBlueprints.id, id))
+  await db.update(workoutBlueprints).set({ deletedAt: new Date() }).where(eq(workoutBlueprints.id, id))
+  logAudit(c, db, "template.delete", "template", id, { name: existing.name })
   return noContent(c)
 })

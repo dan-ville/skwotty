@@ -5,11 +5,13 @@ import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
 import { exercises } from "../db/schema"
 import { success, error, paginated, noContent, parsePagination } from "../lib/response"
+import { logAudit } from "../lib/audit"
+import { requireScope } from "../middleware/auth"
 
 export const exercisesRoutes = new Hono<AppEnv>()
 
 // GET /v1/exercises
-exercisesRoutes.get("/", async (c) => {
+exercisesRoutes.get("/", requireScope("exercises:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const { limit, offset } = parsePagination(c)
@@ -21,7 +23,10 @@ exercisesRoutes.get("/", async (c) => {
     search: c.req.query("search") || undefined,
   })
 
-  const conditions = [or(isNull(exercises.userId), eq(exercises.userId, userId))]
+  const conditions = [
+    or(isNull(exercises.userId), eq(exercises.userId, userId)),
+    isNull(exercises.deletedAt),
+  ]
 
   if (filters.category) conditions.push(eq(exercises.category, filters.category))
   if (filters.equipment) conditions.push(eq(exercises.equipment, filters.equipment))
@@ -47,7 +52,7 @@ exercisesRoutes.get("/", async (c) => {
 })
 
 // POST /v1/exercises
-exercisesRoutes.post("/", async (c) => {
+exercisesRoutes.post("/", requireScope("exercises:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const body = await c.req.json()
@@ -68,11 +73,12 @@ exercisesRoutes.post("/", async (c) => {
   })
 
   const [result] = await db.select().from(exercises).where(eq(exercises.id, id)).limit(1)
+  logAudit(c, db, "exercise.create", "exercise", id, { name: input.name })
   return success(c, result, 201)
 })
 
 // GET /v1/exercises/:id
-exercisesRoutes.get("/:id", async (c) => {
+exercisesRoutes.get("/:id", requireScope("exercises:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
@@ -80,7 +86,13 @@ exercisesRoutes.get("/:id", async (c) => {
   const [row] = await db
     .select()
     .from(exercises)
-    .where(and(eq(exercises.id, id), or(isNull(exercises.userId), eq(exercises.userId, userId))))
+    .where(
+      and(
+        eq(exercises.id, id),
+        or(isNull(exercises.userId), eq(exercises.userId, userId)),
+        isNull(exercises.deletedAt),
+      ),
+    )
     .limit(1)
 
   if (!row) return error(c, "not_found", "Exercise not found", 404)
@@ -88,7 +100,7 @@ exercisesRoutes.get("/:id", async (c) => {
 })
 
 // PUT /v1/exercises/:id
-exercisesRoutes.put("/:id", async (c) => {
+exercisesRoutes.put("/:id", requireScope("exercises:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
@@ -98,7 +110,7 @@ exercisesRoutes.put("/:id", async (c) => {
   const [existing] = await db
     .select()
     .from(exercises)
-    .where(and(eq(exercises.id, id), eq(exercises.userId, userId)))
+    .where(and(eq(exercises.id, id), eq(exercises.userId, userId), isNull(exercises.deletedAt)))
     .limit(1)
 
   if (!existing) return error(c, "not_found", "Exercise not found or not editable", 404)
@@ -114,26 +126,28 @@ exercisesRoutes.put("/:id", async (c) => {
 
   if (Object.keys(updates).length > 0) {
     await db.update(exercises).set(updates).where(eq(exercises.id, id))
+    logAudit(c, db, "exercise.update", "exercise", id, { fields: Object.keys(updates) })
   }
 
   const [result] = await db.select().from(exercises).where(eq(exercises.id, id)).limit(1)
   return success(c, result)
 })
 
-// DELETE /v1/exercises/:id
-exercisesRoutes.delete("/:id", async (c) => {
+// DELETE /v1/exercises/:id — soft delete.
+exercisesRoutes.delete("/:id", requireScope("exercises:delete"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
 
   const [existing] = await db
-    .select({ id: exercises.id })
+    .select({ id: exercises.id, name: exercises.name })
     .from(exercises)
-    .where(and(eq(exercises.id, id), eq(exercises.userId, userId)))
+    .where(and(eq(exercises.id, id), eq(exercises.userId, userId), isNull(exercises.deletedAt)))
     .limit(1)
 
   if (!existing) return error(c, "not_found", "Exercise not found or not deletable", 404)
 
-  await db.delete(exercises).where(eq(exercises.id, id))
+  await db.update(exercises).set({ deletedAt: new Date() }).where(eq(exercises.id, id))
+  logAudit(c, db, "exercise.delete", "exercise", id, { name: existing.name })
   return noContent(c)
 })

@@ -45,12 +45,33 @@ export const apiKeys = pgTable("api_keys", {
   name: text("name").notNull(),
   keyHash: text("key_hash").notNull(),
   keyPrefix: text("key_prefix").notNull(),
+  // NULL = legacy key, treated as having all scopes. New keys always set this.
+  scopes: jsonb("scopes").$type<string[] | null>(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 }, (t) => [
   index("idx_api_keys_hash").on(t.keyHash),
   index("idx_api_keys_user").on(t.userId),
+])
+
+// Append-only audit trail for sensitive actions (writes + deletes).
+// Records which user/key performed which action on which entity.
+export const auditLog = pgTable("audit_log", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  apiKeyId: text("api_key_id"),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_audit_user_created").on(t.userId, t.createdAt),
+  index("idx_audit_entity").on(t.entityType, t.entityId),
 ])
 
 // ── Exercises ──
@@ -67,10 +88,12 @@ export const exercises = pgTable("exercises", {
   isBodyweight: boolean("is_bodyweight").notNull().default(false),
   isCustom: boolean("is_custom").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
   index("idx_exercises_user").on(t.userId),
   index("idx_exercises_category").on(t.category),
   index("idx_exercises_equipment").on(t.equipment),
+  index("idx_exercises_deleted").on(t.deletedAt),
 ])
 
 // ── Workouts ──
@@ -90,10 +113,12 @@ export const workouts = pgTable("workouts", {
   workoutType: text("workout_type").notNull().default("strength"),
   programWorkoutId: text("program_workout_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
   index("idx_workouts_user_status").on(t.userId, t.status),
   index("idx_workouts_user_created").on(t.userId, t.createdAt),
   index("idx_workouts_program_workout").on(t.programWorkoutId),
+  index("idx_workouts_deleted").on(t.deletedAt),
 ])
 
 export const workoutExercises = pgTable("workout_exercises", {
@@ -144,9 +169,11 @@ export const workoutBlueprints = pgTable("workout_blueprints", {
   workoutType: text("workout_type").notNull().default("strength"),
   isProgramSource: boolean("is_program_source").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [
   index("idx_blueprints_user").on(t.userId),
   index("idx_blueprints_user_kind").on(t.userId, t.isProgramSource),
+  index("idx_blueprints_deleted").on(t.deletedAt),
 ])
 
 export const blueprintExercises = pgTable("blueprint_exercises", {

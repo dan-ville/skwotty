@@ -181,6 +181,116 @@ describe("API Keys", () => {
   })
 })
 
+// ── API Security: scopes, default privileges, audit log ──
+
+describe("API Security", () => {
+  let readOnlyKey: string
+  let readOnlyId: string
+  let defaultKey: string
+  let defaultId: string
+  let defaultScopes: string[]
+
+  it("POST /v1/keys with explicit scopes mints a scoped key", async () => {
+    const { status, body } = await api("/v1/keys", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "security-test-readonly",
+        scopes: ["workouts:read"],
+      }),
+    })
+    expect(status).toBe(201)
+    expect(body.data.scopes).toEqual(["workouts:read"])
+    readOnlyKey = body.data.key
+    readOnlyId = body.data.id
+  })
+
+  it("scoped key can GET /v1/workouts", async () => {
+    const res = await fetch(`${BASE_URL}/v1/workouts`, {
+      headers: { Authorization: `Bearer ${readOnlyKey}` },
+    })
+    expect(res.status).toBe(200)
+  })
+
+  it("scoped key gets 403 on POST /v1/workouts (missing workouts:write)", async () => {
+    const res = await fetch(`${BASE_URL}/v1/workouts`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${readOnlyKey}`,
+      },
+      body: JSON.stringify({ name: "should-fail" }),
+    })
+    expect(res.status).toBe(403)
+  })
+
+  it("scoped key gets 403 on GET /v1/exercises (missing exercises:read)", async () => {
+    const res = await fetch(`${BASE_URL}/v1/exercises`, {
+      headers: { Authorization: `Bearer ${readOnlyKey}` },
+    })
+    expect(res.status).toBe(403)
+  })
+
+  it("POST /v1/keys without scopes returns defaults (no *:delete)", async () => {
+    const { status, body } = await api("/v1/keys", {
+      method: "POST",
+      body: JSON.stringify({ name: "security-test-default" }),
+    })
+    expect(status).toBe(201)
+    expect(Array.isArray(body.data.scopes)).toBe(true)
+    const deletes = body.data.scopes.filter((s: string) => s.endsWith(":delete"))
+    expect(deletes).toEqual([])
+    defaultKey = body.data.key
+    defaultId = body.data.id
+    defaultScopes = body.data.scopes
+  })
+
+  it("default key can write but cannot delete (workouts:delete absent)", async () => {
+    // Scope check runs as middleware BEFORE the row lookup, so any UUID 403s.
+    const res = await fetch(
+      `${BASE_URL}/v1/workouts/00000000-0000-0000-0000-000000000000`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${defaultKey}` },
+      },
+    )
+    expect(res.status).toBe(403)
+  })
+
+  it("default key cannot mint another key (no keys:write in defaults)", async () => {
+    expect(defaultScopes).not.toContain("keys:write")
+    const res = await fetch(`${BASE_URL}/v1/keys`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${defaultKey}`,
+      },
+      body: JSON.stringify({ name: "escalation-attempt" }),
+    })
+    expect(res.status).toBe(403)
+  })
+
+  it("GET /v1/audit-log returns recent entries with expected shape", async () => {
+    const { status, body } = await api("/v1/audit-log?limit=20")
+    expect(status).toBe(200)
+    expect(Array.isArray(body.data)).toBe(true)
+    expect(body.data.length).toBeGreaterThan(0)
+    const entry = body.data[0]
+    expect(entry.action).toBeTruthy()
+    expect(entry.entityType).toBeTruthy()
+    expect(entry.createdAt).toBeTruthy()
+    // The two keys we just minted should appear
+    const actions = body.data.map((e: any) => e.action)
+    expect(actions).toContain("key.create")
+  })
+
+  it("cleanup: revoke security-test keys", async () => {
+    const r1 = await api(`/v1/keys/${readOnlyId}`, { method: "DELETE" })
+    const r2 = await api(`/v1/keys/${defaultId}`, { method: "DELETE" })
+    expect(r1.status).toBe(204)
+    expect(r2.status).toBe(204)
+  })
+})
+
 // ── Exercises ──
 
 describe("Exercises", () => {

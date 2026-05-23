@@ -7,11 +7,13 @@ import { createDb } from "../db/connection"
 import { users, userOneRepMaxes, exercises } from "../db/schema"
 import { success, error, noContent } from "../lib/response"
 import { resolveOneRepMaxesBatch } from "../lib/one-rep-max"
+import { logAudit } from "../lib/audit"
+import { requireScope } from "../middleware/auth"
 
 export const userRoutes = new Hono<AppEnv>()
 
 // GET /v1/me
-userRoutes.get("/", async (c) => {
+userRoutes.get("/", requireScope("user:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
 
@@ -23,7 +25,7 @@ userRoutes.get("/", async (c) => {
 })
 
 // PUT /v1/me
-userRoutes.put("/", async (c) => {
+userRoutes.put("/", requireScope("user:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const body = await c.req.json()
@@ -43,6 +45,7 @@ userRoutes.put("/", async (c) => {
 
   if (Object.keys(updates).length > 0) {
     await db.update(users).set(updates).where(eq(users.id, userId))
+    logAudit(c, db, "user.update", "user", userId, { fields: Object.keys(updates) })
   }
 
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
@@ -59,7 +62,7 @@ const oneRmInputSchema = z.object({
   weight: z.number().positive().max(2000),
 })
 
-userRoutes.get("/one-rep-maxes", async (c) => {
+userRoutes.get("/one-rep-maxes", requireScope("user:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const raw = c.req.query("exerciseIds")
@@ -102,7 +105,7 @@ userRoutes.get("/one-rep-maxes", async (c) => {
 })
 
 // PUT /v1/me/one-rep-maxes/:exerciseId — upsert a manual override.
-userRoutes.put("/one-rep-maxes/:exerciseId", async (c) => {
+userRoutes.put("/one-rep-maxes/:exerciseId", requireScope("user:write"), async (c) => {
   const userId = c.get("userId")
   const exerciseId = c.req.param("exerciseId")
   const db = createDb(c.env.DATABASE_URL)
@@ -123,7 +126,7 @@ userRoutes.put("/one-rep-maxes/:exerciseId", async (c) => {
 
 // DELETE /v1/me/one-rep-maxes/:exerciseId — remove the manual override
 // (auto-derive will resume).
-userRoutes.delete("/one-rep-maxes/:exerciseId", async (c) => {
+userRoutes.delete("/one-rep-maxes/:exerciseId", requireScope("user:write"), async (c) => {
   const userId = c.get("userId")
   const exerciseId = c.req.param("exerciseId")
   const db = createDb(c.env.DATABASE_URL)

@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { eq, and, desc, gte, lte, inArray } from "drizzle-orm"
+import { eq, and, desc, gte, lte, inArray, isNull } from "drizzle-orm"
 import {
   createWorkoutDto, updateWorkoutDto, listWorkoutsQuery,
   addExerciseDto, updateWorkoutExerciseDto, addSetDto, updateSetDto,
@@ -17,12 +17,19 @@ import {
 } from "../db/schema"
 import { checkPersonalRecords } from "../lib/personal-records"
 import { success, error, paginated, noContent, parsePagination } from "../lib/response"
+import { logAudit } from "../lib/audit"
+import { requireScope } from "../middleware/auth"
 
 export const workoutsRoutes = new Hono<AppEnv>()
 
-// Helper: load a single workout with exercises and sets (3 queries, not N+1)
+// Helper: load a single workout with exercises and sets (3 queries, not N+1).
+// Soft-deleted workouts are excluded.
 async function loadWorkout(db: ReturnType<typeof createDb>, workoutId: string) {
-  const [workout] = await db.select().from(workouts).where(eq(workouts.id, workoutId)).limit(1)
+  const [workout] = await db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.id, workoutId), isNull(workouts.deletedAt)))
+    .limit(1)
   if (!workout) return null
 
   const weRows = await db
@@ -108,7 +115,7 @@ async function loadWorkoutsBatch(db: ReturnType<typeof createDb>, workoutRows: t
 }
 
 // GET /v1/workouts
-workoutsRoutes.get("/", async (c) => {
+workoutsRoutes.get("/", requireScope("workouts:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const { limit, offset } = parsePagination(c)
@@ -119,7 +126,7 @@ workoutsRoutes.get("/", async (c) => {
     to: c.req.query("to") || undefined,
   })
 
-  const conditions = [eq(workouts.userId, userId)]
+  const conditions = [eq(workouts.userId, userId), isNull(workouts.deletedAt)]
   if (filters.status) conditions.push(eq(workouts.status, filters.status))
   if (filters.from) conditions.push(gte(workouts.createdAt, new Date(filters.from)))
   if (filters.to) conditions.push(lte(workouts.createdAt, new Date(filters.to)))
@@ -139,7 +146,7 @@ workoutsRoutes.get("/", async (c) => {
 })
 
 // POST /v1/workouts
-workoutsRoutes.post("/", async (c) => {
+workoutsRoutes.post("/", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const body = await c.req.json()
@@ -152,7 +159,7 @@ workoutsRoutes.post("/", async (c) => {
     const [blueprint] = await db
       .select()
       .from(workoutBlueprints)
-      .where(eq(workoutBlueprints.id, input.sourceBlueprintId))
+      .where(and(eq(workoutBlueprints.id, input.sourceBlueprintId), isNull(workoutBlueprints.deletedAt)))
       .limit(1)
     if (!blueprint) return error(c, "not_found", "Source blueprint not found", 404)
 
@@ -255,11 +262,15 @@ workoutsRoutes.post("/", async (c) => {
   }
 
   const result = await loadWorkout(db, workoutId)
+  logAudit(c, db, "workout.create", "workout", workoutId, {
+    name: result?.name,
+    fromBlueprintId: input.sourceBlueprintId ?? null,
+  })
   return success(c, result, 201)
 })
 
 // GET /v1/workouts/:id
-workoutsRoutes.get("/:id", async (c) => {
+workoutsRoutes.get("/:id", requireScope("workouts:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const result = await loadWorkout(db, c.req.param("id"))
@@ -271,14 +282,14 @@ workoutsRoutes.get("/:id", async (c) => {
 })
 
 // PUT /v1/workouts/:id
-workoutsRoutes.put("/:id", async (c) => {
+workoutsRoutes.put("/:id", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
   const body = await c.req.json()
   const input = updateWorkoutDto.parse(body)
 
-  const [existing] = await db.select().from(workouts).where(and(eq(workouts.id, id), eq(workouts.userId, userId))).limit(1)
+  const [existing] = await db.select().from(workouts).where(and(eq(workouts.id, id), eq(workouts.userId, userId), isNull(workouts.deletedAt))).limit(1)
   if (!existing) return error(c, "not_found", "Workout not found", 404)
 
   const updates: Record<string, unknown> = {}
@@ -345,35 +356,44 @@ workoutsRoutes.put("/:id", async (c) => {
 
   if (input.status === "completed" && result) {
     await checkPersonalRecords(db, result, id, userId)
+    logAudit(c, db, "workout.complete", "workout", id, { name: result.name })
+  } else {
+    logAudit(c, db, "workout.update", "workout", id, { fields: Object.keys(updates) })
   }
 
   return success(c, result)
 })
 
-// DELETE /v1/workouts/:id
-workoutsRoutes.delete("/:id", async (c) => {
+// DELETE /v1/workouts/:id — soft delete. The row is retained with deletedAt set
+// so a future purge job can hard-delete after a retention window.
+workoutsRoutes.delete("/:id", requireScope("workouts:delete"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
 
-  const [existing] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, id), eq(workouts.userId, userId))).limit(1)
+  const [existing] = await db
+    .select({ id: workouts.id, name: workouts.name })
+    .from(workouts)
+    .where(and(eq(workouts.id, id), eq(workouts.userId, userId), isNull(workouts.deletedAt)))
+    .limit(1)
   if (!existing) return error(c, "not_found", "Workout not found", 404)
 
-  await db.delete(workouts).where(eq(workouts.id, id))
+  await db.update(workouts).set({ deletedAt: new Date() }).where(eq(workouts.id, id))
+  logAudit(c, db, "workout.delete", "workout", id, { name: existing.name })
   return noContent(c)
 })
 
 // ── Workout Exercises ──
 
 // POST /v1/workouts/:id/exercises
-workoutsRoutes.post("/:id/exercises", async (c) => {
+workoutsRoutes.post("/:id/exercises", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const workoutId = c.req.param("id")
   const body = await c.req.json()
   const input = addExerciseDto.parse(body)
 
-  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId))).limit(1)
+  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId), isNull(workouts.deletedAt))).limit(1)
   if (!workout) return error(c, "not_found", "Workout not found", 404)
 
   // Get current max order
@@ -413,7 +433,7 @@ workoutsRoutes.post("/:id/exercises", async (c) => {
 })
 
 // PUT /v1/workouts/:id/exercises/:entryId
-workoutsRoutes.put("/:id/exercises/:entryId", async (c) => {
+workoutsRoutes.put("/:id/exercises/:entryId", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const workoutId = c.req.param("id")
@@ -421,7 +441,7 @@ workoutsRoutes.put("/:id/exercises/:entryId", async (c) => {
   const body = await c.req.json()
   const input = updateWorkoutExerciseDto.parse(body)
 
-  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId))).limit(1)
+  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId), isNull(workouts.deletedAt))).limit(1)
   if (!workout) return error(c, "not_found", "Workout not found", 404)
 
   const updates: Record<string, unknown> = {}
@@ -447,13 +467,16 @@ workoutsRoutes.put("/:id/exercises/:entryId", async (c) => {
 })
 
 // DELETE /v1/workouts/:id/exercises/:entryId
-workoutsRoutes.delete("/:id/exercises/:entryId", async (c) => {
+// Nested removal — uses workouts:write rather than workouts:delete so scripts
+// that compose workouts can drop an exercise without holding delete scope on
+// the parent workout. workouts:delete only gates removing entire workouts.
+workoutsRoutes.delete("/:id/exercises/:entryId", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const workoutId = c.req.param("id")
   const entryId = c.req.param("entryId")
 
-  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId))).limit(1)
+  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId), isNull(workouts.deletedAt))).limit(1)
   if (!workout) return error(c, "not_found", "Workout not found", 404)
 
   await db.delete(workoutExercises).where(eq(workoutExercises.id, entryId))
@@ -463,7 +486,7 @@ workoutsRoutes.delete("/:id/exercises/:entryId", async (c) => {
 // ── Workout Sets ──
 
 // POST /v1/workouts/:id/exercises/:entryId/sets
-workoutsRoutes.post("/:id/exercises/:entryId/sets", async (c) => {
+workoutsRoutes.post("/:id/exercises/:entryId/sets", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const workoutId = c.req.param("id")
@@ -471,7 +494,7 @@ workoutsRoutes.post("/:id/exercises/:entryId/sets", async (c) => {
   const body = await c.req.json()
   const input = addSetDto.parse(body)
 
-  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId))).limit(1)
+  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId), isNull(workouts.deletedAt))).limit(1)
   if (!workout) return error(c, "not_found", "Workout not found", 404)
 
   // Get next set number
@@ -498,7 +521,7 @@ workoutsRoutes.post("/:id/exercises/:entryId/sets", async (c) => {
 })
 
 // PUT /v1/workouts/:id/exercises/:entryId/sets/:setId
-workoutsRoutes.put("/:id/exercises/:entryId/sets/:setId", async (c) => {
+workoutsRoutes.put("/:id/exercises/:entryId/sets/:setId", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const workoutId = c.req.param("id")
@@ -506,7 +529,7 @@ workoutsRoutes.put("/:id/exercises/:entryId/sets/:setId", async (c) => {
   const body = await c.req.json()
   const input = updateSetDto.parse(body)
 
-  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId))).limit(1)
+  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId), isNull(workouts.deletedAt))).limit(1)
   if (!workout) return error(c, "not_found", "Workout not found", 404)
 
   const updates: Record<string, unknown> = {}
@@ -532,14 +555,15 @@ workoutsRoutes.put("/:id/exercises/:entryId/sets/:setId", async (c) => {
   return success(c, result)
 })
 
-// DELETE /v1/workouts/:id/exercises/:entryId/sets/:setId
-workoutsRoutes.delete("/:id/exercises/:entryId/sets/:setId", async (c) => {
+// DELETE /v1/workouts/:id/exercises/:entryId/sets/:setId — nested set removal,
+// gated by workouts:write (see DELETE /:id/exercises/:entryId comment).
+workoutsRoutes.delete("/:id/exercises/:entryId/sets/:setId", requireScope("workouts:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const workoutId = c.req.param("id")
   const setId = c.req.param("setId")
 
-  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId))).limit(1)
+  const [workout] = await db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId), isNull(workouts.deletedAt))).limit(1)
   if (!workout) return error(c, "not_found", "Workout not found", 404)
 
   await db.delete(workoutSets).where(eq(workoutSets.id, setId))

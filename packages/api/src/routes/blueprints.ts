@@ -1,15 +1,21 @@
 import { Hono } from "hono"
-import { eq, and } from "drizzle-orm"
+import { eq, and, isNull } from "drizzle-orm"
 import { CreateBlueprintInputSchema, UpdateBlueprintInputSchema } from "@skwotty/core"
 import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
 import { workoutBlueprints, blueprintExercises, blueprintSets, exercises } from "../db/schema"
 import { success, error, paginated, noContent, parsePagination } from "../lib/response"
+import { logAudit } from "../lib/audit"
+import { requireScope } from "../middleware/auth"
 
 export const blueprintsRoutes = new Hono<AppEnv>()
 
 async function loadBlueprint(db: ReturnType<typeof createDb>, id: string) {
-  const [blueprint] = await db.select().from(workoutBlueprints).where(eq(workoutBlueprints.id, id)).limit(1)
+  const [blueprint] = await db
+    .select()
+    .from(workoutBlueprints)
+    .where(and(eq(workoutBlueprints.id, id), isNull(workoutBlueprints.deletedAt)))
+    .limit(1)
   if (!blueprint) return null
 
   const beRows = await db.select().from(blueprintExercises).where(eq(blueprintExercises.blueprintId, id)).orderBy(blueprintExercises.order)
@@ -26,7 +32,7 @@ async function loadBlueprint(db: ReturnType<typeof createDb>, id: string) {
 }
 
 // GET /v1/blueprints — list user-facing blueprints (is_program_source = false)
-blueprintsRoutes.get("/", async (c) => {
+blueprintsRoutes.get("/", requireScope("blueprints:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const { limit, offset } = parsePagination(c)
@@ -34,7 +40,13 @@ blueprintsRoutes.get("/", async (c) => {
   const allRows = await db
     .select()
     .from(workoutBlueprints)
-    .where(and(eq(workoutBlueprints.userId, userId), eq(workoutBlueprints.isProgramSource, false)))
+    .where(
+      and(
+        eq(workoutBlueprints.userId, userId),
+        eq(workoutBlueprints.isProgramSource, false),
+        isNull(workoutBlueprints.deletedAt),
+      ),
+    )
     .orderBy(workoutBlueprints.name)
   const total = allRows.length
   const page = allRows.slice(offset, offset + limit)
@@ -44,7 +56,7 @@ blueprintsRoutes.get("/", async (c) => {
 })
 
 // POST /v1/blueprints
-blueprintsRoutes.post("/", async (c) => {
+blueprintsRoutes.post("/", requireScope("blueprints:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const body = await c.req.json()
@@ -107,11 +119,12 @@ blueprintsRoutes.post("/", async (c) => {
   }
 
   const result = await loadBlueprint(db, blueprintId)
+  logAudit(c, db, "blueprint.create", "blueprint", blueprintId, { name: input.name })
   return success(c, result, 201)
 })
 
 // GET /v1/blueprints/:id
-blueprintsRoutes.get("/:id", async (c) => {
+blueprintsRoutes.get("/:id", requireScope("blueprints:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const result = await loadBlueprint(db, c.req.param("id"))
@@ -123,7 +136,7 @@ blueprintsRoutes.get("/:id", async (c) => {
 })
 
 // PUT /v1/blueprints/:id
-blueprintsRoutes.put("/:id", async (c) => {
+blueprintsRoutes.put("/:id", requireScope("blueprints:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
@@ -133,7 +146,7 @@ blueprintsRoutes.put("/:id", async (c) => {
   const [existing] = await db
     .select()
     .from(workoutBlueprints)
-    .where(and(eq(workoutBlueprints.id, id), eq(workoutBlueprints.userId, userId)))
+    .where(and(eq(workoutBlueprints.id, id), eq(workoutBlueprints.userId, userId), isNull(workoutBlueprints.deletedAt)))
     .limit(1)
   if (!existing) return error(c, "not_found", "Blueprint not found", 404)
 
@@ -196,22 +209,24 @@ blueprintsRoutes.put("/:id", async (c) => {
   }
 
   const result = await loadBlueprint(db, id)
+  logAudit(c, db, "blueprint.update", "blueprint", id)
   return success(c, result)
 })
 
-// DELETE /v1/blueprints/:id
-blueprintsRoutes.delete("/:id", async (c) => {
+// DELETE /v1/blueprints/:id — soft delete.
+blueprintsRoutes.delete("/:id", requireScope("blueprints:delete"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
 
   const [existing] = await db
-    .select({ id: workoutBlueprints.id })
+    .select({ id: workoutBlueprints.id, name: workoutBlueprints.name })
     .from(workoutBlueprints)
-    .where(and(eq(workoutBlueprints.id, id), eq(workoutBlueprints.userId, userId)))
+    .where(and(eq(workoutBlueprints.id, id), eq(workoutBlueprints.userId, userId), isNull(workoutBlueprints.deletedAt)))
     .limit(1)
   if (!existing) return error(c, "not_found", "Blueprint not found", 404)
 
-  await db.delete(workoutBlueprints).where(eq(workoutBlueprints.id, id))
+  await db.update(workoutBlueprints).set({ deletedAt: new Date() }).where(eq(workoutBlueprints.id, id))
+  logAudit(c, db, "blueprint.delete", "blueprint", id, { name: existing.name })
   return noContent(c)
 })

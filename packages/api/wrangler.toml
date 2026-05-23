@@ -12,3 +12,20 @@ GITHUB_FEEDBACK_REPO = "dan-ville/skwotty"
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "skwotty-media"
+
+# Cloudflare Rate Limiting bindings.
+# - RATE_LIMITER: 100 req/min per authenticated user (keyed by userId).
+# - AUTH_RATE_LIMITER: 10 req/min per IP, gates unauthenticated /v1/auth/* and
+#   /v1/coaching-public/* routes to deter credential stuffing.
+# namespace_id is a developer-chosen integer; keep these stable once deployed.
+[[unsafe.bindings]]
+name = "RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 100, period = 60 }
+
+[[unsafe.bindings]]
+name = "AUTH_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }

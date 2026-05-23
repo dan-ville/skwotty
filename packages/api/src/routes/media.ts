@@ -4,11 +4,13 @@ import type { AppEnv } from "../types"
 import { createDb } from "../db/connection"
 import { media } from "../db/schema"
 import { success, error, noContent } from "../lib/response"
+import { logAudit } from "../lib/audit"
+import { requireScope } from "../middleware/auth"
 
 export const mediaRoutes = new Hono<AppEnv>()
 
 // PUT /v1/media/upload/:filename
-mediaRoutes.put("/upload/:filename", async (c) => {
+mediaRoutes.put("/upload/:filename", requireScope("media:write"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const filename = c.req.param("filename")
@@ -31,11 +33,12 @@ mediaRoutes.put("/upload/:filename", async (c) => {
   })
 
   const [result] = await db.select().from(media).where(eq(media.id, id)).limit(1)
+  logAudit(c, db, "media.upload", "media", id, { filename })
   return success(c, result, 201)
 })
 
 // GET /v1/media/download/:filename
-mediaRoutes.get("/download/:filename", async (c) => {
+mediaRoutes.get("/download/:filename", requireScope("media:read"), async (c) => {
   const userId = c.get("userId")
   const filename = c.req.param("filename")
   const r2Key = `${userId}/${filename}`
@@ -51,7 +54,7 @@ mediaRoutes.get("/download/:filename", async (c) => {
 })
 
 // GET /v1/media
-mediaRoutes.get("/", async (c) => {
+mediaRoutes.get("/", requireScope("media:read"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
 
@@ -59,8 +62,9 @@ mediaRoutes.get("/", async (c) => {
   return success(c, rows)
 })
 
-// DELETE /v1/media/:id
-mediaRoutes.delete("/:id", async (c) => {
+// DELETE /v1/media/:id — hard delete (R2 object is removed too). Media has no
+// soft-delete column today; future enhancement.
+mediaRoutes.delete("/:id", requireScope("media:delete"), async (c) => {
   const userId = c.get("userId")
   const db = createDb(c.env.DATABASE_URL)
   const id = c.req.param("id")
@@ -70,5 +74,6 @@ mediaRoutes.delete("/:id", async (c) => {
 
   await c.env.MEDIA_BUCKET.delete(row.path)
   await db.delete(media).where(eq(media.id, id))
+  logAudit(c, db, "media.delete", "media", id, { filename: row.filename })
   return noContent(c)
 })

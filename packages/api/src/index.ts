@@ -4,7 +4,7 @@ import { sentry } from "@sentry/hono/cloudflare"
 import * as Sentry from "@sentry/cloudflare"
 import type { AppEnv } from "./types"
 import { authMiddleware } from "./middleware/auth"
-import { rateLimitMiddleware } from "./middleware/rate-limit"
+import { rateLimitMiddleware, authRateLimitMiddleware } from "./middleware/rate-limit"
 import { authRoutes } from "./routes/auth"
 import { keysRoutes } from "./routes/keys"
 import { workoutsRoutes } from "./routes/workouts"
@@ -15,6 +15,7 @@ import { userRoutes } from "./routes/user"
 import { mediaRoutes } from "./routes/media"
 import { feedbackRoutes } from "./routes/feedback"
 import { coachingRoutes, coachingPublicRoutes } from "./routes/coaching"
+import { auditRoutes } from "./routes/audit"
 import { error } from "./lib/response"
 import { createDb } from "./db/connection"
 import { seedExercises } from "./db/seed"
@@ -42,13 +43,18 @@ app.post("/seed", async (c) => {
   return c.json({ seeded: count })
 })
 
-// Auth routes (no auth required)
+// Auth routes (no user auth required) — IP-rate-limited to deter credential
+// stuffing. Falls back to a bounded in-memory limiter when AUTH_RATE_LIMITER
+// binding is absent (e.g. local dev without ratelimit binding configured).
+app.use("/v1/auth/*", authRateLimitMiddleware)
 app.route("/v1/auth", authRoutes)
 
-// Public coaching routes (invite landing lookup) — no auth required
+// Public coaching routes (invite landing lookup) — no user auth required
+// but still IP-rate-limited.
+app.use("/v1/coaching-public/*", authRateLimitMiddleware)
 app.route("/v1/coaching-public", coachingPublicRoutes)
 
-// All other /v1/* routes require auth + rate limiting
+// All other /v1/* routes require auth + per-user rate limiting
 app.use("/v1/*", authMiddleware)
 app.use("/v1/*", rateLimitMiddleware)
 
@@ -61,6 +67,7 @@ app.route("/v1/me", userRoutes)
 app.route("/v1/media", mediaRoutes)
 app.route("/v1/feedback", feedbackRoutes)
 app.route("/v1/coaching", coachingRoutes)
+app.route("/v1/audit-log", auditRoutes)
 
 // Global error handler
 app.onError((err, c) => {

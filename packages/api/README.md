@@ -95,22 +95,66 @@ curl -X POST https://skwotty-api.dvillegaspro.workers.dev/v1/auth/logout \
 
 ### API Keys (for scripts and integrations)
 
-Long-lived keys prefixed with `sk_`. Created via the API or the web app settings page.
+Keys prefixed with `sk_`. Created via the API or the web app settings page.
+Keys are **scoped** (least-privilege permissions) and can have an **expiry**.
 
 ```bash
-# Create an API key (using a session token)
+# Create an API key with explicit scopes + 30-day expiry
 curl -X POST https://skwotty-api.dvillegaspro.workers.dev/v1/keys \
   -H "Authorization: Bearer YOUR_SESSION_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"name":"my script"}'
+  -d '{
+    "name": "my script",
+    "scopes": ["workouts:read", "workouts:write"],
+    "expiresInDays": 30
+  }'
 
-# Response: { "data": { "id": "...", "key": "sk_abc123...", ... } }
+# Response: { "data": { "id": "...", "key": "sk_abc123...", "scopes": [...], "expiresAt": "..." } }
 # Save the key — it's only shown once!
+
+# If `scopes` is omitted, the default is read+write on all resources but NO delete.
+# Pass an empty/short array to be even more restrictive.
 
 # Use the API key for all subsequent requests
 curl https://skwotty-api.dvillegaspro.workers.dev/v1/exercises \
   -H "Authorization: Bearer sk_abc123..."
 ```
+
+**Available scopes:** `workouts:{read,write,delete}`, `exercises:{read,write,delete}`,
+`templates:{read,write,delete}`, `blueprints:{read,write,delete}`,
+`user:{read,write}`, `media:{read,write,delete}`,
+`coaching:{read,write,delete}`, `keys:{read,write,delete}`, `audit:read`.
+
+**Scope escalation guard:** an API key cannot create another key with scopes
+it doesn't itself hold. Only session tokens (web/mobile login) can mint keys
+with arbitrary scopes.
+
+**Expiry:** `expiresInDays` is optional (1–365). Omit it for a non-expiring key.
+Expired keys are rejected with `401 unauthorized`.
+
+### Soft Deletes
+
+`DELETE` on workouts, custom exercises, templates, and blueprints is a
+**soft delete** — the row is marked with `deletedAt` and hidden from all
+reads, but retained in the database for recovery. A separate purge job
+hard-deletes rows older than the retention window. Nested rows (workout
+exercises, sets) still hard-delete, since they're scoped to their parent.
+
+### Audit Log
+
+Every sensitive action (create / update / delete / key issuance) is recorded
+in an append-only audit log. View the caller's audit trail:
+
+```bash
+curl https://skwotty-api.dvillegaspro.workers.dev/v1/audit-log \
+  -H "Authorization: Bearer YOUR_TOKEN"
+# Requires `audit:read` scope when using an API key.
+```
+
+Each entry records `userId`, `apiKeyId` (if applicable), `action`,
+`entityType`, `entityId`, `ipAddress`, `userAgent`, and a `createdAt`
+timestamp. Use this to verify what an automation has been doing on
+your behalf.
 
 ## API Reference
 
@@ -118,7 +162,12 @@ All endpoints return JSON in the format `{ "data": ... }` for success, `{ "error
 
 ### Rate Limiting
 
-100 requests per minute per user. Returns `429` with `Retry-After` header when exceeded.
+- **100 req/min per authenticated user** for `/v1/*` routes
+  (Cloudflare Rate Limiting binding, falls back to in-memory in local dev).
+- **10 req/min per IP** for unauthenticated `/v1/auth/*` and
+  `/v1/coaching-public/*` routes (deters credential stuffing).
+
+Returns `429` with `Retry-After` header when exceeded.
 
 ### Pagination
 
@@ -227,8 +276,14 @@ Templates are reusable workout blueprints. They're stored as workouts with `stat
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/v1/keys` | List active keys (key values masked) |
-| POST | `/v1/keys` | Create key: `{ name }`. Returns raw key once |
+| POST | `/v1/keys` | Create key: `{ name, scopes?, expiresInDays? }`. Returns raw key once |
 | DELETE | `/v1/keys/:id` | Revoke key |
+
+### Audit Log
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/v1/audit-log` | List the caller's audit entries (paginated, newest first) |
 
 ### Media
 
