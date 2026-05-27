@@ -65,6 +65,10 @@ import {
 import { makeDefaultSets, type WorkoutBuilderFormData } from "./types"
 import { BatchExerciseCard, LiveExerciseCard, EditableExerciseCard } from "./exercise-card"
 import { ReadOnlyExerciseCard } from "./completed-read-only-card"
+import { assignGroupId, commitGroup, editGroup, ungroupExercise, splitOnDragOut, joinGroupByPosition } from "./superset-ops"
+import { SupersetGroupFrame } from "./superset-bracket"
+import { SelectionModeBanner } from "./selection-mode-banner"
+import { SelectionModeActionBar } from "./selection-mode-action-bar"
 import {
   FinishWorkoutModal,
   CancelWorkoutModal,
@@ -129,8 +133,66 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
     return now.toISOString().slice(0, 10)
   })
 
-  // ── Batch mode state ──
-  const [nextSupersetGroup, setNextSupersetGroup] = useState(1)
+  // ── Selection mode (creating/editing a superset) ──
+  type SelectionMode =
+    | { kind: "create"; seedUid: string; selectedUids: string[] }
+    | { kind: "edit"; groupId: number; selectedUids: string[] }
+    | null
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>(null)
+  const exerciseListRef = useRef<HTMLDivElement | null>(null)
+
+  function enterCreateMode(seedUid: string) {
+    setSelectionMode({ kind: "create", seedUid, selectedUids: [seedUid] })
+  }
+
+  function enterEditMode(groupId: number) {
+    const members = methods
+      .getValues("exercises")
+      .filter((e) => e.supersetGroup === groupId)
+      .map((e) => e.uid)
+    setSelectionMode({ kind: "edit", groupId, selectedUids: members })
+  }
+
+  function toggleSelection(uid: string) {
+    setSelectionMode((m) => {
+      if (!m) return m
+      if (m.kind === "create" && uid === m.seedUid) return m // can't deselect seed
+      const has = m.selectedUids.includes(uid)
+      const next = has
+        ? m.selectedUids.filter((u) => u !== uid)
+        : [...m.selectedUids, uid]
+      return { ...m, selectedUids: next }
+    })
+  }
+
+  function exitSelectionMode() {
+    setSelectionMode(null)
+  }
+
+  function commitSelectionMode() {
+    if (!selectionMode) return
+    const exs = methods.getValues("exercises")
+    let next
+    if (selectionMode.kind === "create") {
+      const memberUids = selectionMode.selectedUids.filter((u) => u !== selectionMode.seedUid)
+      next = commitGroup(exs, selectionMode.seedUid, memberUids)
+      toast(`Grouped ${selectionMode.selectedUids.length} exercises into superset`, "success")
+    } else {
+      next = editGroup(exs, selectionMode.groupId, selectionMode.selectedUids)
+      if (selectionMode.selectedUids.length < 2) {
+        toast("Superset dissolved", "success")
+      } else {
+        toast("Superset updated", "success")
+      }
+    }
+    // Use the field-array `replace` (not `setValue`) so supersetGroup — an
+    // unregistered field — actually lands in the field array's internal state
+    // and is included when the form is submitted. `setValue` only updates the
+    // watched values (UI shows the group) but the submit payload reverts to the
+    // hydrated value, silently dropping the grouping.
+    replace(next)
+    setSelectionMode(null)
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -179,10 +241,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
     control,
     reset,
     watch,
-    setValue,
     formState: { errors },
   } = methods
-  const { fields, append, remove, move, insert } = useFieldArray({
+  const { fields, append, remove, move, insert, replace } = useFieldArray({
     control,
     name: "exercises",
   })
@@ -237,6 +298,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                     reps: s.reps,
                     rpe: s.rpe,
                     prescribedPct1rm: (s as { prescribedPct1rm?: number | null }).prescribedPct1rm ?? null,
+                    skipped: (s as { skipped?: boolean }).skipped ?? false,
                   }))
                 : makeDefaultSets(3, defaultToPercent),
           }
@@ -266,6 +328,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
           reps: s.reps,
           rpe: s.rpe,
           prescribedPct1rm: s.prescribedPct1rm,
+          skipped: s.skipped,
         })),
       }))
 
@@ -330,8 +393,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
 
   // ── Batch mode handlers ──
   function addExercise(exercise: Exercise) {
+    const newUid = uuid()
     append({
-      uid: uuid(),
+      uid: newUid,
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       equipment: exercise.equipment,
@@ -342,16 +406,38 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
       notes: "",
       sets: makeDefaultSets(3, defaultToPercent),
     })
-    setShowExercisePicker(false)
-    setSearchQuery("")
+    // If in selection mode, auto-add the new card to the selection.
+    if (selectionMode) {
+      setSelectionMode((m) => (m ? { ...m, selectedUids: [...m.selectedUids, newUid] } : m))
+      // Don't close the picker — let the user add more if they want.
+    } else {
+      setShowExercisePicker(false)
+      setSearchQuery("")
+    }
   }
 
   function handleBatchDragEnd(event: DragEndEvent) {
     const { active, over } = event
-    if (over && active.id !== over.id) {
-      const oldIndex = fields.findIndex((f) => f.uid === active.id)
-      const newIndex = fields.findIndex((f) => f.uid === over.id)
-      move(oldIndex, newIndex)
+    if (!over || active.id === over.id) return
+    const oldIndex = fields.findIndex((f) => f.uid === active.id)
+    const newIndex = fields.findIndex((f) => f.uid === over.id)
+    if (oldIndex < 0 || newIndex < 0) return
+
+    // 1. Reorder the array.
+    move(oldIndex, newIndex)
+
+    // 2. Apply group-adjacency rules on the new order.
+    const exs = methods.getValues("exercises")
+    const draggedUid = String(active.id)
+    let next = splitOnDragOut(exs, draggedUid)
+    next = joinGroupByPosition(next, draggedUid)
+
+    // 3. Only write back if a group field actually changed (avoid spurious dirty flag).
+    //    Use `replace` (not `setValue`) so the supersetGroup change persists into
+    //    the field array's internal state and survives form submission.
+    const changed = next.some((e, i) => e.supersetGroup !== exs[i]?.supersetGroup)
+    if (changed) {
+      replace(next)
     }
   }
 
@@ -393,6 +479,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
               reps: s.reps,
               rpe: s.rpe,
               prescribedPct1rm: (s as { prescribedPct1rm?: number | null }).prescribedPct1rm ?? null,
+              skipped: (s as { skipped?: boolean }).skipped ?? false,
             }))
           : makeDefaultSets(3, defaultToPercent),
       })),
@@ -404,12 +491,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
   function toggleSuperset(index: number) {
     const current = watch(`exercises.${index}`)
     if (current.supersetGroup !== null) {
-      setValue(`exercises.${index}.supersetGroup`, null, { shouldDirty: true })
+      enterEditMode(current.supersetGroup)
     } else {
-      setValue(`exercises.${index}.supersetGroup`, nextSupersetGroup, {
-        shouldDirty: true,
-      })
-      setNextSupersetGroup((g) => g + 1)
+      enterCreateMode(current.uid)
     }
   }
 
@@ -536,7 +620,17 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
 
     return (
       <FormProvider {...methods}>
-        <div className={isEmbedded ? "p-4 space-y-4" : "mx-auto max-w-3xl p-4 md:p-6"}>
+        <div className={cn(
+          isEmbedded ? "p-4 space-y-4" : "mx-auto max-w-3xl p-4 md:p-6",
+          selectionMode && "pb-28",
+        )}>
+          {selectionMode && (
+            <SelectionModeBanner
+              count={selectionMode.selectedUids.length}
+              mode={selectionMode.kind}
+              onCancel={exitSelectionMode}
+            />
+          )}
           {!isEmbedded ? (
             <WorkoutHeader title={title} onBack={() => onClose ? onClose() : router.history.back()} />
           ) : null}
@@ -618,18 +712,65 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                   items={fields.map((f) => f.uid)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="space-y-3">
-                    {fields.map((field, index) => (
-                      <BatchExerciseCard
-                        key={field.id}
-                        index={index}
-                        item={watchedExercises[index] ?? field}
-                        onRemove={() => remove(index)}
-                        onDuplicate={() => duplicateExercise(index)}
-                        onToggleSuperset={() => toggleSuperset(index)}
-                        defaultToPercent={defaultToPercent}
-                      />
-                    ))}
+                  <div ref={exerciseListRef} className="relative isolate space-y-3">
+                    {(() => {
+                      // Compute contiguous groups from current order.
+                      const groups: Record<number, string[]> = {}
+                      for (const ex of watchedExercises ?? []) {
+                        if (ex.supersetGroup != null) {
+                          ;(groups[ex.supersetGroup] ||= []).push(ex.uid)
+                        }
+                      }
+                      return Object.entries(groups).map(([id, uids]) => (
+                        <SupersetGroupFrame
+                          key={id}
+                          memberUids={uids}
+                          containerRef={exerciseListRef}
+                        />
+                      ))
+                    })()}
+                    {fields.map((field, index) => {
+                      const watched = watchedExercises[index] ?? field
+                      const cardSelectionMode = selectionMode
+                        ? {
+                            kind: selectionMode.kind,
+                            activeGroupId:
+                              selectionMode.kind === "edit" ? selectionMode.groupId : null,
+                            isSelected: selectionMode.selectedUids.includes(watched.uid),
+                            isSeed:
+                              selectionMode.kind === "create" &&
+                              selectionMode.seedUid === watched.uid,
+                            isDisabledOtherGroup:
+                              watched.supersetGroup != null &&
+                              (selectionMode.kind === "create" ||
+                                (selectionMode.kind === "edit" &&
+                                  watched.supersetGroup !== selectionMode.groupId)),
+                          }
+                        : null
+                      return (
+                        <BatchExerciseCard
+                          key={field.id}
+                          index={index}
+                          item={watched}
+                          onRemove={() => remove(index)}
+                          onDuplicate={() => duplicateExercise(index)}
+                          onToggleSuperset={() => toggleSuperset(index)}
+                          defaultToPercent={defaultToPercent}
+                          selectionMode={cardSelectionMode}
+                          onToggleSelection={
+                            cardSelectionMode && !cardSelectionMode.isDisabledOtherGroup
+                              ? () => {
+                                  if (cardSelectionMode.isDisabledOtherGroup) {
+                                    toast("Already in another superset — ungroup first", "error")
+                                    return
+                                  }
+                                  toggleSelection(watched.uid)
+                                }
+                              : undefined
+                          }
+                        />
+                      )
+                    })}
                   </div>
                 </SortableContext>
               </DndContext>
@@ -691,6 +832,15 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                 <Trash2 className="h-5 w-5" />
                 Discard Draft
               </button>
+            )}
+            {selectionMode && (
+              <SelectionModeActionBar
+                count={selectionMode.selectedUids.length}
+                mode={selectionMode.kind}
+                isMobile={isMobile}
+                onCancel={exitSelectionMode}
+                onCommit={commitSelectionMode}
+              />
             )}
           </form>
 

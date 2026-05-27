@@ -11,5 +11,6 @@ export function makeDefaultSets(count = 3, defaultToPercent = false) {
     reps: null as number | null,
     rpe: null as number | null,
     prescribedPct1rm: (defaultToPercent ? 75 : null) as number | null,
+    skipped: false,
   }))
 }

@@ -20,8 +20,9 @@ Every coding session begins the same way:
    & "C:\Program Files\GitHub CLI\gh.exe" issue create --title "..." --body "..." --label "..."
    ```
    The issue body should describe: what, why, acceptance criteria. The issue is the durable source of truth; the handoff (below) is the in-flight scratchpad.
-3. **Invoke the `handoff` skill** to read (or create) the issue's handoff file at `%TEMP%\skwotty-handoffs\issue-<N>.md`. See `.claude/skills/handoff/SKILL.md`.
-4. **Brief the user** on the resume state in 3–5 lines before doing anything else.
+3. **Invoke the `grilling` skill** for any non-trivial work — stress-test the request before designing or coding. Ask up-front whether the user wants full grilling, concise (5 questions max), or to skip entirely. Trivial fixes (typos, version bumps, one-line config) can skip without asking. The `grilled` label (or a `- [x] Grilled` checkbox in the issue body) marks an issue as ready for downstream work, including the autonomous-pr loop. See `.claude/skills/grilling/SKILL.md`.
+4. **Invoke the `handoff` skill** to read (or create) the issue's handoff file at `%TEMP%\skwotty-handoffs\issue-<N>.md`. See `.claude/skills/handoff/SKILL.md`.
+5. **Brief the user** on the resume state in 3–5 lines before doing anything else.
 
 If the user opens a session without specifying an issue, **ask which issue** before touching code. If they want to do exploratory work, file an issue for the exploration itself.
 

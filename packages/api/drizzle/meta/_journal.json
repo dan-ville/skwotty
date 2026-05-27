@@ -43,6 +43,13 @@
       "when": 1779559753447,
       "tag": "0005_api_security_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1779599380690,
+      "tag": "0006_mute_sentry",
+      "breakpoints": true
     }
   ]
 }

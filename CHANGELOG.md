@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.0] - 2026-05-24
+
+### Added
+- **feat(workout-builder): supersets rebuild — Selection Mode authoring + skip action** — full rebuild of the supersets feature (Ticket A, refs #14). Fixes the data-layer bug (a global counter was assigning a unique group id per press, so two presses never shared a group) and replaces it with industry-standard tap-to-select grouping. Live runtime behavior (smart scrolling, auto-advance, edit-during-live) tracked separately in #52 (Ticket B).
+  - **Schema (`0005_*.sql`)**: `sets.skipped boolean NOT NULL DEFAULT false` for tracking skipped sets retroactively (log/live/completed). Mirrored in the web + mobile SQLite migration runners (v3 → v4).
+  - **Authoring (Selection Mode)**: tap the link icon or letter badge on a card to enter create/edit mode → tap other cards to add to the selection → `Group as superset` (create) or `Save changes` / `Ungroup` (edit). Adjacency is auto-enforced: members are moved next to the seed on commit; dragging a member out ungroups it; dragging a non-member between members joins the group.
+  - **UI**: new `SelectionModeBanner` (sticky header), `SelectionModeActionBar` (fixed to the viewport bottom — full-width above the mobile nav, a floating bar offset to the content column on desktop), and `SupersetGroupFrame` — a neutral subtle-bg bordered frame (ResizeObserver-driven) that the contiguous group members nest inside, on top of the existing per-card colored left border + letter badge. Picker auto-joins newly-added exercises into the in-progress selection.
+  - **Skip action**: new `SkipForward` button per set, gated by a new `showSkipAction` capability (log + live + completed-edit modes). Skipping marks the set complete + skipped; unskipping leaves `completed` untouched. Skipped rows render at 60% opacity with line-through. Field round-trips through `builderSetSchema`, form hydration, save mutation, and the `SetData` API type.
+  - **Internals**: 6 new pure functions in `superset-ops.ts` — `assignGroupId`, `commitGroup`, `editGroup`, `ungroupExercise`, `splitOnDragOut`, `joinGroupByPosition` — backed by 26 Vitest cases. The broken `nextSupersetGroup` counter is gone.
+  - **E2E coverage deferred** to #53 (no Playwright setup exists in the monorepo yet); pure-fn + capability tests are the safety net for this release.
+
+### Fixed
+- **Supersets now persist on save.** The builder wrote group changes with `setValue("exercises", …)`, which updates the watched form values (so the UI showed the group) but **not** the `useFieldArray` internal state — so `handleSubmit` re-serialized the hydrated `supersetGroup` (`null`) and the grouping was silently dropped before it ever left the client. Switched the commit + drag-end handlers to the field array's `replace()`. (Confirmed end-to-end against the live API.)
+- **`editGroup` ejects a removed middle member** out of the group block instead of leaving it sandwiched between two members (was breaking contiguity). Surviving members re-collapse into one contiguous block.
+
 ## [0.5.1] - 2026-05-21
 
 ### Internal

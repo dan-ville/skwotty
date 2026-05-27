@@ -27,6 +27,7 @@ export function useBatchSetController(opts: {
     reps: raw.reps,
     rpe: raw.rpe,
     prescribedPct1rm: raw.prescribedPct1rm,
+    skipped: (raw as { skipped?: boolean }).skipped ?? false,
   }
 
   const isPercent = value.prescribedPct1rm !== null
@@ -63,6 +64,13 @@ export function useBatchSetController(opts: {
       },
       onRemove: () => {
         throw new Error("onRemove must be wired by the owning SetRowsList (batch)")
+      },
+      onSkip: () => {
+        setValue(
+          `exercises.${opts.exerciseIndex}.sets.${opts.setIndex}.skipped`,
+          !value.skipped,
+          { shouldDirty: true },
+        )
       },
     },
   }
@@ -102,6 +110,7 @@ export function useLiveSetController(opts: {
     prescribedPct1rm: opts.set.prescribedPct1rm ?? null,
     durationSec: opts.set.durationSec ?? null,
     completed: opts.set.completed,
+    skipped: (opts.set as { skipped?: boolean }).skipped ?? false,
   })
 
   useEffect(() => {
@@ -172,6 +181,17 @@ export function useLiveSetController(opts: {
       },
       onRemove: () => {
         deleteSet.mutate({ exerciseId: opts.exerciseId, setId: opts.set.id })
+      },
+      onSkip: async () => {
+        const willSkip = !draft.skipped
+        await updateSet.mutateAsync({
+          exerciseId: opts.exerciseId,
+          setId: opts.set.id,
+          data: {
+            skipped: willSkip,
+            completed: willSkip ? true : opts.set.completed,
+          },
+        })
       },
     },
   }

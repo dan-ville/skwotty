@@ -100,6 +100,12 @@ async function initDatabaseManually(sq: SQLocal, deviceUserId: string): Promise<
     console.log("Applied migration v3: bodyweight + duration per workout exercise")
   }
 
+  if (currentVersion < 4) {
+    await sq.exec(`ALTER TABLE workout_sets ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0`, [])
+    await sq.sql`INSERT INTO _schema_version (version) VALUES (4)`
+    console.log("Applied migration v4: skipped column on workout_sets")
+  }
+
   // Normalize non-ISO timestamps (e.g. "26 Feb 2026, 17:51" from imports)
   // Runs every init — only touches rows that don't match ISO format
   {

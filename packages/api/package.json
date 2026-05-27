@@ -11,6 +11,7 @@
     "db:studio": "drizzle-kit studio",
     "test": "vitest run",
     "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
     "sentry:sourcemaps": "_SENTRY_RELEASE=$(sentry-cli releases propose-version) && sentry-cli releases new $_SENTRY_RELEASE --org=daniel-villegas --project=skwotty-cloudflare-workers && sentry-cli sourcemaps upload --org=daniel-villegas --project=skwotty-cloudflare-workers --release=$_SENTRY_RELEASE --strip-prefix 'dist\\..' dist",
     "postdeploy": "pnpm sentry:sourcemaps"
   },

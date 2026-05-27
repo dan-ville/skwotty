@@ -21,6 +21,8 @@ export type SetRowCapabilities = {
   draggable: boolean
   /** Mobile layout (slimmer grid, ghost-button previous). */
   mobile: boolean
+  /** Show a "Skip" button next to the row actions. Runtime/retrospective modes only. */
+  showSkipAction: boolean
 }
 
 export type ExerciseCardCapabilities = {
@@ -47,6 +49,7 @@ export function getSetRowCapabilities(
   const isBatch = mode === "template" || mode === "planned" || mode === "log"
   const isLive = mode === "live"
   const isCompletedEdit = mode === "completed"
+  const isLog = mode === "log"
   const mobile = !!opts.mobile
 
   return {
@@ -60,6 +63,7 @@ export function getSetRowCapabilities(
     showRowActions: true,
     draggable: isBatch ? true : !!opts.reorderMode,
     mobile,
+    showSkipAction: isLog || isLive || isCompletedEdit,
   }
 }
 

@@ -87,6 +87,7 @@ export function BatchSetRowsList({
                   reps: current.reps,
                   rpe: current.rpe,
                   prescribedPct1rm: current.prescribedPct1rm,
+                  skipped: false,
                 })
               }}
               onRemove={() => remove(setIndex)}
@@ -106,6 +107,7 @@ export function BatchSetRowsList({
             reps: null,
             rpe: null,
             prescribedPct1rm: defaultToPercent ? 75 : null,
+            skipped: false,
           })
         }
         className="mt-1.5 flex h-8 w-full items-center justify-center gap-1 rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"

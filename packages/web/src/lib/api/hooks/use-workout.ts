@@ -110,6 +110,7 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
                   durationSec: null,
                   completed: false,
                   isBodyweight: vars.isBodyweight,
+                  skipped: false,
                 },
               ],
             }
@@ -206,6 +207,7 @@ export function useWorkout(id: string, options?: UseWorkoutOptions) {
               durationSec: null,
               completed: false,
               isBodyweight: vars.exerciseInfo.isBodyweight ?? false,
+              skipped: false,
             },
           ],
         },

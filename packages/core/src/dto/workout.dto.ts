@@ -14,6 +14,7 @@ const setInputSchema = z.object({
   isBodyweight: z.boolean().optional(),
   distance: z.number().nullable().optional(),
   durationSec: z.number().nullable().optional(),
+  skipped: z.boolean().optional(),
 });
 
 const exerciseInputSchema = z.object({
@@ -113,6 +114,7 @@ export const updateSetDto = z.object({
   rir: z.number().min(0).max(5).nullable().optional(),
   prescribedPct1rm: z.number().min(0).max(200).nullable().optional(),
   completed: z.boolean().optional(),
+  skipped: z.boolean().optional(),
   isBodyweight: z.boolean().optional(),
   distance: z.number().nullable().optional(),
   durationSec: z.number().nullable().optional(),

@@ -26,6 +26,7 @@ import {
   Timer,
   ChevronDown,
   ChevronUp,
+  Check,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toast"
@@ -48,6 +49,8 @@ export function BatchExerciseCard({
   onDuplicate,
   onToggleSuperset,
   defaultToPercent = false,
+  selectionMode,
+  onToggleSelection,
 }: {
   index: number
   item: WorkoutBuilderFormData["exercises"][number]
@@ -55,6 +58,14 @@ export function BatchExerciseCard({
   onDuplicate: () => void
   onToggleSuperset: () => void
   defaultToPercent?: boolean
+  selectionMode?: {
+    kind: "create" | "edit"
+    activeGroupId: number | null
+    isSelected: boolean
+    isSeed: boolean
+    isDisabledOtherGroup: boolean
+  } | null
+  onToggleSelection?: () => void
 }) {
   const { register, watch, setValue } = useFormContext<WorkoutBuilderFormData>()
   const [showSettings, setShowSettings] = useState(false)
@@ -82,16 +93,40 @@ export function BatchExerciseCard({
     <div
       ref={setNodeRef}
       style={style}
+      data-card-uid={item.uid}
+      onClick={
+        selectionMode && !selectionMode.isDisabledOtherGroup && onToggleSelection
+          ? (e) => {
+              // Don't fire on buttons inside the card
+              if ((e.target as HTMLElement).closest("button,input,textarea")) return
+              onToggleSelection()
+            }
+          : undefined
+      }
       className={cn(
-        "rounded-xl border border-border bg-card transition-shadow",
+        "relative rounded-xl border border-border bg-card transition-shadow",
         isDragging && "shadow-xl opacity-80 z-50",
         item.supersetGroup !== null &&
           `border-l-4 ${supersetColors[((item.supersetGroup ?? 1) - 1) % supersetColors.length]}`,
+        selectionMode && selectionMode.isSelected && "ring-2 ring-primary bg-primary/5",
+        selectionMode && selectionMode.isDisabledOtherGroup && "opacity-40 pointer-events-none",
+        selectionMode && "cursor-pointer",
       )}
     >
+      {selectionMode && (
+        <div className="absolute right-3 top-3 z-10">
+          {selectionMode.isSelected ? (
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <Check className="h-4 w-4" />
+            </div>
+          ) : (
+            <div className="h-6 w-6 rounded-full border-2 border-muted-foreground/40" />
+          )}
+        </div>
+      )}
       <div className="flex items-center gap-2 p-4 pb-1">
         {/* Drag handle — always visible in batch mode */}
-        {caps.showCardDragHandle && (
+        {caps.showCardDragHandle && !selectionMode && (
           <button
             type="button"
             {...attributes}
@@ -102,7 +137,23 @@ export function BatchExerciseCard({
           </button>
         )}
         <div className="flex-1">
-          <h4 className="font-semibold">{item.exerciseName}</h4>
+          <div className="flex items-center gap-2">
+            <h4 className="font-semibold">{item.exerciseName}</h4>
+            {item.supersetGroup != null && !selectionMode && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleSuperset()
+                }}
+                className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/20"
+                title="Edit superset"
+                aria-label="Edit superset"
+              >
+                {String.fromCharCode(64 + ((((item.supersetGroup - 1) % 26) + 26) % 26 + 1))}
+              </button>
+            )}
+          </div>
           <span className="text-xs text-muted-foreground capitalize">
             {item.equipment}
             {item.sets && (
@@ -114,7 +165,7 @@ export function BatchExerciseCard({
         </div>
 
         {/* Batch toolbar: Settings / Superset / Duplicate / Trash */}
-        {caps.showBatchToolbar && (
+        {caps.showBatchToolbar && !selectionMode && (
           <div className="flex gap-1">
             <button
               type="button"

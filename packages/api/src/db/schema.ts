@@ -151,6 +151,7 @@ export const workoutSets = pgTable("workout_sets", {
   // the absolute `weight` column still records what the client actually lifted.
   prescribedPct1rm: real("prescribed_pct_1rm"),
   completed: boolean("completed").notNull().default(false),
+  skipped: boolean("skipped").notNull().default(false),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   durationSec: integer("duration_sec"),
   isBodyweight: boolean("is_bodyweight").notNull().default(false),

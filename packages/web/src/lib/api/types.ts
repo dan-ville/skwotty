@@ -16,6 +16,7 @@ export type SetData = {
   durationSec: number | null;
   completed: boolean;
   isBodyweight: boolean;
+  skipped: boolean;
 };
 
 export type WorkoutExerciseData = {
@@ -452,7 +453,7 @@ export type UserSettings = {
 // ── Mutation input types ──
 
 export type UpdateSetInput = Partial<
-  Pick<SetData, "weight" | "reps" | "rpe" | "rir" | "prescribedPct1rm" | "durationSec" | "completed" | "setType">
+  Pick<SetData, "weight" | "reps" | "rpe" | "rir" | "prescribedPct1rm" | "durationSec" | "completed" | "setType" | "skipped">
 >;
 
 export type AddSetInput = {

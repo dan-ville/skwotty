@@ -138,6 +138,7 @@ function adaptSet(raw: any): SetData {
     durationSec: raw.durationSec ?? null,
     completed: !!raw.completed,
     isBodyweight: !!raw.isBodyweight,
+    skipped: !!raw.skipped,
   }
 }
 

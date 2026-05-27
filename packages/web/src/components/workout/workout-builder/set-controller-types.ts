@@ -9,6 +9,7 @@ export type SetValue = {
   prescribedPct1rm: number | null
   durationSec?: number | null
   completed?: boolean
+  skipped: boolean
 }
 
 /** The shape `SetRow` writes through. Same for every mode. */
@@ -25,6 +26,8 @@ export type SetCallbacks = {
   onDuplicate: () => void
   /** Remove this set. */
   onRemove: () => void
+  /** Toggle skipped (runtime/retrospective modes only). */
+  onSkip?: () => void
 }
 
 export type SetController = {

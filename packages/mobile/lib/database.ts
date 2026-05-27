@@ -26,6 +26,29 @@ function createExpoSQLiteAdapter(sqliteDb: SQLite.SQLiteDatabase): AsyncDatabase
   };
 }
 
+async function runMigrationsAsync(sqliteDb: SQLite.SQLiteDatabase): Promise<void> {
+  // Check current schema version
+  try {
+    const result = await sqliteDb.getFirstAsync<{ version: number }>(
+      "SELECT MAX(version) as version FROM _schema_version"
+    );
+    const currentVersion = result?.version ?? 0;
+
+    if (currentVersion < 4) {
+      await sqliteDb.runAsync(
+        `ALTER TABLE workout_sets ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0`
+      );
+      await sqliteDb.runAsync(
+        `INSERT INTO _schema_version (version) VALUES (4)`
+      );
+      console.log("Applied migration v4: skipped column on workout_sets");
+    }
+  } catch (e) {
+    // _schema_version table doesn't exist yet; will be created by initAsyncLocalDatabase
+    console.log("Migration check skipped (schema not yet initialized)");
+  }
+}
+
 export async function initDatabase(deviceUserId: string): Promise<AsyncDatabase> {
   if (asyncDb) return asyncDb;
 
@@ -33,6 +56,9 @@ export async function initDatabase(deviceUserId: string): Promise<AsyncDatabase>
   asyncDb = createExpoSQLiteAdapter(db);
 
   await initAsyncLocalDatabase(asyncDb, { deviceUserId });
+
+  // Run migrations after base schema is initialized
+  await runMigrationsAsync(db);
 
   return asyncDb;
 }

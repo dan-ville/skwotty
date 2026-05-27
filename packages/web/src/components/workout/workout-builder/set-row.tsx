@@ -2,7 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { Check, Copy, X, Percent } from "lucide-react"
+import { Check, Copy, X, Percent, SkipForward } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RpePickerCompact } from "../rpe-picker"
 import type { SetValue, SetCallbacks } from "./set-controller-types"
@@ -84,6 +84,7 @@ export function SetRow({
         capabilities.draggable && "touch-none",
         gridCols,
         value.completed && (capabilities.mobile ? "bg-muted/50" : "bg-success/5"),
+        value.skipped && "opacity-60 line-through",
         capabilities.draggable && sortable.isDragging && "z-50 opacity-50 bg-secondary",
       )}
     >
@@ -258,6 +259,25 @@ export function SetRow({
           )}
         >
           <Check className={capabilities.mobile ? "h-3.5 w-3.5" : "h-4 w-4"} />
+        </button>
+      )}
+
+      {/* Skip (runtime/retrospective modes) */}
+      {capabilities.showSkipAction && callbacks.onSkip && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => callbacks.onSkip!()}
+          className={cn(
+            "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+            value.skipped
+              ? "bg-muted-foreground/20 text-muted-foreground"
+              : "text-muted-foreground hover:bg-secondary",
+          )}
+          title={value.skipped ? "Unskip set" : "Skip set"}
+          aria-label={value.skipped ? "Unskip set" : "Skip set"}
+        >
+          <SkipForward className="h-3.5 w-3.5" />
         </button>
       )}
 

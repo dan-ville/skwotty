@@ -85,6 +85,7 @@ export const builderSetSchema = z.object({
   reps: z.number().min(1).nullable(),
   rpe: z.number().min(1).max(10).nullable(),
   prescribedPct1rm: z.number().min(0).max(200).nullable(),
+  skipped: z.boolean(),
 });
 
 // Alias for backwards compat during transition
