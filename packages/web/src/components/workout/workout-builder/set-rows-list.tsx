@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 import { v4 as uuid } from "uuid"
 import type { WorkoutBuilderFormData } from "./types"
 import { SetRow } from "./set-row"
-import { getSetRowCapabilities } from "./capabilities"
+import { getSetRowCapabilities, setRowGridColumns } from "./capabilities"
 import { useBatchSetController, useLiveSetController } from "./use-set-controller"
 import { useWorkout, usePreviousExercise, type WorkoutExerciseData, type PreviousSetData } from "@/lib/api"
 import { useToast } from "@/components/ui/toast"
@@ -205,10 +205,16 @@ export function LiveSetRowsList({
   onCompletedTransition?: () => void
 }) {
   const { toast } = useToast()
-  const { addSet, reorderSets } = useWorkout(workoutId, {
+  const { addSet, reorderSets, data: workoutData } = useWorkout(workoutId, {
     onError: (action) => toast(`Failed to ${action}`, "error"),
   })
   const { data: previousSets } = usePreviousExercise(exercise.exercise.id)
+
+  // "Skipped" only carries meaning relative to a prescription, so the skip
+  // action is hidden unless the workout came from a template/blueprint or a
+  // program (an ad-hoc Quick Workout has nothing to deviate from).
+  const hasPrescriptionSource =
+    workoutData?.sourceBlueprintId != null || workoutData?.programWorkoutId != null
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -242,6 +248,7 @@ export function LiveSetRowsList({
           reorderMode={effectiveReorder}
           oneRepMax={oneRepMax}
           mobile={mobile}
+          hasPrescriptionSource={hasPrescriptionSource}
           previousSet={previousSets?.find((p) => p.setNumber === s.setNumber)}
           onCompletedTransition={onCompletedTransition}
         />
@@ -251,7 +258,7 @@ export function LiveSetRowsList({
 
   return (
     <>
-      <LiveColumnHeader exercise={exercise} mobile={mobile} />
+      <LiveColumnHeader exercise={exercise} mode={mode} mobile={mobile} hasPrescriptionSource={hasPrescriptionSource} />
       {effectiveReorder ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={exercise.sets.map((s) => s.id)} strategy={verticalListSortingStrategy}>
@@ -286,6 +293,7 @@ function LiveRow({
   reorderMode,
   oneRepMax,
   mobile,
+  hasPrescriptionSource,
   previousSet,
   onCompletedTransition,
 }: {
@@ -296,6 +304,7 @@ function LiveRow({
   reorderMode?: boolean
   oneRepMax?: number | null
   mobile?: boolean
+  hasPrescriptionSource?: boolean
   previousSet?: PreviousSetData
   onCompletedTransition?: () => void
 }) {
@@ -312,6 +321,7 @@ function LiveRow({
     trackDuration: exercise.trackDuration,
     mobile,
     reorderMode,
+    hasPrescriptionSource,
   })
 
   return (
@@ -326,19 +336,37 @@ function LiveRow({
   )
 }
 
-function LiveColumnHeader({ exercise, mobile }: { exercise: WorkoutExerciseData; mobile?: boolean }) {
+function LiveColumnHeader({
+  exercise,
+  mode,
+  mobile,
+  hasPrescriptionSource,
+}: {
+  exercise: WorkoutExerciseData
+  mode: Extract<BuilderMode, "live" | "completed">
+  mobile?: boolean
+  hasPrescriptionSource?: boolean
+}) {
   if (mobile) return null // mobile uses an inline header inside MobileExerciseView shell — leave that responsibility to the host until Task 8.
+
+  // Reuse the row's column derivation so labels stay aligned with the inputs
+  // even when the skip column appears (prescribed live/completed workouts).
+  const c = getSetRowCapabilities(mode, {
+    isBodyweight: exercise.isBodyweight,
+    trackDuration: exercise.trackDuration,
+    hasPrescriptionSource,
+  })
+  // Trailing columns have no header label (check + skip + duplicate + remove).
+  const trailing =
+    (c.showCompleteCheck ? 1 : 0) + (c.showSkipAction ? 1 : 0) + (c.showRowActions ? 2 : 0)
+
   return (
     <div
-      className={cn(
-        "grid items-center gap-1.5 px-1 py-2",
-        exercise.isBodyweight
-          ? "grid-cols-[2rem_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]"
-          : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]",
-      )}
+      className="grid items-center gap-1.5 px-1 py-2"
+      style={{ gridTemplateColumns: setRowGridColumns(c) }}
     >
       <span className="text-[10px] font-medium text-muted-foreground text-center">Set</span>
-      {!exercise.isBodyweight && (
+      {c.showWeight && (
         <span className="text-[10px] font-medium text-muted-foreground text-center">
           {exercise.weightUnit === "kg" ? "kg" : "lbs"}
         </span>
@@ -346,10 +374,12 @@ function LiveColumnHeader({ exercise, mobile }: { exercise: WorkoutExerciseData;
       <span className="text-[10px] font-medium text-muted-foreground text-center">
         {exercise.trackDuration ? "Sec" : "Reps"}
       </span>
-      <span className="text-[10px] font-medium text-muted-foreground text-center">RPE</span>
-      <span />
-      <span />
-      <span />
+      {c.showRpe && (
+        <span className="text-[10px] font-medium text-muted-foreground text-center">RPE</span>
+      )}
+      {Array.from({ length: trailing }).map((_, i) => (
+        <span key={i} />
+      ))}
     </div>
   )
 }

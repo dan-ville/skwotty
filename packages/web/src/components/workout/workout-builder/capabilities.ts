@@ -44,7 +44,18 @@ export type ExerciseCardCapabilities = {
 
 export function getSetRowCapabilities(
   mode: BuilderMode,
-  opts: { isBodyweight: boolean; trackDuration?: boolean; mobile?: boolean; reorderMode?: boolean },
+  opts: {
+    isBodyweight: boolean
+    trackDuration?: boolean
+    mobile?: boolean
+    reorderMode?: boolean
+    /**
+     * Whether this workout was performed against a prescription (came from a
+     * template/blueprint or a program). Skipping a set only carries meaning
+     * relative to a plan, so the skip action is hidden on ad-hoc workouts.
+     */
+    hasPrescriptionSource?: boolean
+  },
 ): SetRowCapabilities {
   const isBatch = mode === "template" || mode === "planned" || mode === "log"
   const isLive = mode === "live"
@@ -63,8 +74,32 @@ export function getSetRowCapabilities(
     showRowActions: true,
     draggable: isBatch ? true : !!opts.reorderMode,
     mobile,
-    showSkipAction: isLog || isLive || isCompletedEdit,
+    showSkipAction: (isLog || isLive || isCompletedEdit) && !!opts.hasPrescriptionSource,
   }
+}
+
+/**
+ * Grid column tracks for a set row, in the exact order children render. Shared
+ * by `SetRow` and the desktop live column header so the labels stay aligned
+ * with the inputs no matter which buttons a mode enables. Returns a value for
+ * the CSS `grid-template-columns` property.
+ *
+ * Both set controllers always supply `onSkip`, so the skip column is keyed on
+ * `showSkipAction` alone — it matches whether the button actually renders.
+ */
+export function setRowGridColumns(c: SetRowCapabilities): string {
+  const cols: string[] = []
+  cols.push(c.mobile ? "1rem" : "2rem") // set number
+  if (c.mobile && c.showPreviousHint === "ghost-button") cols.push("minmax(0,1fr)") // prev ghost
+  if (c.showWeight) cols.push("minmax(0,1fr)") // weight / %
+  if (c.showPrescribedToggle && c.showWeight) cols.push("1.5rem") // %-toggle
+  cols.push("minmax(0,1fr)") // reps / duration
+  if (c.showRpe) cols.push(c.mobile ? "2.5rem" : "3rem") // rpe
+  if (c.showCompleteCheck) cols.push(c.mobile ? "2rem" : "2.5rem") // complete check
+  if (c.showSkipAction) cols.push(c.mobile ? "1.75rem" : "2rem") // skip
+  if (c.showRowActions) cols.push(c.mobile ? "1.5rem" : "2rem") // duplicate
+  if (c.showRowActions) cols.push(c.mobile ? "1.5rem" : "2rem") // remove
+  return cols.join(" ")
 }
 
 export function getExerciseCardCapabilities(

@@ -1,12 +1,13 @@
 // packages/web/src/components/workout/workout-builder/set-row.tsx
 
+import type { CSSProperties } from "react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Check, Copy, X, Percent, SkipForward } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RpePickerCompact } from "../rpe-picker"
 import type { SetValue, SetCallbacks } from "./set-controller-types"
-import type { SetRowCapabilities } from "./capabilities"
+import { setRowGridColumns, type SetRowCapabilities } from "./capabilities"
 import type { PreviousSetData } from "@/lib/api"
 
 // Rounds a weight to the nearest gym-friendly increment (2.5 lb / kg).
@@ -38,9 +39,16 @@ export function SetRow({
 
   // Drag wrapper (only when draggable). When not draggable we still render the same DOM shape, just without the sortable hooks.
   const sortable = useSortable({ id: value.uid, disabled: !capabilities.draggable })
-  const style = capabilities.draggable
-    ? { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }
-    : undefined
+  // Grid columns are derived from capabilities (see setRowGridColumns) so the
+  // trailing action icons never overflow / wrap regardless of which buttons a
+  // mode enables. Previously these were hand-maintained static templates that
+  // didn't account for the skip button → the trash icon wrapped to a new row.
+  const style: CSSProperties = {
+    gridTemplateColumns: setRowGridColumns(capabilities),
+    ...(capabilities.draggable
+      ? { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }
+      : {}),
+  }
 
   const hintWeight =
     capabilities.showPrescribedBadge && value.prescribedPct1rm != null && oneRepMax != null
@@ -53,27 +61,6 @@ export function SetRow({
       ? String(previousSet.weight)
       : isPercentInput ? "%" : weightUnit
 
-  // Grid template differs between mobile + desktop, and between live (has previous-ghost col on mobile) + batch.
-  const gridCols = capabilities.mobile
-    ? capabilities.showPreviousHint === "ghost-button"
-      ? capabilities.showWeight
-        ? "grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]"
-        : "grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]"
-      : capabilities.showWeight
-        ? "grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]"
-        : "grid-cols-[1rem_minmax(0,1fr)_2.5rem_2rem_1.5rem_1.5rem]"
-    : capabilities.showPrescribedToggle
-      ? capabilities.showWeight
-        // batch: set | weight | %-toggle | reps | rpe | dup | trash
-        ? "grid-cols-[2rem_minmax(0,1fr)_1.5rem_minmax(0,1fr)_3rem_2rem_2rem]"
-        : "grid-cols-[2rem_minmax(0,1fr)_3rem_2rem_2rem]"
-      : capabilities.showCompleteCheck
-        ? capabilities.showWeight
-          // live: set | weight | reps | rpe | check | dup | trash
-          ? "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]"
-          : "grid-cols-[2rem_minmax(0,1fr)_3rem_2.5rem_2rem_2rem]"
-        : "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_2rem]"
-
   return (
     <div
       ref={capabilities.draggable ? sortable.setNodeRef : undefined}
@@ -82,7 +69,6 @@ export function SetRow({
       className={cn(
         "grid items-center gap-1.5 px-1 py-1 rounded-lg transition-colors",
         capabilities.draggable && "touch-none",
-        gridCols,
         value.completed && (capabilities.mobile ? "bg-muted/50" : "bg-success/5"),
         value.skipped && "opacity-60 line-through",
         capabilities.draggable && sortable.isDragging && "z-50 opacity-50 bg-secondary",
@@ -252,7 +238,7 @@ export function SetRow({
           className={cn(
             capabilities.mobile
               ? "flex h-8 w-full items-center justify-center rounded-md transition-all"
-              : "flex h-8 w-full items-center justify-center rounded border transition-all",
+              : "flex h-8 w-full items-center justify-center rounded-md border transition-all",
             value.completed
               ? capabilities.mobile ? "bg-success text-white" : "border-success bg-success text-white"
               : capabilities.mobile ? "border border-border text-muted-foreground hover:border-success hover:text-success" : "border-border text-muted-foreground hover:border-success hover:text-success",
@@ -269,10 +255,11 @@ export function SetRow({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => callbacks.onSkip!()}
           className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+            "flex h-8 items-center justify-center rounded-md transition-colors",
+            capabilities.mobile ? "w-full" : "w-8",
             value.skipped
               ? "bg-muted-foreground/20 text-muted-foreground"
-              : "text-muted-foreground hover:bg-secondary",
+              : "text-muted-foreground/70 hover:bg-secondary hover:text-muted-foreground",
           )}
           title={value.skipped ? "Unskip set" : "Skip set"}
           aria-label={value.skipped ? "Unskip set" : "Skip set"}
@@ -289,8 +276,8 @@ export function SetRow({
           onPointerDown={(e) => e.stopPropagation()}
           className={cn(
             capabilities.mobile
-              ? "flex h-8 w-full items-center justify-center rounded text-muted-foreground/40 transition-colors hover:text-primary"
-              : "flex h-8 w-8 items-center justify-center rounded text-muted-foreground/50 transition-colors hover:text-primary",
+              ? "flex h-8 w-full items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:text-primary"
+              : "flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-primary",
           )}
           title="Duplicate set"
         >
@@ -307,8 +294,8 @@ export function SetRow({
           disabled={!canRemove}
           className={cn(
             capabilities.mobile
-              ? "flex h-8 w-full items-center justify-center rounded text-muted-foreground/40 transition-colors hover:text-destructive"
-              : "flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-destructive disabled:opacity-30",
+              ? "flex h-8 w-full items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:text-destructive"
+              : "flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-destructive disabled:opacity-30",
           )}
         >
           <X className={capabilities.mobile ? "h-3 w-3" : "h-3.5 w-3.5"} />

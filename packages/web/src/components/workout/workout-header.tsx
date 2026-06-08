@@ -22,8 +22,8 @@ export function WorkoutHeader({
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
-      <div className="flex-1">
-        <h1 className="text-xl font-bold">{title}</h1>
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-xl font-bold">{title}</h1>
         {subtitle}
       </div>
       {rightAction}

@@ -69,6 +69,7 @@ import { assignGroupId, commitGroup, editGroup, ungroupExercise, splitOnDragOut,
 import { SupersetGroupFrame } from "./superset-bracket"
 import { SelectionModeBanner } from "./selection-mode-banner"
 import { SelectionModeActionBar } from "./selection-mode-action-bar"
+import { BuilderHeaderActions } from "./builder-header-actions"
 import {
   FinishWorkoutModal,
   CancelWorkoutModal,
@@ -618,6 +619,19 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             ? "Edit Planned Workout"
             : "Plan Workout"
 
+    const primaryLabel =
+      mode === "log" ? "Log Workout" : mode === "template" ? "Save Template" : "Save Workout"
+    const primaryShortLabel = mode === "log" ? "Log" : "Save"
+    const primaryPendingLabel = mode === "log" ? "Logging..." : "Saving..."
+    const primaryIcon =
+      mode === "log" ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />
+    const showDiscard = (mode === "planned" || mode === "log") && !!workoutId
+    const handleDiscard = () => {
+      if (confirm("Discard this draft? This cannot be undone.")) {
+        workout.remove.mutate()
+      }
+    }
+
     return (
       <FormProvider {...methods}>
         <div className={cn(
@@ -632,7 +646,21 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
             />
           )}
           {!isEmbedded ? (
-            <WorkoutHeader title={title} onBack={() => onClose ? onClose() : router.history.back()} />
+            <WorkoutHeader
+              title={title}
+              onBack={() => onClose ? onClose() : router.history.back()}
+              rightAction={
+                <BuilderHeaderActions
+                  formId="workout-builder-form"
+                  primaryLabel={primaryLabel}
+                  primaryShortLabel={primaryShortLabel}
+                  primaryPendingLabel={primaryPendingLabel}
+                  primaryIcon={primaryIcon}
+                  isPending={saveMutation.isPending}
+                  onDiscard={showDiscard ? handleDiscard : undefined}
+                />
+              }
+            />
           ) : null}
 
           {isEmbedded && mode === "template" ? (
@@ -647,6 +675,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
           ) : null}
 
           <form
+            id="workout-builder-form"
             onSubmit={handleSubmit((data) => saveMutation.mutate(data))}
             className="space-y-4"
           >
@@ -796,6 +825,9 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
               </button>
             </div>
 
+            {/* Embedded builders have no header — keep inline actions there.
+                Standalone builders use the header action cluster (top-right). */}
+            {isEmbedded && (<>
             <button
               type="submit"
               disabled={saveMutation.isPending}
@@ -833,6 +865,7 @@ export function WorkoutBuilder({ workoutId, mode, onSave, onClose }: WorkoutBuil
                 Discard Draft
               </button>
             )}
+            </>)}
             {selectionMode && (
               <SelectionModeActionBar
                 count={selectionMode.selectedUids.length}

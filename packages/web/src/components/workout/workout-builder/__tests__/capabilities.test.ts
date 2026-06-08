@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { getSetRowCapabilities, getExerciseCardCapabilities } from "../capabilities"
+import { getSetRowCapabilities, getExerciseCardCapabilities, setRowGridColumns } from "../capabilities"
 
 describe("getSetRowCapabilities", () => {
   it("template mode enables the %1RM toggle and disables completion + previous-hint", () => {
@@ -46,6 +46,38 @@ describe("getSetRowCapabilities", () => {
   it("trackDuration swaps reps→duration only in live/completed modes", () => {
     expect(getSetRowCapabilities("live", { isBodyweight: false, trackDuration: true }).showDuration).toBe(true)
     expect(getSetRowCapabilities("template", { isBodyweight: false, trackDuration: true }).showDuration).toBe(false)
+  })
+
+  it("skip action requires a runtime mode AND a prescription source", () => {
+    // Runtime modes: hidden without a prescription source, shown with one.
+    for (const m of ["live", "completed", "log"] as const) {
+      expect(getSetRowCapabilities(m, { isBodyweight: false }).showSkipAction).toBe(false)
+      expect(
+        getSetRowCapabilities(m, { isBodyweight: false, hasPrescriptionSource: true }).showSkipAction,
+      ).toBe(true)
+    }
+    // Authoring modes never show skip, prescription source or not.
+    for (const m of ["template", "planned"] as const) {
+      expect(
+        getSetRowCapabilities(m, { isBodyweight: false, hasPrescriptionSource: true }).showSkipAction,
+      ).toBe(false)
+    }
+  })
+})
+
+describe("setRowGridColumns", () => {
+  it("adds exactly one column when the skip action is enabled (so the trash icon never wraps)", () => {
+    const noSkip = getSetRowCapabilities("live", { isBodyweight: false })
+    const withSkip = getSetRowCapabilities("live", { isBodyweight: false, hasPrescriptionSource: true })
+    const noSkipCount = setRowGridColumns(noSkip).split(" ").length
+    const withSkipCount = setRowGridColumns(withSkip).split(" ").length
+    expect(withSkipCount).toBe(noSkipCount + 1)
+  })
+
+  it("column count matches the number of rendered children for a prescribed live row", () => {
+    const c = getSetRowCapabilities("live", { isBodyweight: false, hasPrescriptionSource: true })
+    // set, weight, reps, rpe, check, skip, duplicate, remove
+    expect(setRowGridColumns(c).split(" ")).toHaveLength(8)
   })
 })
 

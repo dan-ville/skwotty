@@ -71,3 +71,6 @@ packages/*/skills-lock.json
 
 # autonomous-pr run state
 .claude/autonomous-runs/
+
+*storybook.log
+storybook-static

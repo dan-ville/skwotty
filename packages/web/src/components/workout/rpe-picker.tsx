@@ -131,7 +131,7 @@ export function RpePickerCompact({
         onClick={() => setOpen(!open)}
         onPointerDown={(e) => e.stopPropagation()}
         className={cn(
-          "flex h-8 w-full items-center justify-center rounded border border-border text-xs font-medium transition-colors",
+          "flex h-8 w-full items-center justify-center rounded-md border border-border text-xs font-medium transition-colors",
           value ? getRpeColor(value) : "text-muted-foreground",
           open && "border-primary",
         )}
