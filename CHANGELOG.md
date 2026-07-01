@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] - 2026-07-01
+
+### Changed
+- **Mobile navigation: bottom tab bar → full-screen drawer** (closes #66). The `fixed` bottom nav floated mid-content during a live workout (iOS Safari mis-positions `fixed` + `backdrop-filter` elements on scroll) and duplicated the hamburger→sidebar sheet already present on mobile. Removed the bottom tab bar and consolidated mobile navigation into a single full-screen drawer that slides up from the bottom, opened by the existing TopBar hamburger; tapping a nav item navigates and closes it. Desktop keeps its persistent sidebar. Reuses `AppSidebar` (mobile `Sheet` now `side="bottom"`, full-screen), removes the `BottomNav` component and the `<main>` bottom padding, and re-pins the live-workout rest timer from `bottom-14` to `bottom-0`.
+
+### Fixed
+- **Sentry feedback button no longer overlaps mobile navigation.** Hidden `#sentry-feedback` below 768px in `globals.css`; still visible/functional on desktop.
+
 ## [0.6.0] - 2026-05-24
 
 ### Added

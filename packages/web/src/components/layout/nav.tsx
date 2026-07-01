@@ -1,5 +1,4 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Dumbbell,
@@ -12,7 +11,6 @@ import {
   ChevronsUpDown,
   Users,
   CalendarDays,
-  Pause,
   Cloud,
 } from "lucide-react"
 import {
@@ -26,6 +24,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import {
   DropdownMenu,
@@ -36,7 +35,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import { queryKeys, api, useCoachingRoles } from "@/lib/api"
+import { useCoachingRoles } from "@/lib/api"
 
 type NavItem = {
   href: string;
@@ -87,6 +86,12 @@ interface AppSidebarProps {
 export function AppSidebar({ user, onLogout }: AppSidebarProps) {
   const { pathname } = useLocation();
   const navItems = useNavItems();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  // On mobile the sidebar is a full-screen drawer — close it after navigating.
+  const closeOnMobile = () => {
+    if (isMobile) setOpenMobile(false);
+  };
 
   return (
     <Sidebar collapsible="icon">
@@ -94,7 +99,7 @@ export function AppSidebar({ user, onLogout }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link to="/dashboard">
+              <Link to="/dashboard" onClick={closeOnMobile}>
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Dumbbell className="size-4" />
                 </div>
@@ -128,7 +133,7 @@ export function AppSidebar({ user, onLogout }: AppSidebarProps) {
                           "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                       )}
                     >
-                      <Link to={item.href}>
+                      <Link to={item.href} onClick={closeOnMobile}>
                         <Icon />
                         <span>{item.label}</span>
                       </Link>
@@ -196,13 +201,13 @@ export function AppSidebar({ user, onLogout }: AppSidebarProps) {
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link to="/settings" className="cursor-pointer">
+                  <Link to="/settings" className="cursor-pointer" onClick={closeOnMobile}>
                     <Settings className="mr-2 h-4 w-4" />
                     Settings
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to="/account" className="cursor-pointer">
+                  <Link to="/account" className="cursor-pointer" onClick={closeOnMobile}>
                     <Cloud className="mr-2 h-4 w-4" />
                     Account
                   </Link>
@@ -210,7 +215,10 @@ export function AppSidebar({ user, onLogout }: AppSidebarProps) {
                 <DropdownMenuSeparator />
                 {onLogout && (
                   <DropdownMenuItem
-                    onClick={onLogout}
+                    onClick={() => {
+                      closeOnMobile();
+                      onLogout();
+                    }}
                     className="cursor-pointer text-destructive focus:text-destructive"
                   >
                     <LogOut className="mr-2 h-4 w-4" />
@@ -224,79 +232,6 @@ export function AppSidebar({ user, onLogout }: AppSidebarProps) {
       </SidebarFooter>
     </Sidebar>
   );
-}
-
-export function BottomNav() {
-  const { pathname } = useLocation()
-  const navItems = useNavItems()
-
-  // Check for an active (in-progress) workout
-  const { data: workouts } = useQuery<{ id: string; status: string }[]>({
-    queryKey: queryKeys.workouts.all,
-    queryFn: () => api.workouts.list(),
-    staleTime: 5_000,
-    refetchOnWindowFocus: true,
-    enabled: !!localStorage.getItem("skwotty_session"),
-  })
-  const activeWorkout = workouts?.find((w) => w.status === "in_progress")
-  const isOnLivePage = pathname?.includes("/live")
-
-  return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-md md:hidden">
-      <div className="flex items-center justify-around px-2 py-1">
-        {navItems.map((item) => {
-          const isActive =
-            pathname === item.href || pathname?.startsWith(item.href + "/")
-          const Icon = item.icon
-
-          if (item.isAction) {
-            const showPause = !!activeWorkout && !isOnLivePage
-            const actionHref = showPause
-              ? `/workout/${activeWorkout!.id}/live`
-              : item.href
-
-            return (
-              <Link
-                key={item.href}
-                to={actionHref}
-                className={cn(
-                  "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors",
-                  showPause ? "text-warning" : "text-primary",
-                )}
-              >
-                {showPause ? (
-                  <Pause className="h-5 w-5" />
-                ) : (
-                  <Icon className="h-5 w-5" />
-                )}
-                <span className="mt-0.5 text-[10px] font-medium">
-                  {showPause ? "Resume" : item.label}
-                </span>
-              </Link>
-            )
-          }
-
-          return (
-            <Link
-              key={item.href}
-              to={item.href}
-              className={cn(
-                "flex min-h-[48px] min-w-[48px] flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors",
-                isActive
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="h-5 w-5" />
-              <span className="mt-0.5 text-[10px] font-medium">
-                {item.label}
-              </span>
-            </Link>
-          )
-        })}
-      </div>
-    </nav>
-  )
 }
 
 export function TopBar() {

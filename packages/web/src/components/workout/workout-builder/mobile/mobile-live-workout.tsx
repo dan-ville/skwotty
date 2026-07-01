@@ -132,9 +132,9 @@ export function MobileLiveWorkout({
         </div>
       </div>
 
-      {/* Rest timer — fixed above bottom nav */}
+      {/* Rest timer — pinned to the bottom (mobile bottom nav removed) */}
       {isResting && (
-        <div className="fixed bottom-14 left-0 right-0 z-40">
+        <div className="fixed bottom-0 left-0 right-0 z-40">
           <StickyRestTimer restSeconds={restSeconds} onSkip={onSkipRest} onAdjust={onAdjustRest} />
         </div>
       )}
