@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router"
 import { SidebarProvider } from "@/components/ui/sidebar"
-import { AppSidebar, TopBar } from "@/components/layout/nav"
+import { AppSidebar, TopBar, MobileMenuFab } from "@/components/layout/nav"
 import { ToastProvider } from "@/components/ui/toast"
 import { CommandPalette } from "@/components/plugins/CommandPalette"
 import { PluginManagerProvider } from "@/plugins/context"
@@ -63,6 +63,7 @@ function AppShell() {
           <main className="flex-1 overflow-x-hidden">
             <Outlet />
           </main>
+          <MobileMenuFab />
         </div>
       </SidebarProvider>
       <CommandPalette />

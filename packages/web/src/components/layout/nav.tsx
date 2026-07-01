@@ -12,6 +12,7 @@ import {
   Users,
   CalendarDays,
   Cloud,
+  Menu,
 } from "lucide-react"
 import {
   Sidebar,
@@ -23,7 +24,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
@@ -238,12 +238,32 @@ export function TopBar() {
   return (
     <header className="flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md md:hidden">
       <div className="flex items-center gap-2">
-        <SidebarTrigger className="-ml-1" />
-        <div className="flex items-center gap-2">
-          <Dumbbell className="h-6 w-6 text-primary" />
-          <span className="text-lg font-bold tracking-tight">Skwotty</span>
-        </div>
+        <Dumbbell className="h-6 w-6 text-primary" />
+        <span className="text-lg font-bold tracking-tight">Skwotty</span>
       </div>
     </header>
+  );
+}
+
+// Thumb-friendly menu trigger for mobile. Uses `position: sticky` (not fixed)
+// so the button reserves its own space at the end of the scroll flow — the last
+// content on the page is never hidden behind it — while still floating at the
+// viewport bottom during scroll. Must render as a sibling of the scrolling
+// content (outside any `overflow` ancestor) for the sticky to bind to the
+// viewport. The transparent band is click-through; only the button is tappable.
+export function MobileMenuFab() {
+  const { setOpenMobile } = useSidebar();
+
+  return (
+    <div className="pointer-events-none sticky bottom-0 z-40 flex justify-end px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
+      <button
+        type="button"
+        onClick={() => setOpenMobile(true)}
+        aria-label="Open menu"
+        className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-1 ring-black/5 transition-transform active:scale-95"
+      >
+        <Menu className="h-6 w-6" />
+      </button>
+    </div>
   );
 }
