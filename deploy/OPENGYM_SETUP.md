@@ -78,6 +78,57 @@ Tell them:
 4. Backups stay on the droplet only. Recommend DigitalOcean droplet backups or an
    off-site copy of `/opt/opengym-backups`.
 
+## 5. Optional: let the Claude app use openGym (MCP connector)
+
+Do this only when the user asks for it, and only after steps 1-4 pass and their profile exists.
+It starts openGym's optional `mcp` container, which serves openGym's tools at
+`https://<DOMAIN>/mcp`. Claude (web, desktop, phone) adds that address as a custom
+connector and signs in through openGym (OAuth), so no API key is pasted anywhere.
+The container holds no data; every call goes through the api with a scoped token.
+Upstream guide: `/opt/opengym/docs/MCP_REMOTE.md`. Read it before changing anything else.
+
+Turn it on (append only if the lines are not already set):
+
+```bash
+cd /opt/opengym
+grep -q '^COMPOSE_PROFILES=' .env || echo 'COMPOSE_PROFILES=mcp' >> .env
+grep -q '^MCP=' .env              || echo 'MCP=on' >> .env
+grep -E '^(COMPOSE_PROFILES|MCP|ORIGIN)=' .env   # MCP=on, COMPOSE_PROFILES contains mcp, ORIGIN=https://<DOMAIN>
+docker compose pull && docker compose up -d
+```
+
+If `COMPOSE_PROFILES` already exists with another value, add `mcp` to it comma-separated rather
+than replacing it. `ORIGIN` must be the public `https://<DOMAIN>`, because the OAuth sign-in uses it.
+
+Verify (all must pass):
+
+```bash
+docker compose ps                                   # api, web AND mcp running
+curl -s https://<DOMAIN>/mcp/health                 # healthy, not a 503 "MCP is not running"
+curl -si -X POST https://<DOMAIN>/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -iE '^HTTP|www-authenticate'
+                                                    # 401 with WWW-Authenticate: Bearer resource_metadata="…"
+curl -s https://<DOMAIN>/.well-known/oauth-protected-resource/mcp   # JSON naming https://<DOMAIN>/mcp
+```
+
+No firewall change is needed: Claude reaches the connector from Anthropic's servers over the
+already-open port 443. Do not publish port 3100 or add a separate Caddy route; the web
+container already proxies `/mcp`.
+
+Then tell the user to connect it themselves (an agent cannot do this part):
+1. In openGym: **Settings → Use your subscription** shows the exact address and a link.
+2. In Claude: **Customize → Connectors → Add custom connector** (https://claude.ai/customize/connectors).
+   Name `openGym`, URL `https://<DOMAIN>/mcp`, leave the OAuth fields empty, then **Connect**.
+3. openGym opens a consent screen. Choose what Claude may see, and allow **Change directly**
+   only for what it should write: Workouts to log sessions, Plans & routines to create routines.
+4. Once connected on the web, the connector also works in the Claude desktop and phone apps.
+   On Free plans this uses the one allowed custom connector. On Team/Enterprise an org Owner
+   must add it under Organization settings → Connectors.
+5. To disconnect, revoke "Claude (connector)" in openGym under Settings → API tokens.
+
+To turn it off again: remove `COMPOSE_PROFILES=mcp` and `MCP=on` from `.env`, run
+`docker compose up -d --remove-orphans`, and revoke the connector's token in openGym.
+
 ## Troubleshooting
 
 - Logs: `cd /opt/opengym && docker compose logs --tail=100 api web`, `journalctl -u caddy -n 100`.
@@ -88,7 +139,10 @@ Tell them:
 - **Passkey sign-in fails**: `RP_ID` must be the bare hostname and `ORIGIN` must be
   exactly `https://<DOMAIN>` with no trailing slash, and the site must be opened at that address.
 - **Uploads fail with 413**: Caddy has no body limit by default. Check `MEDIA_UPLOAD_MAX` in `.env`.
-- Upstream docs: `/opt/opengym/docs/SELF_HOSTING.md` and `/opt/opengym/.env.example`.
+- **Claude connector won't connect**: check the step 5 verifications. A 503 from `/mcp` means the mcp
+  container is not running (`COMPOSE_PROFILES` missing or `docker compose up -d` not rerun). Sign-in
+  errors usually mean `ORIGIN` is wrong. Logs: `docker compose logs --tail=100 mcp api`.
+- Upstream docs: `/opt/opengym/docs/SELF_HOSTING.md`, `/opt/opengym/docs/MCP_REMOTE.md` and `/opt/opengym/.env.example`.
   Read them before inventing a fix.
 
 ## Do not
