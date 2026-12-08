@@ -1,8 +1,11 @@
-# Agent instructions: deploy openGym on this DigitalOcean droplet
+# Agent instructions: deploy Skwotty on this DigitalOcean droplet
 
-You are running on the droplet itself. Goal: a working openGym instance
-(https://github.com/DuarteSantos8/openGym) served at `https://<DOMAIN>`, with the
-API and web containers running under Docker Compose behind Caddy (automatic HTTPS).
+You are running on the droplet itself. Goal: a working Skwotty instance
+(https://github.com/dan-ville/skwotty, a fork of openGym, https://github.com/DuarteSantos8/openGym)
+served at `https://<DOMAIN>`, with the API and web containers running under Docker Compose
+behind Caddy (automatic HTTPS). The web container is built on the droplet from the Skwotty
+checkout; the API uses openGym's prebuilt image. The app still calls itself openGym in places,
+and the install lives in `/opt/opengym`.
 
 The setup script `deploy/setup-opengym-droplet.sh` (next to this file) does the
 whole install. Your job is to check the preconditions, run it, verify the result,
@@ -41,9 +44,12 @@ sudo bash deploy/setup-opengym-droplet.sh <DOMAIN>
 
 The script:
 - installs Docker and Caddy, and enables UFW with only SSH, 80 and 443 open;
-- clones openGym into `/opt/opengym` and writes `.env` with `RP_ID=<DOMAIN>`,
-  `ORIGIN=https://<DOMAIN>`, `WEB_PORT=127.0.0.1:8080` and `FIRST_USER_ADMIN=1`;
-- runs `docker compose pull && docker compose up -d`;
+- clones Skwotty (branch `main`, or `SKWOTTY_REF`) into `/opt/opengym`, or moves an existing
+  checkout there (openGym's included) over to Skwotty, keeping `data/` and `.env`;
+- writes `.env` with `RP_ID=<DOMAIN>`, `ORIGIN=https://<DOMAIN>`, `WEB_PORT=127.0.0.1:8080`
+  and `FIRST_USER_ADMIN=1`, if there is none yet;
+- pulls openGym's api image, builds the web image from the checkout
+  (`docker-compose.override.yml`), and runs `docker compose up -d`;
 - writes `/etc/caddy/Caddyfile` to reverse-proxy `<DOMAIN>` to `localhost:8080`;
 - adds a nightly backup of `/opt/opengym/data` to `/opt/opengym-backups` (kept 14 days).
 
@@ -94,7 +100,7 @@ cd /opt/opengym
 grep -q '^COMPOSE_PROFILES=' .env || echo 'COMPOSE_PROFILES=mcp' >> .env
 grep -q '^MCP=' .env              || echo 'MCP=on' >> .env
 grep -E '^(COMPOSE_PROFILES|MCP|ORIGIN)=' .env   # MCP=on, COMPOSE_PROFILES contains mcp, ORIGIN=https://<DOMAIN>
-docker compose pull && docker compose up -d
+docker compose pull api mcp && docker compose up -d
 ```
 
 If `COMPOSE_PROFILES` already exists with another value, add `mcp` to it comma-separated rather
@@ -136,6 +142,10 @@ To turn it off again: remove `COMPOSE_PROFILES=mcp` and `MCP=on` from `.env`, ru
   blocked (also check any DigitalOcean Cloud Firewall in the control panel).
 - **Changed `.env`**: apply with `docker compose up -d`, never `docker compose restart`
   (restart does not reread `.env`).
+- **Web build fails or is killed**: usually too little memory. Add swap (step 1), then
+  `cd /opt/opengym && docker compose build web && docker compose up -d`.
+- **Never run a bare `docker compose pull`** expecting it to update the web app: the web image
+  is built here, not pulled. Pull only `api` (and `mcp`).
 - **Passkey sign-in fails**: `RP_ID` must be the bare hostname and `ORIGIN` must be
   exactly `https://<DOMAIN>` with no trailing slash, and the site must be opened at that address.
 - **Uploads fail with 413**: Caddy has no body limit by default. Check `MEDIA_UPLOAD_MAX` in `.env`.
@@ -160,6 +170,6 @@ To turn it off again: remove `COMPOSE_PROFILES=mcp` and `MCP=on` from `.env`, ru
 
 ```bash
 cd /opt/opengym && tar czf /opt/opengym-backups/pre-update-$(date +%F).tar.gz data/ \
-  && git pull && docker compose pull && docker compose up -d
+  && git pull --ff-only && docker compose pull api && docker compose build web && docker compose up -d
 ```
-Then rerun the checks in step 3.
+Add `mcp` after `api` if the connector is on. Then rerun the checks in step 3.

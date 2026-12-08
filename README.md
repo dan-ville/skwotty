@@ -1,3 +1,8 @@
+> [!NOTE]
+> **This is Skwotty, a modified fork of openGym** (forked 8 December 2026 from v1.4.6).
+> What changed, and how it is kept in step with openGym, is in [FORK.md](FORK.md). The rest of
+> this README is openGym's own.
+
 <div align="center">
 
 <p>

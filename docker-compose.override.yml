@@ -1,0 +1,8 @@
+# Skwotty: build the web app from this repository instead of pulling openGym's prebuilt image.
+# Docker Compose reads this file on top of docker-compose.yml by itself. Without it,
+# `docker compose pull` would fetch openGym's own web image and replace Skwotty's interface.
+# The api (and the optional mcp) still use openGym's prebuilt images.
+services:
+  web:
+    image: skwotty-web:local
+    pull_policy: build

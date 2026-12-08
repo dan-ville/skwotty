@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# Set up a self-hosted openGym instance (https://github.com/DuarteSantos8/openGym)
-# on a fresh Ubuntu 22.04 / 24.04 DigitalOcean droplet, behind Caddy with automatic HTTPS.
+# Set up a self-hosted Skwotty instance (https://github.com/dan-ville/skwotty), a fork of
+# openGym (https://github.com/DuarteSantos8/openGym), on a fresh Ubuntu 22.04 / 24.04
+# DigitalOcean droplet, behind Caddy with automatic HTTPS.
 #
 # Usage (as root on the droplet):
 #   bash setup-opengym-droplet.sh gym.example.com
+#
+# SKWOTTY_REPO and SKWOTTY_REF choose another repository or branch (default: main of
+# dan-ville/skwotty). The web app is built here from that checkout; the api uses openGym's
+# prebuilt image (see docker-compose.override.yml).
 #
 # Before running: point an A record for that domain at the droplet's public IP.
 # Passkeys only work over HTTPS on a real hostname, so a domain is required.
 set -euo pipefail
 
 DOMAIN="${1:-}"
+REPO_URL="${SKWOTTY_REPO:-https://github.com/dan-ville/skwotty}"
+REF="${SKWOTTY_REF:-main}"
 APP_DIR="/opt/opengym"
 BACKUP_DIR="/opt/opengym-backups"
 
@@ -52,11 +59,19 @@ ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
 
-echo "==> Fetching openGym into $APP_DIR"
+echo "==> Fetching Skwotty ($REF) into $APP_DIR"
 if [[ -d "$APP_DIR/.git" ]]; then
-  git -C "$APP_DIR" pull --ff-only
+  # An existing checkout, possibly of openGym itself: move it to Skwotty. data/ and .env are
+  # not tracked by git and stay as they are.
+  if [[ -n "$(git -C "$APP_DIR" status --porcelain --untracked-files=no)" ]]; then
+    echo "$APP_DIR has uncommitted changes to tracked files. Commit or discard them, then rerun." >&2
+    exit 1
+  fi
+  git -C "$APP_DIR" remote set-url origin "$REPO_URL"
+  git -C "$APP_DIR" fetch origin "$REF"
+  git -C "$APP_DIR" checkout -B "$REF" FETCH_HEAD
 else
-  git clone https://github.com/DuarteSantos8/openGym "$APP_DIR"
+  git clone --branch "$REF" "$REPO_URL" "$APP_DIR"
 fi
 cd "$APP_DIR"
 
@@ -79,8 +94,20 @@ fi
 # WEB_PORT=127.0.0.1:8080 publishes the web container on localhost only. Docker's published
 # ports bypass UFW, so without this, plain-HTTP :8080 would be reachable from the internet.
 
-echo "==> Starting openGym"
-docker compose pull
+# The web app is built on this droplet. Building with under 2 GB of memory and no swap can fail.
+MEM_KB="$(awk '/^MemTotal/ {print $2}' /proc/meminfo)"
+SWAP_KB="$(awk '/^SwapTotal/ {print $2}' /proc/meminfo)"
+if (( MEM_KB < 1900000 && SWAP_KB == 0 )); then
+  echo "WARNING: under 2 GB of memory and no swap. If the web build below fails, add swap and rerun."
+fi
+
+echo "==> Starting Skwotty"
+# Pull only openGym's prebuilt images (api, and mcp when that profile is on); never the web
+# image, which is built from this checkout.
+PULL=(api)
+if grep -Eq '^COMPOSE_PROFILES=.*\bmcp\b' .env; then PULL+=(mcp); fi
+docker compose pull "${PULL[@]}"
+docker compose build web
 docker compose up -d
 
 echo "==> Configuring Caddy for https://$DOMAIN"
@@ -112,5 +139,5 @@ Done. Next:
   1. Open https://${DOMAIN} and create your profile NOW. With FIRST_USER_ADMIN=1 it becomes admin.
   2. Optionally lock signups down: add INVITE_ONLY=1 (and ALLOW_GUEST=0) to $APP_DIR/.env,
      then: cd $APP_DIR && docker compose up -d
-  3. Update later with: cd $APP_DIR && git pull && docker compose pull && docker compose up -d
+  3. Update later with: rerun this script with the same domain (it keeps .env and data/).
 EOF
