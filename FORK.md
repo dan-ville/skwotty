@@ -14,6 +14,8 @@ Skwotty's first change is the screen you use during a workout: see
 - `deploy/`: the script and instructions for running Skwotty on a DigitalOcean droplet.
 - `docker-compose.override.yml`: builds the web app, the api and the mcp from this repository
   instead of pulling openGym's prebuilt images.
+- `.github/dependabot.yml`: removed (dependency updates come in with openGym releases). openGym's
+  other workflows except Tests are disabled in the repository's Actions settings.
 - `frontend/.env.production`: sets `VITE_UPDATE_REPO` to this repository, so the Settings
   "Source code" link, bug reports and update checks point at Skwotty.
 - `frontend/src/views/Settings.jsx`: the "Source code" link reads `VITE_UPDATE_REPO`.
