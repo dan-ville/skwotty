@@ -12,8 +12,8 @@ Skwotty's first change is the screen you use during a workout: see
 
 - `docs/design/`: Skwotty's design docs and prototypes.
 - `deploy/`: the script and instructions for running Skwotty on a DigitalOcean droplet.
-- `docker-compose.override.yml`: builds the web app from this repository instead of pulling
-  openGym's prebuilt web image. The api (and the optional mcp) still use openGym's images.
+- `docker-compose.override.yml`: builds the web app, the api and the mcp from this repository
+  instead of pulling openGym's prebuilt images.
 - `frontend/.env.production`: sets `VITE_UPDATE_REPO` to this repository, so the Settings
   "Source code" link, bug reports and update checks point at Skwotty.
 - `frontend/src/views/Settings.jsx`: the "Source code" link reads `VITE_UPDATE_REPO`.
@@ -30,6 +30,21 @@ git remote add upstream https://github.com/DuarteSantos8/openGym   # once
 git fetch upstream
 git merge upstream/main
 ```
+
+## Running it on the owner's tailnet
+
+The owner's droplet runs Skwotty from `/opt/opengym` (a checkout of this repository's `main`),
+reachable only on the tailnet at `https://opengym.<tailnet>.ts.net`. A Tailscale sidecar there
+lives in `docker-compose.tailnet.yml`, which is not in this repository; `.env` lists it in
+`COMPOSE_FILE` next to `docker-compose.yml` and `docker-compose.override.yml`. To update:
+
+```bash
+cd /opt/opengym && tar czf /opt/opengym-backups/opengym-$(date +%F-%H%M).tar.gz data/
+git pull && docker compose build && docker compose up -d
+```
+
+`deploy/setup-opengym-droplet.sh` is for a public server behind Caddy; don't run it on the
+tailnet droplet.
 
 ## Exercise media
 

@@ -1,8 +1,14 @@
-# Skwotty: build the web app from this repository instead of pulling openGym's prebuilt image.
-# Docker Compose reads this file on top of docker-compose.yml by itself. Without it,
-# `docker compose pull` would fetch openGym's own web image and replace Skwotty's interface.
-# The api (and the optional mcp) still use openGym's prebuilt images.
+# Skwotty: build every service from this repository instead of pulling openGym's prebuilt
+# images, so any part (web, api, mcp) can be changed here. Docker Compose reads this file on
+# top of docker-compose.yml by itself. `pull_policy: build` means `docker compose pull` and
+# `up` never replace a Skwotty image with openGym's.
 services:
+  api:
+    image: skwotty-api:local
+    pull_policy: build
   web:
     image: skwotty-web:local
+    pull_policy: build
+  mcp:
+    image: skwotty-mcp:local
     pull_policy: build
