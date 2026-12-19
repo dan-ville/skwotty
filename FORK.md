@@ -22,6 +22,13 @@ Skwotty's first change is the screen you use during a workout: see
 - `mcp/src/day-tools.js` (+ `mcp/test/day-tools.test.js`): the `plan_days` tool, moving sessions
   between dates the way tapping a day on Home does. Registered in `mcp/src/server.js`;
   `writePlan` in `mcp/src/routine-tools.js` is exported for it.
+- The **Set by set** workout layout (`'setbyset'`): one set at a time, last time beside today's
+  target, rest on the same screen. New files: `frontend/src/views/SetBySet.jsx` and `.css`,
+  `frontend/src/lib/set-by-set.ts` (+ test). Exercises it can't draw yet (supersets, cardio,
+  timed holds, per-side, drop and cluster sets, bands) and editing a saved workout fall back to
+  Focus. openGym files touched: `frontend/src/views/Workout.jsx` (the layout choice and the
+  hand-off), `frontend/src/views/Settings.jsx` (the layout option), `Workout.test.jsx` (layout
+  lists) and two strings in each `frontend/src/locales/*.js`.
 
 Everything else is openGym's, unchanged. Keep changes to openGym's own files small, and put
 new work in new files, so that openGym's releases keep merging cleanly.

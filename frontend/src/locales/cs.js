@@ -2384,6 +2384,8 @@ export default {
   'Delete set': 'Smazat sérii',
   'Exercise {0} of {1}': 'Cvik {0} z {1}',
   'Focus': 'Fokus',
+  'Set by set': 'Série po sérii',
+  'Set done': 'Série hotová',
   'Load': 'Zátěž',
   'Load ({0})': 'Zátěž ({0})',
   'Mark as warm-up': 'Označit jako rozcvičovací sérii',

@@ -2422,6 +2422,8 @@ export default {
   'Delete set': 'Sorozat törlése',
   'Exercise {0} of {1}': '{0}. gyakorlat, összesen {1}',
   'Focus': 'Fókusz',
+  'Set by set': 'Sorozatonként',
+  'Set done': 'Sorozat kész',
   'Load': 'Terhelés',
   'Load ({0})': 'Terhelés ({0})',
   'Mark as warm-up': 'Megjelölés bemelegítő sorozatként',

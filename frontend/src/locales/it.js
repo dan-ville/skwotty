@@ -2423,6 +2423,8 @@ export default {
   'Delete set': 'Elimina serie',
   'Exercise {0} of {1}': 'Esercizio {0} di {1}',
   'Focus': 'Focus',
+  'Set by set': 'Serie per serie',
+  'Set done': 'Serie fatta',
   'Load': 'Carico',
   'Load ({0})': 'Carico ({0})',
   'Mark as warm-up': 'Segna come riscaldamento',

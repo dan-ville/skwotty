@@ -2384,6 +2384,8 @@ export default {
   'Delete set': 'Xóa hiệp',
   'Exercise {0} of {1}': 'Bài tập {0} trên {1}',
   'Focus': 'Trọng tâm',
+  'Set by set': 'Từng hiệp một',
+  'Set done': 'Xong hiệp',
   'Load': 'Mức tạ',
   'Load ({0})': 'Mức tạ ({0})',
   'Mark as warm-up': 'Đánh dấu là hiệp khởi động',

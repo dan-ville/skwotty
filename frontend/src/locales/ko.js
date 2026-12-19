@@ -2419,6 +2419,8 @@ export default {
   'Delete set': '세트 삭제',
   'Exercise {0} of {1}': '운동 {0}/{1}',
   'Focus': '집중',
+  'Set by set': '세트별로',
+  'Set done': '세트 완료',
   'Load': '중량',
   'Load ({0})': '중량 ({0})',
   'Mark as warm-up': '워밍업으로 표시',

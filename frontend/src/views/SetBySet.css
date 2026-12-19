@@ -1,0 +1,85 @@
+/* Set by set (views/SetBySet.tsx). Colours come from the theme (accent, surfaces, labels), so it
+   follows light and dark and the accent the profile picked. */
+
+.sbs{display:flex;flex-direction:column;min-height:calc(100dvh - 24px - var(--sab, 0px));gap:0}
+
+/* The docked rest bar steps aside: the rest is drawn above Set done instead. A hold's work and
+   count-in clocks are never on this layout (those exercises go to Focus), so only the rest hides. */
+body.sbs-on #timer.rest{display:none}
+body.sbs-on.resting #app{padding-bottom:calc(16px + var(--sab, 0px))}
+
+.sbs-hdr{display:flex;align-items:center;gap:12px;padding:4px 0 10px}
+.sbs-board{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);color:var(--label);
+  display:grid;place-items:center;font-size:1.15rem;cursor:pointer}
+.sbs-title{flex:1;min-width:0;font-weight:700;font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbs-meta{flex:none;color:var(--label-2);font-variant-numeric:tabular-nums;font-size:.95rem}
+.sbs-clock{min-width:3.2em;text-align:end}
+
+.sbs-prog{display:flex;gap:3px;margin-bottom:18px}
+.sbs-prog i{flex:1;height:4px;border-radius:2px;background:var(--surface-3)}
+.sbs-prog i.done{background:var(--acc)}
+.sbs-prog i.cur{background:var(--label)}
+
+.sbs-ex-of{color:var(--label-2);font-size:.95rem}
+.sbs-ex-row{display:flex;align-items:flex-start;gap:8px}
+.sbs-ex-name{flex:1;min-width:0;margin:2px 0 0;font-size:1.9rem;line-height:1.15;font-weight:700;letter-spacing:-.02em}
+.sbs-more{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--label-2);
+  display:grid;place-items:center;font-size:1.2rem;cursor:pointer;margin-top:2px}
+
+.sbs-set{flex:1;display:flex;flex-direction:column;justify-content:center;padding:28px 0 20px}
+.sbs-set-of{color:var(--label-2);font-size:.85rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px;
+  display:flex;gap:10px;align-items:center}
+.sbs-flag{letter-spacing:0;text-transform:none;color:var(--red);font-weight:600}
+.sbs-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sbs-field{min-width:0}
+.sbs-num{display:flex;flex-direction:column;cursor:text}
+.sbs-num-in{width:100%;min-width:0;border:0;background:transparent;color:var(--label);padding:0;
+  font-size:clamp(3.4rem, 19vw, 5rem);font-weight:700;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;font-family:inherit}
+.sbs-num-in:focus{outline:none;color:var(--acc)}
+.sbs-num-in:disabled{color:var(--label-3);-webkit-text-fill-color:var(--label-3);opacity:1}
+.sbs-num-unit{color:var(--label-2);font-size:1rem;margin-top:6px}
+.sbs-steps{display:flex;gap:10px;margin-top:14px}
+.sbs-step{width:54px;height:54px;border-radius:50%;border:0;background:var(--surface-2);color:var(--label);
+  display:grid;place-items:center;font-size:1.25rem;cursor:pointer}
+.sbs-step:active{background:var(--surface-3)}
+.sbs-step:disabled{opacity:.4;cursor:default}
+
+.sbs-last{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-top:22px;font-size:1.1rem}
+.sbs-last-k{color:var(--label-2)}
+.sbs-last-v{font-variant-numeric:tabular-nums}
+.sbs-last-d{color:var(--acc);font-variant-numeric:tabular-nums}
+.sbs-last-d.down{color:var(--label-2)}
+.sbs-note{color:var(--label-2);margin:12px 0 0;font-size:.95rem}
+
+.sbs-foot{position:sticky;bottom:0;display:flex;flex-direction:column;gap:10px;padding:10px 0 calc(6px + var(--sab, 0px));
+  background:linear-gradient(to bottom, transparent, var(--bg) 14px)}
+
+.sbs-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.sbs-chips::-webkit-scrollbar{display:none}
+.sbs-chip{flex:1 0 72px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:14px;
+  border:1.5px solid transparent;background:var(--surface-2);color:var(--label-3);cursor:pointer;font:inherit}
+.sbs-chip-k{font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;display:flex;gap:4px;align-items:center}
+.sbs-chip-k svg{color:var(--acc)}
+.sbs-chip-v{font-size:.95rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sbs-chip.done{color:var(--label-2)}
+.sbs-chip.done .sbs-chip-v{color:var(--label)}
+.sbs-chip.cur{border-color:var(--label-2);background:transparent;color:var(--label)}
+
+.sbs-after,.sbs-rest{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 10px 8px 18px;border-radius:18px;background:var(--surface-2)}
+.sbs-after-k,.sbs-rest-k{color:var(--label-2);font-size:.8rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.sbs-after-k{flex:1}
+.sbs-after-v{color:var(--label);font-variant-numeric:tabular-nums;padding-inline-end:8px}
+.sbs-rest{position:relative;overflow:hidden;background:var(--surface-3)}
+.sbs-rest::before{content:'';position:absolute;inset:0 auto 0 0;width:100%;background:var(--surface-2);
+  transform-origin:left center;transform:scaleX(var(--p, 1));transition:transform 1s linear}
+.sbs-rest > *{position:relative}
+.sbs-rest-clock{flex:1;display:flex;align-items:baseline;gap:12px;border:0;background:transparent;color:var(--label);padding:0;cursor:pointer;font:inherit;text-align:start}
+.sbs-rest-t{font-size:1.9rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.sbs-rest.ready .sbs-rest-t{color:var(--acc)}
+.sbs-pill{flex:none;height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--surface-3);color:var(--label);font:inherit;font-weight:600;cursor:pointer}
+.sbs-rest .sbs-pill{background:var(--surface)}
+.sbs-pill:disabled{opacity:.4}
+
+.sbs-done{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;border:0;border-radius:24px;
+  background:var(--acc);color:var(--on-acc, #000);font:inherit;font-size:1.3rem;font-weight:700;cursor:pointer}
+.sbs-done:active{filter:brightness(.92)}

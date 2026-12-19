@@ -2111,6 +2111,8 @@ export default {
   "Delete set": "セットを削除",
   "Exercise {0} of {1}": "{1}種目中{0}種目目",
   "Focus": "集中",
+  'Set by set': '1セットずつ',
+  'Set done': 'セット完了',
   "Load": "重量",
   "Load ({0})": "重量（{0}）",
   "Mark as warm-up": "ウォームアップに設定",

@@ -2443,6 +2443,8 @@ export default {
   'Delete set': 'সেট মুছুন',
   'Exercise {0} of {1}': 'ব্যায়াম {0} / {1}',
   'Focus': 'ফোকাস',
+  'Set by set': 'সেট ধরে ধরে',
+  'Set done': 'সেট শেষ',
   'Load': 'ওজন',
   'Load ({0})': 'ওজন ({0})',
   'Mark as warm-up': 'ওয়ার্ম-আপ হিসেবে চিহ্নিত করুন',

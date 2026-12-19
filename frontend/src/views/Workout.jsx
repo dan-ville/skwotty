@@ -77,6 +77,9 @@ import { useListReorder } from '../lib/use-list-reorder.js'
 import { nextOpenSet, workoutKeyAction } from '../lib/workout-keys.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
 import FocusView from './FocusView.jsx'
+// Skwotty: the Set by set layout (FORK.md).
+import SetBySet from './SetBySet.jsx'
+import { fitsSetBySet } from '../lib/set-by-set.ts'
 import { startOrPreview } from '../components/StartSheets.jsx'
 import { isPaused, canPause, pauseWorkout, resumeWorkout } from '../lib/workout-pause.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
@@ -1345,9 +1348,10 @@ function ActiveWorkout() {
   // auto-advance share one path. Unknown/absent values read as cards, keeping every
   // pre-existing profile (and a session started before this field) as it was.
   const requestedView = A.workoutView || S.workoutView
-  const workoutView = ['list', 'compact', 'focus'].includes(requestedView) ? requestedView : 'cards'
+  const workoutView = ['list', 'compact', 'focus', 'setbyset'].includes(requestedView) ? requestedView : 'cards'
   const listMode = workoutView === 'list' || workoutView === 'compact'
-  const focusMode = workoutView === 'focus'
+  // Set by set (Skwotty) is Focus for every exercise it can't draw itself (lib/set-by-set.ts).
+  const focusMode = workoutView === 'focus' || workoutView === 'setbyset'
   const dense = workoutView === 'compact'
   // A superset's heading: its own name and rest between rounds when it has them (#292).
   const ssTitle = u => {
@@ -1912,6 +1916,7 @@ function ActiveWorkout() {
     list: t('List'),
     compact: t('Compact'),
     focus: t('Focus'),
+    setbyset: t('Set by set'),
   }
   const openLayoutMenu = () => menuSheet({
     title: t('Layout'),
@@ -1920,6 +1925,7 @@ function ActiveWorkout() {
       { icon: 'list', label: t('List'), on: workoutView === 'list', onClick: () => setWorkoutView('list') },
       { icon: 'compact', label: t('Compact'), on: workoutView === 'compact', onClick: () => setWorkoutView('compact') },
       { icon: 'target', label: t('Focus'), on: workoutView === 'focus', onClick: () => setWorkoutView('focus') },
+      { icon: 'checkCircle', label: t('Set by set'), on: workoutView === 'setbyset', onClick: () => setWorkoutView('setbyset') },
       listMode && { icon: 'minimize', label: t('Collapse completed exercises'),
         sub: t('Keep the current exercise open'), on: collapseOn,
         onClick: () => update(s => { if (s.active) s.active.collapseCompleted = !collapseOn }) },
@@ -2806,6 +2812,12 @@ function ActiveWorkout() {
     }
   }, [])
 
+  if (workoutView === 'setbyset' && fitsSetBySet(A.entries, unit, { editing, backfill: !!A.backfill, bands: usesBands(S, A.entries[cur]?.id, A.entries[cur]?.target) }))
+    return <SetBySet entryIdx={cur} units={units} pointerEpoch={focusPointerEpoch.current}
+      onSelectEntry={selectFocusEntry} onAdvanceUnit={advanceFocusUnit}
+      onMinimize={() => nav('/home')} onFinish={() => finishWorkoutSheet({ onDiscard: discardWorkout })}
+      onAddExercise={addExercise} onSessionNote={sessionNoteSheet} onWorkoutOptions={openViewMenu}
+      {...blockProps(cur)} />
   return <WorkoutScrollAnchor enabled={collapseOn} collapsed={[...collapsed].join(',')}>
     {/* In list mode the whole session scrolls under the header, so the header (name, clock,
         set counter, discard/finish, progress) stays pinned — the one thing you want in view

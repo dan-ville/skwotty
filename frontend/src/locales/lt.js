@@ -2385,6 +2385,8 @@ export default {
   "Delete set": "Ištrinti seriją",
   "Exercise {0} of {1}": "Pratimas {0} iš {1}",
   "Focus": "Fokusas",
+  'Set by set': 'Serija po serijos',
+  'Set done': 'Serija atlikta',
   "Load": "Krūvis",
   "Load ({0})": "Krūvis ({0})",
   "Mark as warm-up": "Pažymėti kaip apšilimą",
