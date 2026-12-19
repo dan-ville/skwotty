@@ -19,6 +19,9 @@ Skwotty's first change is the screen you use during a workout: see
 - `frontend/.env.production`: sets `VITE_UPDATE_REPO` to this repository, so the Settings
   "Source code" link, bug reports and update checks point at Skwotty.
 - `frontend/src/views/Settings.jsx`: the "Source code" link reads `VITE_UPDATE_REPO`.
+- `mcp/src/day-tools.js` (+ `mcp/test/day-tools.test.js`): the `plan_days` tool, moving sessions
+  between dates the way tapping a day on Home does. Registered in `mcp/src/server.js`;
+  `writePlan` in `mcp/src/routine-tools.js` is exported for it.
 
 Everything else is openGym's, unchanged. Keep changes to openGym's own files small, and put
 new work in new files, so that openGym's releases keep merging cleanly.

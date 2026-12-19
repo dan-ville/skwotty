@@ -88,6 +88,7 @@ Twelve read-only tools, and four that write:
 | `create_routine` | *Writes.* "Squat 5 × 5 at 100 kg, plank 3 × 60 s, Tuesdays and Fridays" → a routine in your plan. Also a progression rule (`policy`, for the routine or one exercise), a rep range (`reps_min` to `reps`), supersets (the same `superset` label on neighbouring exercises) and the bands a band exercise starts with (`bands`, by your band names; a weight there is refused, since it would stop the bands from moving up). |
 | `update_routine` | *Writes.* Rename, replace or append exercises, move to other weekdays; every slot keeps the settings you did not mention (its superset too). The same `policy`, `reps_min`, `superset` and `bands` as `create_routine`. `expected_revision` makes it all-or-nothing against what you saw. |
 | `delete_routine` | *Writes.* Only with `confirm: true` and the `expected_revision` from `get_routine`. |
+| `plan_days` | *Writes.* (Skwotty) Change what is planned on given dates without touching the weekly plan: a routine, `rest`, or `weekly` to undo. Moving Tuesday's session to Wednesday is one call with both days. A date holds one routine, so picking one replaces a combined day (the answer lists what it `replaced`). |
 
 `get_routine` and `preview_session` answer two different questions, and confusing them is the
 easiest way for a coach to give wrong advice. `get_routine` reports what the routine *stores*.
