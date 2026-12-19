@@ -2412,6 +2412,8 @@ export default {
   'Delete set': '刪除組數',
   'Exercise {0} of {1}': '第 {0} 個動作，共 {1} 個',
   'Focus': '專注',
+  'Set by set': '一組一組來',
+  'Set done': '這組完成',
   'Load': '負重',
   'Load ({0})': '負重（{0}）',
   'Mark as warm-up': '標記為熱身組',

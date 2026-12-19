@@ -2443,6 +2443,8 @@ export default {
   "Delete set": "Hapus set",
   "Exercise {0} of {1}": "Latihan {0} dari {1}",
   "Focus": "Fokus",
+  'Set by set': 'Set demi set',
+  'Set done': 'Set selesai',
   "Load": "Beban",
   "Load ({0})": "Beban ({0})",
   "Mark as warm-up": "Tandai sebagai pemanasan",

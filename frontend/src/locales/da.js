@@ -2446,6 +2446,8 @@ export default {
   "Delete set": "Slet sæt",
   "Exercise {0} of {1}": "Øvelse {0} af {1}",
   "Focus": "Fokus",
+  'Set by set': 'Sæt for sæt',
+  'Set done': 'Sæt færdigt',
   "Load": "Vægt",
   "Load ({0})": "Vægt ({0})",
   "Mark as warm-up": "Markér som opvarmning",

@@ -2419,6 +2419,8 @@ export default {
   'Delete set': '删除组',
   'Exercise {0} of {1}': '动作 {0}/{1}',
   'Focus': '专注',
+  'Set by set': '一组一组来',
+  'Set done': '本组完成',
   'Load': '负重',
   'Load ({0})': '负重（{0}）',
   'Mark as warm-up': '标记为热身组',

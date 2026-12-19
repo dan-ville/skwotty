@@ -2419,6 +2419,8 @@ export default {
   'Delete set': 'Usuń serię',
   'Exercise {0} of {1}': 'Ćwiczenie {0} z {1}',
   'Focus': 'Skupienie',
+  'Set by set': 'Seria po serii',
+  'Set done': 'Seria zrobiona',
   'Load': 'Obciążenie',
   'Load ({0})': 'Obciążenie ({0})',
   'Mark as warm-up': 'Oznacz jako rozgrzewkę',

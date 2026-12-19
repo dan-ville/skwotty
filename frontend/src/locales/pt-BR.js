@@ -2250,6 +2250,8 @@ export const PT_BR_OVERRIDES = {
   'Delete set': 'Excluir série',
   'Exercise {0} of {1}': 'Exercício {0} de {1}',
   'Focus': 'Foco',
+  'Set by set': 'Série por série',
+  'Set done': 'Série feita',
   'Load': 'Carga',
   'Load ({0})': 'Carga ({0})',
   'Mark as warm-up': 'Marcar como aquecimento',

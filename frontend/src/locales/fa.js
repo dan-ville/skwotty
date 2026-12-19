@@ -2414,6 +2414,8 @@ export default {
   "Delete set": "حذف ست",
   "Exercise {0} of {1}": "تمرین {0} از {1}",
   "Focus": "تمرکز",
+  'Set by set': 'ست به ست',
+  'Set done': 'ست انجام شد',
   "Load": "وزنه",
   "Load ({0})": "وزنه ({0})",
   "Mark as warm-up": "علامت گذاری به عنوان گرم‌کردن",

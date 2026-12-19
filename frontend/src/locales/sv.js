@@ -2440,6 +2440,8 @@ export default {
   'Delete set': 'Ta bort set',
   'Exercise {0} of {1}': 'Övning {0} av {1}',
   'Focus': 'Fokus',
+  'Set by set': 'Set för set',
+  'Set done': 'Set klart',
   'Load': 'Vikt',
   'Load ({0})': 'Vikt ({0})',
   'Mark as warm-up': 'Markera som uppvärmning',

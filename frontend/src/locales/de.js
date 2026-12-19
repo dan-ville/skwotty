@@ -2439,6 +2439,8 @@ export default {
   'Delete set': 'Satz löschen',
   'Exercise {0} of {1}': 'Übung {0} von {1}',
   'Focus': 'Fokus',
+  'Set by set': 'Satz für Satz',
+  'Set done': 'Satz fertig',
   'Load': 'Gewicht',
   'Load ({0})': 'Gewicht ({0})',
   'Mark as warm-up': 'Als Aufwärmsatz markieren',

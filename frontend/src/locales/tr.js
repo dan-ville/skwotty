@@ -2419,6 +2419,8 @@ export default {
   'Delete set': 'Seti sil',
   'Exercise {0} of {1}': '{1} egzersizden {0}.',
   'Focus': 'Odak',
+  'Set by set': 'Set set',
+  'Set done': 'Set tamam',
   'Load': 'Yük',
   'Load ({0})': 'Yük ({0})',
   'Mark as warm-up': 'Isınma seti olarak işaretle',
