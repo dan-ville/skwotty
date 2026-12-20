@@ -1,38 +1,70 @@
-// The Set by set layout (Skwotty, views/SetBySet.tsx): which exercises it draws itself, and the
-// numbers it shows beside the set you are doing. It draws straight sets of weight × reps; anything
-// else (a superset, cardio, a timed hold, per-side sets, drop sets and bursts, bands) has no design
-// yet, so the screen falls back to the Focus layout for that exercise.
+// The Set by set layout (Skwotty, views/SetBySet.jsx): which exercises it draws itself, and the
+// numbers it shows beside the set you are doing. It draws every kind of set: weight × reps, timed
+// holds, distance, cardio, per-side sets, drop sets and bursts, and supersets one exercise at a
+// time. Only a circuit, which has its own player, is handed to the Focus layout.
 
 import type { Entry, SetRow } from '../types/model.ts'
-import { modeOf } from './history.js'
-import { clustersOf, dropsOf, isSideSet, isWarmupRow } from './workout-model.js'
+import { isSideSet, isWarmupRow } from './workout-model.js'
 
 export interface FitOptions {
-  /** Editing a saved workout or logging a past one: no rest, nothing live, so Focus does it. */
-  editing?: boolean
-  backfill?: boolean
-  /** The exercise loads bands per set (lib/bands.js usesBands), which this layout can't pick. */
-  bands?: boolean
+  /** The unit is a circuit (lib/circuit.js circuitOf): its clock and player belong to Focus. */
+  circuit?: boolean
 }
-
-type Target = { intensifier?: { type?: string } | null } & Record<string, unknown>
-
-const targetOf = (entry: Entry): Target => (entry.target && typeof entry.target === 'object' ? entry.target as Target : {})
-
-const plainRow = (row: SetRow): boolean =>
-  !isSideSet(row) && !dropsOf(row).length && !clustersOf(row).length &&
-  !(Array.isArray(row.drops) && row.drops.length) && !(Array.isArray(row.clusters) && row.clusters.length)
 
 /** Whether Set by set draws this unit itself (true) or hands it to Focus (false). */
 export function fitsSetBySet(entries: Entry[], unit: number[], opts: FitOptions = {}): boolean {
-  if (opts.editing || opts.backfill || opts.bands) return false
-  if (unit.length !== 1) return false
-  const entry = entries[unit[0] ?? -1]
-  if (!entry || !entry.sets.length) return false
-  const target = targetOf(entry)
-  if (modeOf({ ...target, id: entry.id }) !== 'reps') return false
-  if (target.intensifier?.type) return false
-  return entry.sets.every(plainRow)
+  if (opts.circuit || !unit.length) return false
+  return unit.every(idx => {
+    const entry = entries[idx]
+    return !!entry && entry.sets.length > 0
+  })
+}
+
+export type Mode = 'reps' | 'time' | 'distance' | 'cardio'
+
+/** A number, or 0 for anything that isn't one. */
+export const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+
+/** A timed set's seconds: the plan it still carries if a hold was cut short, else its own. */
+export const holdSec = (row: SetRow, fallback = 45): number =>
+  (!row.done && num(row.planSec)) || num(row.sec) || fallback
+
+/** A timed per-side row (a hold done one side at a time, one row per side): 'L', 'R' or null. */
+export const sideLetter = (row: SetRow): 'L' | 'R' | null =>
+  row.side === 'L' || row.side === 'R' ? row.side : null
+
+/**
+ * One set in a few characters, for the set chips, the Up next line and Last time:
+ * "180 × 5", "× 12", "45s", "20 × 45s", "40 m", "20 min". A per-side set reads as its left side.
+ */
+export function summaryOf(mode: Mode, row: SetRow, fmt: (v: number) => string): string {
+  const r = isSideSet(row) ? ((row.sides as Record<string, SetRow>).L ?? row) : row
+  const w = num(r.w)
+  const load = (rest: string) => (w > 0 ? `${fmt(w)} × ${rest}` : rest)
+  if (mode === 'time') return load(`${fmt(holdSec(r, 0))}s`)
+  if (mode === 'distance') return load(`${fmt(num(r.m))} m`)
+  if (mode === 'cardio') return `${fmt(num(r.min))} min`
+  return w > 0 ? `${fmt(w)} × ${fmt(num(r.r))}` : `× ${fmt(num(r.r))}`
+}
+
+/**
+ * The order of a superset's sets: round by round, each exercise in turn, as Focus and the list do.
+ * Each item is the exercise's index in the workout and the set's index in that exercise.
+ */
+export function supersetOrder(entries: Entry[], unit: number[]): { entryIdx: number; setIdx: number }[] {
+  const rounds = Math.max(0, ...unit.map(idx => entries[idx]?.sets.length ?? 0))
+  const out: { entryIdx: number; setIdx: number }[] = []
+  for (let setIdx = 0; setIdx < rounds; setIdx++)
+    for (const entryIdx of unit) if (entries[entryIdx]?.sets[setIdx]) out.push({ entryIdx, setIdx })
+  return out
+}
+
+/** The first set not done after this one in a superset's order, wrapping round to the start. */
+export function nextInSuperset(entries: Entry[], unit: number[], entryIdx: number, setIdx: number): { entryIdx: number; setIdx: number } | null {
+  const order = supersetOrder(entries, unit)
+  const at = order.findIndex(item => item.entryIdx === entryIdx && item.setIdx === setIdx)
+  const after = order.slice(at + 1).concat(order.slice(0, Math.max(0, at)))
+  return after.find(item => !entries[item.entryIdx]?.sets[item.setIdx]?.done) ?? null
 }
 
 /** The set to show when nothing was tapped: the first one not done, or the last one. */
@@ -51,7 +83,6 @@ export interface LastTime {
   delta: number | null
 }
 
-const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 /**
  * Last time's matching set: the same work set by position (warm-ups skipped on both sides), or
@@ -59,7 +90,7 @@ const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v)
  * warm-up at the same position, if there was one.
  */
 export function lastTimeFor(last: { sets?: SetRow[] } | null | undefined, today: SetRow[], index: number,
-  fmt: (n: number) => string): LastTime | null {
+  fmt: (n: number) => string, mode: Mode = 'reps'): LastTime | null {
   const sets = (last?.sets || []).filter(row => row.done !== false)
   const row = today[index]
   if (!sets.length || !row) return null
@@ -69,9 +100,8 @@ export function lastTimeFor(last: { sets?: SetRow[] } | null | undefined, today:
   const position = today.slice(0, index).filter(s => isWarmupRow(s) === warm).length
   const match = pool[Math.min(position, pool.length - 1)]
   if (!match) return null
-  const w = num(match.w)
-  const r = num(match.r)
-  const text = w > 0 ? `${fmt(w)} × ${fmt(r)}` : `× ${fmt(r)}`
+  const w = mode === 'cardio' ? 0 : num(match.w)
+  const text = summaryOf(mode, match, fmt)
   const now = num(row.w)
   const delta = w > 0 && now > 0 && now !== w ? Math.round((now - w) * 100) / 100 : null
   return { text, delta }

@@ -2416,6 +2416,85 @@ it('slides a lone exercise in with its Make superset buttons, as it lands', asyn
   expect(landed).toBe(slidIn)
 })
 
+// In the Focus layout the card slid in was the Cards layout's exercise card, every set's steppers
+// at once, and it turned into the Focus card only as it landed.
+it('slides the next exercise in as a Focus card in the Focus layout', async () => {
+  await mount([exercise('plain-bench', [false]), exercise('plain-row', [false, false])], 0, { active: { workoutView: 'focus' } })
+  const { preview } = await swipeToNext()
+  expect(preview.querySelector('[data-testid="focus-view"]')).toBeTruthy()
+  expect(preview.querySelector('.setrow')).toBeNull()
+  expect(mocks.S.active.cur).toBe(1)
+})
+
+// Set by set (Skwotty, views/SetBySet.jsx): drawn under the header every layout shares, for every
+// kind of set, so an all-holds workout no longer falls back to Focus.
+describe('Set by set layout', () => {
+  const sbs = { active: { workoutView: 'setbyset' } }
+  const screen = () => container.querySelector('[data-testid="set-by-set"]')
+  const primary = () => container.querySelector('.sbs-done')
+
+  it('sits under the same header as the other layouts: Minimize on the left, Workout options and Finish on the right', async () => {
+    await mount([exercise('plain-bench', [false]), exercise('plain-row', [false])], 0, sbs)
+    expect(screen()).toBeTruthy()
+    const bar = container.querySelector('.whdr-bar')
+    expect(bar.querySelector('button[aria-label="Minimize"]')).toBeTruthy()
+    expect(bar.querySelector('button[aria-label="Workout options"]')).toBeTruthy()
+    expect(bar.querySelector('.whdr-finish')).toBeTruthy()
+    // One header: no list button of its own, and none of the Cards layout's Prev / Next under it.
+    expect(container.querySelector('.sbs-hdr, .sbs-board')).toBeNull()
+    expect([...container.querySelectorAll('button')].some(b => b.textContent.trim() === 'Prev')).toBe(false)
+    expect(primary().textContent).toContain('Set done')
+  })
+
+  it('draws a timed hold itself: seconds and weight, and Start runs the hold', async () => {
+    await mount([exercise('timed-plank', [false], {
+      target: { mode: 'time', sec: 30, weight: 0, bodyweight: true },
+      sets: [{ sec: 30, w: 0, done: false }],
+    })], 0, sbs)
+    expect(screen()?.dataset.mode).toBe('time')
+    expect(container.querySelector('[data-testid="focus-view"]')).toBeNull()
+    expect(container.querySelector('.sbs-num-in[aria-label="sec"]').value).toBe('30')
+    expect(primary().textContent).toContain('Start')
+    await click(primary())
+    expect(mocks.startWork).toHaveBeenCalledTimes(1)
+    expect(mocks.startWork.mock.calls[0][0]).toBe(30)
+  })
+
+  it('steps a hold by five seconds', async () => {
+    await mount([exercise('timed-plank', [false], {
+      target: { mode: 'time', sec: 30, weight: 0, bodyweight: true },
+      sets: [{ sec: 30, w: 0, done: false }],
+    })], 0, sbs)
+    await click(container.querySelector('button[aria-label="sec +"]'))
+    expect(mocks.S.active.entries[0].sets[0].sec).toBe(35)
+  })
+
+  it('does a per-side set one side at a time, left then right', async () => {
+    const side = () => ({ w: 20, r: 10, done: false, sides: { L: { w: 20, r: 5, done: false }, R: { w: 20, r: 5, done: false } } })
+    await mount([exercise('plain-lunge', [false], { sets: [side(), side()] })], 0, sbs)
+    expect(primary().textContent).toContain('Complete left side')
+    await click(primary())
+    await act(async () => { root.render(React.createElement(Workout)) })
+    expect(mocks.S.active.entries[0].sets[0].sides.L.done).toBe(true)
+    expect(primary().textContent).toContain('Complete right side')
+  })
+
+  it('draws cardio as minutes and speed', async () => {
+    await mount([exercise('treadmill-run', [false], {
+      target: { mode: 'cardio', min: 20 },
+      sets: [{ min: 20, speed: 10, done: false }],
+    })], 0, sbs)
+    expect(screen()?.dataset.mode).toBe('cardio')
+    expect(container.querySelector('.sbs-num-in[aria-label="min"]').value).toBe('20')
+  })
+
+  it('draws a superset one exercise at a time, and names it', async () => {
+    await mount([exercise('plain-row', [false, false], { sg: 'g' }), exercise('plain-press', [false, false], { sg: 'g' })], 0, sbs)
+    expect(screen()).toBeTruthy()
+    expect(container.querySelector('.sbs-ss')?.textContent).toContain('Superset:')
+  })
+})
+
 describe('workout compact view', () => {
   const units = () => [...container.querySelectorAll('.wl-unit')]
   const withExtras = done => exercise('plain-bench', done, {

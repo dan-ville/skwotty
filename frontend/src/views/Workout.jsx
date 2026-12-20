@@ -2812,12 +2812,8 @@ function ActiveWorkout() {
     }
   }, [])
 
-  if (workoutView === 'setbyset' && fitsSetBySet(A.entries, unit, { editing, backfill: !!A.backfill, bands: usesBands(S, A.entries[cur]?.id, A.entries[cur]?.target) }))
-    return <SetBySet entryIdx={cur} units={units} pointerEpoch={focusPointerEpoch.current}
-      onSelectEntry={selectFocusEntry} onAdvanceUnit={advanceFocusUnit}
-      onMinimize={() => nav('/home')} onFinish={() => finishWorkoutSheet({ onDiscard: discardWorkout })}
-      onAddExercise={addExercise} onSessionNote={sessionNoteSheet} onWorkoutOptions={openViewMenu}
-      {...blockProps(cur)} />
+  // Set by set (Skwotty) draws the exercise under the usual header; a circuit goes to Focus.
+  const sbs = workoutView === 'setbyset' && fitsSetBySet(A.entries, unit, { circuit: !!circuitOf(A.entries, unit) })
   return <WorkoutScrollAnchor enabled={collapseOn} collapsed={[...collapsed].join(',')}>
     {/* In list mode the whole session scrolls under the header, so the header (name, clock,
         set counter, discard/finish, progress) stays pinned — the one thing you want in view
@@ -2868,7 +2864,9 @@ function ActiveWorkout() {
     {sessionPin && <div className="exnote gym-pin wk-gym-pin" role="note"><Icon name="mapPin" style={{ fontSize: 'var(--fs-footnote)', marginInlineEnd: 5, verticalAlign: '-2px' }} />
       <b>{sessionPin.gym.name || t('My gym')}:</b> {sessionPin.text}</div>}
 
-    {A.entries.length ? (listMode ? (
+    {sbs ? <SetBySet entryIdx={cur} unit={unit} units={units} pointerEpoch={focusPointerEpoch.current} editing={!!editing} backfill={!!A.backfill}
+      onSelectEntry={selectFocusEntry} onAdvanceUnit={advanceFocusUnit} onAddExercise={addExercise} onSessionNote={sessionNoteSheet} onFinish={finishWorkout}
+      {...blockProps(cur)} /> : A.entries.length ? (listMode ? (
       <div className="workout-list" data-testid="workout-list" ref={el => { listRef.current = el; unitReorder.listRef.current = el }}>
         {units.map((u, ui) => {
           const multi = u.length > 1
@@ -2949,6 +2947,9 @@ function ActiveWorkout() {
           // header's words moved over, or the card grew by a row, as it landed.
           const adjacent = units[stepUnitIndex(A.entries, units, unitIdx, direction, skipDone)] || []
           if (!adjacent.length) return null
+          // In Focus the card that lands is a Focus card, so that is what slides in (Skwotty).
+          if (focusMode) return <FocusView entryIdx={adjacent[0]} unit={adjacent} pointerEpoch={focusPointerEpoch.current}
+            onSelectEntry={() => {}} onAdvanceUnit={() => {}} {...blockProps(adjacent[0])} />
           return adjacent.length > 1 ? (
             <div className="ss-card">
               <div className="ss-hd" style={{ justifyContent: 'space-between' }}>
@@ -2991,6 +2992,7 @@ function ActiveWorkout() {
       </SwipeCards>
     </>) : <div className="empty"><div className="ico"><Icon name="shuffle" /></div>{t('Freestyle workout. Add your first exercise and off you go.')}</div>}
 
+    {!sbs && <>
     <div style={{ height: 12 }} />
     {!listMode && <div className="row">
       <Button icon="chevronLeft" disabled={unitIdx <= 0} onClick={() => navigateUnit(-1)}>{t('Prev')}</Button>
@@ -3044,6 +3046,7 @@ function ActiveWorkout() {
         {editing ? t('Save changes') : allDone ? t('Finish workout') : t('Finish workout early · {0} exercises', exDone + '/' + A.entries.length)}
       </button>
     })()}
+    </>}
     <div className="workout-end-spacer" />
   </WorkoutScrollAnchor>
 }
