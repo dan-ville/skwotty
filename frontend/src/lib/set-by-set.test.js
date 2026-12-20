@@ -1,41 +1,74 @@
 import { describe, expect, it } from 'vitest'
-import { clampSet, firstOpenSet, fitsSetBySet, lastTimeFor, signed } from './set-by-set.ts'
+import {
+  clampSet, firstOpenSet, fitsSetBySet, holdSec, lastTimeFor, nextInSuperset, sideLetter, signed, summaryOf, supersetOrder,
+} from './set-by-set.ts'
 
 const fmt = n => String(n)
 const bench = (sets, target = {}) => ({ id: 'barbell-bench-press', target, sets })
 const rows = n => Array.from({ length: n }, () => ({ w: 185, r: 5 }))
 
 describe('fitsSetBySet', () => {
-  it('draws straight weight × reps sets itself', () => {
+  it('draws every kind of exercise itself: straight, timed, distance, cardio, per side, drops, supersets', () => {
     expect(fitsSetBySet([bench(rows(4))], [0])).toBe(true)
+    for (const mode of ['time', 'cardio', 'distance']) expect(fitsSetBySet([bench(rows(2), { mode })], [0])).toBe(true)
+    expect(fitsSetBySet([bench([{ sides: { L: { w: 20, r: 8 }, R: { w: 20, r: 8 } } }])], [0])).toBe(true)
+    expect(fitsSetBySet([bench([{ w: 100, r: 8, drops: [{ w: 80, r: 6 }] }])], [0])).toBe(true)
+    expect(fitsSetBySet([bench(rows(3)), bench(rows(3))], [0, 1])).toBe(true)
   })
 
-  it('draws warm-ups in front of the work sets too', () => {
-    expect(fitsSetBySet([bench([{ w: 95, r: 5, phase: 'warmup' }, ...rows(3)])], [0])).toBe(true)
-  })
-
-  it('hands a superset to Focus', () => {
-    expect(fitsSetBySet([bench(rows(3)), bench(rows(3))], [0, 1])).toBe(false)
-  })
-
-  it('hands timed holds, cardio and distance to Focus', () => {
-    for (const mode of ['time', 'cardio', 'distance']) expect(fitsSetBySet([bench(rows(2), { mode })], [0])).toBe(false)
-  })
-
-  it('hands per-side sets, drop sets and bursts to Focus', () => {
-    const side = { sides: { L: { w: 20, r: 8 }, R: { w: 20, r: 8 } } }
-    expect(fitsSetBySet([bench([side])], [0])).toBe(false)
-    expect(fitsSetBySet([bench([{ w: 100, r: 8, drops: [{ w: 80, r: 6 }] }])], [0])).toBe(false)
-    expect(fitsSetBySet([bench([{ w: 100, r: 8, clusters: [{ r: 3, restSec: 15 }] }])], [0])).toBe(false)
-    expect(fitsSetBySet([bench(rows(2), { intensifier: { type: 'dropset', pct: 20 } })], [0])).toBe(false)
-  })
-
-  it('hands editing, a past workout, bands and an empty exercise to Focus', () => {
-    expect(fitsSetBySet([bench(rows(2))], [0], { editing: true })).toBe(false)
-    expect(fitsSetBySet([bench(rows(2))], [0], { backfill: true })).toBe(false)
-    expect(fitsSetBySet([bench(rows(2))], [0], { bands: true })).toBe(false)
+  it('hands a circuit and an exercise with no sets to Focus', () => {
+    expect(fitsSetBySet([bench(rows(3)), bench(rows(3))], [0, 1], { circuit: true })).toBe(false)
     expect(fitsSetBySet([bench([])], [0])).toBe(false)
     expect(fitsSetBySet([], [0])).toBe(false)
+    expect(fitsSetBySet([bench(rows(1))], [])).toBe(false)
+  })
+})
+
+describe('summaryOf', () => {
+  it('reads each kind of set in a few characters', () => {
+    expect(summaryOf('reps', { w: 180, r: 5 }, fmt)).toBe('180 × 5')
+    expect(summaryOf('reps', { w: 0, r: 12 }, fmt)).toBe('× 12')
+    expect(summaryOf('time', { sec: 45 }, fmt)).toBe('45s')
+    expect(summaryOf('time', { w: 20, sec: 30 }, fmt)).toBe('20 × 30s')
+    expect(summaryOf('distance', { w: 50, m: 40 }, fmt)).toBe('50 × 40 m')
+    expect(summaryOf('cardio', { min: 20, speed: 9 }, fmt)).toBe('20 min')
+  })
+
+  it('reads a per-side set by its left side', () => {
+    expect(summaryOf('reps', { sides: { L: { w: 20, r: 8 }, R: { w: 22, r: 7 } } }, fmt)).toBe('20 × 8')
+  })
+
+  it('shows a hold cut short at its plan, and a finished hold at what was held', () => {
+    expect(summaryOf('time', { sec: 3, planSec: 30 }, fmt)).toBe('30s')
+    expect(summaryOf('time', { sec: 28, planSec: 30, done: true }, fmt)).toBe('28s')
+  })
+})
+
+describe('holdSec and sideLetter', () => {
+  it('falls back to the plan the exercise gives when the row has no seconds', () => {
+    expect(holdSec({}, 60)).toBe(60)
+    expect(holdSec({ sec: 10 })).toBe(10)
+  })
+
+  it('names the side of a hold done one side at a time', () => {
+    expect(sideLetter({ sec: 10, side: 'L' })).toBe('L')
+    expect(sideLetter({ sec: 10 })).toBe(null)
+  })
+})
+
+describe('supersetOrder and nextInSuperset', () => {
+  const ss = [bench(rows(2)), bench(rows(3)), bench(rows(1))]
+
+  it('goes round by round, each exercise in turn', () => {
+    expect(supersetOrder(ss, [0, 1]).map(o => [o.entryIdx, o.setIdx])).toEqual([[0, 0], [1, 0], [0, 1], [1, 1], [1, 2]])
+  })
+
+  it('finds the next set not done, wrapping round, and nothing once all are done', () => {
+    expect(nextInSuperset(ss, [0, 1], 0, 0)).toEqual({ entryIdx: 1, setIdx: 0 })
+    const part = [bench([{ done: true }, {}]), bench([{ done: true }, { done: true }])]
+    expect(nextInSuperset(part, [0, 1], 1, 1)).toEqual({ entryIdx: 0, setIdx: 1 })
+    const all = [bench([{ done: true }]), bench([{ done: true }])]
+    expect(nextInSuperset(all, [0, 1], 0, 0)).toBe(null)
   })
 })
 
@@ -73,6 +106,12 @@ describe('lastTimeFor', () => {
   it('shows reps alone for a set without weight, and no change when the weight is the same', () => {
     expect(lastTimeFor({ sets: [{ w: 0, r: 12 }] }, [{ w: 0, r: 10 }], 0, fmt)).toEqual({ text: '× 12', delta: null })
     expect(lastTimeFor({ sets: [{ w: 180, r: 5 }] }, [{ w: 180, r: 5 }], 0, fmt)).toEqual({ text: '180 × 5', delta: null })
+  })
+
+  it('compares a hold, a carry and a cardio session in their own terms', () => {
+    expect(lastTimeFor({ sets: [{ sec: 40 }] }, [{ sec: 45 }], 0, fmt, 'time')).toEqual({ text: '40s', delta: null })
+    expect(lastTimeFor({ sets: [{ w: 50, m: 40 }] }, [{ w: 60, m: 40 }], 0, fmt, 'distance')).toEqual({ text: '50 × 40 m', delta: 10 })
+    expect(lastTimeFor({ sets: [{ min: 20 }] }, [{ min: 25 }], 0, fmt, 'cardio')).toEqual({ text: '20 min', delta: null })
   })
 
   it('is empty without a last time', () => {

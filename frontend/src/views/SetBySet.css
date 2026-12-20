@@ -1,26 +1,19 @@
 /* Set by set (views/SetBySet.tsx). Colours come from the theme (accent, surfaces, labels), so it
    follows light and dark and the accent the profile picked. */
 
-.sbs{display:flex;flex-direction:column;min-height:calc(100dvh - 24px - var(--sab, 0px));gap:0}
+.sbs{display:flex;flex-direction:column;min-height:calc(100dvh - 150px - var(--sab, 0px));gap:0;padding-top:6px}
 
-/* The docked rest bar steps aside: the rest is drawn above Set done instead. A hold's work and
-   count-in clocks are never on this layout (those exercises go to Focus), so only the rest hides. */
-body.sbs-on #timer.rest{display:none}
+/* The docked rest bar steps aside: the rest is drawn above the button instead, and so is a hold
+   started by hand. A hold that runs itself (auto holds) and its count-in keep the docked bar, which
+   has the chain's controls. */
+body.sbs-on #timer.rest,body.sbs-on #timer.working:not(.auto){display:none}
 body.sbs-on.resting #app{padding-bottom:calc(16px + var(--sab, 0px))}
 
-.sbs-hdr{display:flex;align-items:center;gap:12px;padding:4px 0 10px}
-.sbs-board{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);color:var(--label);
-  display:grid;place-items:center;font-size:1.15rem;cursor:pointer}
-.sbs-title{flex:1;min-width:0;font-weight:700;font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sbs-meta{flex:none;color:var(--label-2);font-variant-numeric:tabular-nums;font-size:.95rem}
-.sbs-clock{min-width:3.2em;text-align:end}
-
-.sbs-prog{display:flex;gap:3px;margin-bottom:18px}
-.sbs-prog i{flex:1;height:4px;border-radius:2px;background:var(--surface-3)}
-.sbs-prog i.done{background:var(--acc)}
-.sbs-prog i.cur{background:var(--label)}
-
-.sbs-ex-of{color:var(--label-2);font-size:.95rem}
+.sbs-ex-of{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;padding:4px 0;margin:0;
+  color:var(--label-2);font:inherit;font-size:.95rem;cursor:pointer}
+.sbs-ex-of svg{font-size:.8em}
+.sbs-ss{display:flex;align-items:center;gap:6px;color:var(--acc);font-size:.9rem;font-weight:600;margin-bottom:2px}
+.sbs-plan-note{color:var(--label-2);margin:6px 0 0;font-size:.95rem}
 .sbs-ex-row{display:flex;align-items:flex-start;gap:8px}
 .sbs-ex-name{flex:1;min-width:0;margin:2px 0 0;font-size:1.9rem;line-height:1.15;font-weight:700;letter-spacing:-.02em}
 .sbs-more{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--label-2);
@@ -83,3 +76,18 @@ body.sbs-on.resting #app{padding-bottom:calc(16px + var(--sab, 0px))}
 .sbs-done{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;border:0;border-radius:24px;
   background:var(--acc);color:var(--on-acc, #000);font:inherit;font-size:1.3rem;font-weight:700;cursor:pointer}
 .sbs-done:active{filter:brightness(.92)}
+
+.sbs-side-tag{letter-spacing:.08em;color:var(--acc)}
+.sbs-sides{display:flex;gap:8px;margin:2px 0 14px}
+.sbs-side{display:flex;align-items:center;gap:6px;height:40px;padding:0 18px;border-radius:20px;border:1.5px solid transparent;
+  background:var(--surface-2);color:var(--label-2);font:inherit;font-weight:600;cursor:pointer}
+.sbs-side svg{color:var(--acc)}
+.sbs-side.cur{border-color:var(--label-2);background:transparent;color:var(--label)}
+
+.sbs-extra-step{margin-top:18px}
+.sbs-extras{display:flex;flex-direction:column;gap:8px;margin-top:18px}
+.sbs-extra{display:grid;grid-template-columns:5.5em 1fr 1fr auto;gap:8px;align-items:center}
+.sbs-extra-k{color:var(--label-2);font-size:.9rem;font-weight:600}
+.sbs-extra-rest{color:var(--label-3);font-size:.85rem}
+.sbs-bands{margin-top:16px}
+.sbs-done:disabled{opacity:.5}

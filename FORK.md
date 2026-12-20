@@ -24,11 +24,17 @@ Skwotty's first change is the screen you use during a workout: see
   `writePlan` in `mcp/src/routine-tools.js` is exported for it.
 - The **Set by set** workout layout (`'setbyset'`): one set at a time, last time beside today's
   target, rest on the same screen. New files: `frontend/src/views/SetBySet.jsx` and `.css`,
-  `frontend/src/lib/set-by-set.ts` (+ test). Exercises it can't draw yet (supersets, cardio,
-  timed holds, per-side, drop and cluster sets, bands) and editing a saved workout fall back to
-  Focus. openGym files touched: `frontend/src/views/Workout.jsx` (the layout choice and the
-  hand-off), `frontend/src/views/Settings.jsx` (the layout option), `Workout.test.jsx` (layout
-  lists) and two strings in each `frontend/src/locales/*.js`.
+  `frontend/src/lib/set-by-set.ts` (+ test). It draws every kind of set (weight × reps, timed
+  holds with their own Start, distance, cardio, per-side sets one side at a time, drop sets and
+  bursts, bands, supersets one exercise at a time) under the header every layout shares. Only a
+  circuit falls back to Focus. openGym files touched: `frontend/src/views/Workout.jsx` (the
+  layout choice, and Set by set in place of the swipe cards), `frontend/src/views/Settings.jsx`
+  (the layout option), `Workout.test.jsx` (layout lists, Set by set tests) and two strings in
+  each `frontend/src/locales/*.js`.
+- **Focus swipe preview** (an openGym bug, still in 1.4.7): in the Focus layout, the exercise a
+  swipe slides in was drawn as a Cards layout card and turned into a Focus card only as it
+  landed. `Workout.jsx` now draws the preview with `FocusView` in that layout (+ a test in
+  `Workout.test.jsx`). Worth offering upstream.
 
 Everything else is openGym's, unchanged. Keep changes to openGym's own files small, and put
 new work in new files, so that openGym's releases keep merging cleanly.
