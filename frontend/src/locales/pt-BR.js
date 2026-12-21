@@ -4473,6 +4473,19 @@ export const PT_BR_OVERRIDES = {
   "{0} line still needs a look.": "{0} linha ainda precisa de uma olhada.",
   "{0} lines still need a look.": "{0} linhas ainda precisam de uma olhada.",
   "Save workout": "Salvar treino",
+  "Add move": "Adicionar movimento",
+  "Add warm-up move": "Adicionar movimento de aquecimento",
+  "Cue": "Dica",
+  "Cue (optional)": "Dica (opcional)",
+  "Done before the first lift. Never counted as sets, volume or progression.": "Antes do primeiro exercício. Nunca conta como séries, volume ou progressão.",
+  "Each leg or each arm": "Cada perna ou cada braço",
+  "Edit warm-up move": "Editar movimento de aquecimento",
+  "Move, e.g. Hip CARs": "Movimento, ex.: Hip CARs",
+  "Moves to do before the first lift, made for this day. Never counted as sets.": "Movimentos antes do primeiro exercício, feitos para este dia. Nunca contam como séries.",
+  "Skip warm-up": "Pular aquecimento",
+  "Warm-up {0} of {1}": "Aquecimento {0} de {1}",
+  "reps per side": "reps por lado",
+  "seconds": "segundos",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

@@ -4203,3 +4203,60 @@ describe('Start workout: other routines by folder', () => {
     expect([...container.querySelectorAll('.list .tt')].map(x => x.textContent)).toEqual(['Push', 'Pull'])
   })
 })
+
+describe('The routine’s warm-up', () => {
+  const prep = [{ name: 'Bird dog', reps: 5, side: true, note: 'Brace first' }, { name: 'Deep squat hold', sec: 30 }]
+  const withPrep = (extra = {}) => ({ routines: [{ id: 'sq', name: 'Squat Day', ex: [], prep }], active: { routineIds: ['sq'], workoutView: 'setbyset', ...extra } })
+  const warm = () => container.querySelector('[data-testid="warmup"]')
+  const primary = () => container.querySelector('.sbs-done')
+  // The mocked store does not re-render on its own: draw again after a change.
+  const tap = async el => { await click(el); await act(async () => { root.render(React.createElement(Workout)) }) }
+
+  it('comes first, one move at a time, with what follows it', async () => {
+    await mount([exercise('plain-bench', [false])], 0, withPrep())
+    expect(warm()).toBeTruthy()
+    expect(container.querySelector('[data-testid="set-by-set"]')).toBeNull()
+    expect(container.querySelector('.sbs-ex-of').textContent).toContain('Warm-up 1 of 2')
+    expect(container.querySelector('.sbs-ex-name').textContent).toBe('Bird dog')
+    expect(container.querySelector('.sbs-plan-note').textContent).toBe('Brace first')
+    expect(container.querySelector('.sbs-num-in').textContent).toBe('5')
+    expect(container.querySelector('.sbs-after-v').textContent).toContain('1 sets')
+    expect(primary().textContent).toContain('Done')
+  })
+
+  it('moves on when a move is done, starts a hold, and opens the workout after the last move', async () => {
+    await mount([exercise('plain-bench', [false])], 0, withPrep())
+    await tap(primary())
+    expect(mocks.S.active.prep).toEqual({ done: { 0: true }, i: 1 })
+    expect(container.querySelector('.sbs-ex-name').textContent).toBe('Deep squat hold')
+    expect(container.querySelector('.sbs-num-in').textContent).toBe('0:30')
+    expect(primary().textContent).toContain('Start')
+    await tap(primary())
+    expect(container.querySelector('.sbs-rest-k').textContent).toBe('Hold')
+    expect(primary().textContent).toContain('Start workout')
+    await tap(primary())
+    expect(mocks.S.active.prep.closed).toBe(true)
+    expect(warm()).toBeNull()
+    expect(container.querySelector('[data-testid="set-by-set"]')).toBeTruthy()
+  })
+
+  it('lists every move from "Warm-up n of N", where it can be skipped', async () => {
+    await mount([exercise('plain-bench', [false])], 0, withPrep())
+    await click(container.querySelector('.sbs-ex-of'))
+    const items = menuItemsOf(mocks.menuSheet.mock.calls.at(-1)[0])
+    expect(items.map(x => x.label)).toEqual(['Bird dog', 'Deep squat hold', 'Skip warm-up'])
+    await act(async () => { items[2].onClick() })
+    expect(mocks.S.active.prep.closed).toBe(true)
+  })
+
+  it('stays away once a set is done, when the routine has none, and in other layouts it still comes first', async () => {
+    await mount([exercise('plain-bench', [true])], 0, withPrep())
+    expect(warm()).toBeNull()
+    await unmount()
+    await mount([exercise('plain-bench', [false])], 0, { routines: [{ id: 'sq', name: 'Squat Day', ex: [] }], active: { routineIds: ['sq'], workoutView: 'setbyset' } })
+    expect(warm()).toBeNull()
+    await unmount()
+    await mount([exercise('plain-bench', [false])], 0, withPrep({ workoutView: 'cards' }))
+    expect(warm()).toBeTruthy()
+  })
+})

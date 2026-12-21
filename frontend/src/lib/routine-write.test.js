@@ -244,3 +244,20 @@ describe('bands on a slot (#1371)', () => {
     expect(r.routine.ex[2].bands).toBeUndefined()
   })
 })
+
+describe('updateRoutine warmup', () => {
+  const base = () => ({ unit: 'kg', routines: [{ id: 'r1', name: 'Squat Day', ex: [] }] })
+  test('sets the routine’s own warm-up, and [] takes it away', () => {
+    const S = base()
+    const out = updateRoutine(S, 'r1', { warmup: [{ name: 'Hip CARs', reps: 5, per_side: true }, { name: 'Deep squat hold', seconds: 30, cue: 'Pry the knees out' }] })
+    expect(out.problems).toBeUndefined()
+    expect(S.routines[0].prep).toEqual([{ name: 'Hip CARs', reps: 5, side: true }, { name: 'Deep squat hold', sec: 30, note: 'Pry the knees out' }])
+    updateRoutine(S, 'r1', { warmup: [] })
+    expect(S.routines[0].prep).toBeUndefined()
+  })
+  test('refuses a move without a name and saves nothing', () => {
+    const S = base()
+    expect(updateRoutine(S, 'r1', { warmup: [{ name: ' ', reps: 5 }] }).problems[0].field).toBe('warmup')
+    expect(S.routines[0].prep).toBeUndefined()
+  })
+})

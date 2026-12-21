@@ -18,6 +18,7 @@ import { clampIncline, inclineFits } from './incline.js'
 import { POLICIES_FOR, policyFor, profileRule } from './progression.js'
 import { normalizeRepRange } from './rep-range.js'
 import { bandsOf, usesBands, MAX_SET_BANDS } from './bands.js'
+import { cleanPrepMove, PREP_MAX } from './prep.ts'
 
 const LB_TO_KG = 0.45359237
 export const ROUTINE_LIMITS = { maxExercises: 40, maxSets: 20, maxReps: 100, maxSec: 3600, maxRestSec: 900, maxKg: 2000, maxName: 80, maxNote: 280 }
@@ -288,6 +289,16 @@ export function updateRoutine(S, routineId, patch) {
   if (patch?.exercises != null) next.ex = slotsOf(S, patch.exercises, oldEx, unit, speedUnit, 'exercises', problems, next)
   if (patch?.add_exercises != null) next.ex = [...(next.ex || oldEx), ...slotsOf(S, patch.add_exercises, null, unit, speedUnit, 'add_exercises', problems, next)]
   if ((next.ex || []).length > ROUTINE_LIMITS.maxExercises) problems.push({ field: 'exercises', problem: `at most ${ROUTINE_LIMITS.maxExercises}` })
+  // The routine's own warm-up (lib/prep.ts): the whole list, [] takes it away.
+  if (patch?.warmup != null) {
+    const list = Array.isArray(patch.warmup) ? patch.warmup : null
+    const moves = (list || []).map(w => cleanPrepMove({ name: w?.name, reps: w?.reps, sec: w?.seconds, side: w?.per_side === true, note: w?.cue }))
+    if (!list) problems.push({ field: 'warmup', problem: 'a list of moves' })
+    else if (moves.some(m => !m)) problems.push({ field: 'warmup', problem: 'every move needs a name' })
+    else if (moves.length > PREP_MAX) problems.push({ field: 'warmup', problem: `at most ${PREP_MAX} moves` })
+    else if (moves.length) next.prep = moves
+    else delete next.prep
+  }
   const days = patch?.weekdays == null ? { days: null } : weekdaysOf(patch.weekdays)
   if (days.problem) problems.push({ field: 'weekdays', problem: days.problem })
   if (problems.length) return { problems }
