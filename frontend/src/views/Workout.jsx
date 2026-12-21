@@ -80,6 +80,8 @@ import FocusView from './FocusView.jsx'
 // Skwotty: the Set by set layout (FORK.md).
 import SetBySet from './SetBySet.jsx'
 import { fitsSetBySet } from '../lib/set-by-set.ts'
+import Warmup from './Warmup.jsx'
+import { prepOpen, sessionPrep } from '../lib/prep.ts'
 import { startOrPreview } from '../components/StartSheets.jsx'
 import { isPaused, canPause, pauseWorkout, resumeWorkout } from '../lib/workout-pause.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
@@ -2814,6 +2816,10 @@ function ActiveWorkout() {
 
   // Set by set (Skwotty) draws the exercise under the usual header; a circuit goes to Focus.
   const sbs = workoutView === 'setbyset' && fitsSetBySet(A.entries, unit, { circuit: !!circuitOf(A.entries, unit) })
+  // The routine's own warm-up comes first (lib/prep.ts), in every layout, until it is done or
+  // skipped or a set is ticked. Never while a saved workout is being edited.
+  const prepMoves = editing ? [] : sessionPrep(S.routines, A)
+  const prep = prepOpen(A, prepMoves)
   return <WorkoutScrollAnchor enabled={collapseOn} collapsed={[...collapsed].join(',')}>
     {/* In list mode the whole session scrolls under the header, so the header (name, clock,
         set counter, discard/finish, progress) stays pinned — the one thing you want in view
@@ -2864,7 +2870,7 @@ function ActiveWorkout() {
     {sessionPin && <div className="exnote gym-pin wk-gym-pin" role="note"><Icon name="mapPin" style={{ fontSize: 'var(--fs-footnote)', marginInlineEnd: 5, verticalAlign: '-2px' }} />
       <b>{sessionPin.gym.name || t('My gym')}:</b> {sessionPin.text}</div>}
 
-    {sbs ? <SetBySet entryIdx={cur} unit={unit} units={units} pointerEpoch={focusPointerEpoch.current} editing={!!editing} backfill={!!A.backfill}
+    {prep ? <Warmup moves={prepMoves} /> : sbs ? <SetBySet entryIdx={cur} unit={unit} units={units} pointerEpoch={focusPointerEpoch.current} editing={!!editing} backfill={!!A.backfill}
       onSelectEntry={selectFocusEntry} onAdvanceUnit={advanceFocusUnit} onAddExercise={addExercise} onSessionNote={sessionNoteSheet} onFinish={finishWorkout}
       {...blockProps(cur)} /> : A.entries.length ? (listMode ? (
       <div className="workout-list" data-testid="workout-list" ref={el => { listRef.current = el; unitReorder.listRef.current = el }}>
@@ -2992,7 +2998,7 @@ function ActiveWorkout() {
       </SwipeCards>
     </>) : <div className="empty"><div className="ico"><Icon name="shuffle" /></div>{t('Freestyle workout. Add your first exercise and off you go.')}</div>}
 
-    {!sbs && <>
+    {!sbs && !prep && <>
     <div style={{ height: 12 }} />
     {!listMode && <div className="row">
       <Button icon="chevronLeft" disabled={unitIdx <= 0} onClick={() => navigateUnit(-1)}>{t('Prev')}</Button>

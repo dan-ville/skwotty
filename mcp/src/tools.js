@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { getState, getUser } from './state.js'
 import { setNoteOf } from '../../frontend/src/lib/set-notes.js'
+import { prepOf } from '../../frontend/src/lib/prep.ts'
 import { setTagCell } from '../../frontend/src/lib/set-tags.js'
 import { speedUnitOf } from '../../frontend/src/lib/speed.js'
 import {
@@ -170,6 +171,8 @@ export const getRoutine = {
       // Cardio speed stored in a routine is always canonical km/h.
       speed_unit: 'kmh',
       revision: typeof S._rev === 'number' ? S._rev : null,
+      // The routine's own warm-up, done before the first lift (update_routine `warmup`).
+      warmup: prepOf(r).map(m => ({ name: m.name, ...(m.sec ? { seconds: m.sec } : { reps: m.reps }), ...(m.side ? { per_side: true } : {}), ...(m.note ? { cue: m.note } : {}) })),
       exercises: (r.ex || []).map((cfg, i) => {
         const ex = exerciseOf(cfg.id, S)
         const mode = modeOf(cfg)

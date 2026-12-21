@@ -93,6 +93,14 @@ const exerciseSchema = z.object({
   note: z.string().max(ROUTINE_LIMITS.maxNote).optional().describe('A note shown with this exercise in the workout.'),
 })
 const weekdaysSchema = z.array(z.enum(WEEKDAYS)).max(7)
+// The routine's own warm-up (frontend/src/lib/prep.ts): moves done before the first lift, never sets.
+const warmupSchema = z.array(z.object({
+  name: z.string().min(1).max(60),
+  reps: z.number().int().min(1).max(100).optional().describe('Reps of the move. Not with seconds.'),
+  seconds: z.number().int().min(1).max(600).optional().describe('Seconds to hold, for a hold. Not with reps.'),
+  per_side: z.boolean().optional().describe('The amount is per side (each leg, each arm).'),
+  cue: z.string().max(140).optional().describe('A short form cue shown with the move.'),
+})).max(10)
 const routinePolicySchema = z.enum([...POLICIES_FOR.reps, 'default']).describe('The routine\'s progression rule for its exercises (get_routine: policy): linear, greyskull, double, steady, triple, undulating, density, ladder or off. default follows the profile\'s. An exercise\'s own policy wins over it.')
 
 export const createRoutineTool = {
@@ -124,7 +132,7 @@ export const updateRoutineTool = {
   name: 'update_routine',
   description: [
     'Change a routine: rename it, replace its exercise list, append exercises, or move it to other weekdays. Use routine_id from list_routines.',
-    '`exercises` is the whole new list in order; an exercise named again keeps everything its slot had (rest, warm-ups, progression, notes) except what you pass. For cardio, set numeric targets on the exercise itself, e.g. {exercise: "treadmill", minutes: 10, speed: 5, incline: 1}. `minutes` is 1–360 whole minutes; `incline` is 0–40 percent when supported. Notes are text only and do not set duration. Do not set these fields on a slot already configured in distance mode; change its mode in the app first. `speed` uses top-level `speed_unit` (`kmh` or `mph`), defaulting to the profile unit. `add_exercises` appends. `weekdays` is every day it should be on (it leaves the others); omit it to leave the schedule alone.',
+    '`exercises` is the whole new list in order; an exercise named again keeps everything its slot had (rest, warm-ups, progression, notes) except what you pass. For cardio, set numeric targets on the exercise itself, e.g. {exercise: "treadmill", minutes: 10, speed: 5, incline: 1}. `minutes` is 1–360 whole minutes; `incline` is 0–40 percent when supported. Notes are text only and do not set duration. Do not set these fields on a slot already configured in distance mode; change its mode in the app first. `speed` uses top-level `speed_unit` (`kmh` or `mph`), defaulting to the profile unit. `add_exercises` appends. `warmup` replaces the routine\'s own warm-up. `weekdays` is every day it should be on (it leaves the others); omit it to leave the schedule alone.',
     'Each exercise takes the same reps_min, policy, superset and bands as in create_routine; `policy` at the top changes the routine\'s own rule.',
     'Pass expected_revision (from get_routine) when the user confirmed a change against what they saw: if the profile moved since, nothing is saved and you get a conflict to read again.',
   ].join(' '),
@@ -135,14 +143,15 @@ export const updateRoutineTool = {
     add_exercises: z.array(exerciseSchema).min(1).max(ROUTINE_LIMITS.maxExercises).optional(),
     policy: routinePolicySchema.optional(),
     weekdays: weekdaysSchema.optional(),
+    warmup: warmupSchema.optional().describe('The routine\'s own warm-up, the whole list in order: moves done before the first lift (hip CARs, a deep squat hold), shown one at a time when the workout starts and never logged as sets. [] takes it away.'),
     unit: z.enum(['kg', 'lb']).optional(),
     speed_unit: z.enum(['kmh', 'mph']).optional(),
     expected_revision: z.number().int().min(0).optional(),
     dry_run: z.boolean().optional(),
   },
   handler: async (p, { env = process.env, fetchImpl } = {}) => {
-    if (p.name == null && p.exercises == null && p.add_exercises == null && p.weekdays == null && p.policy == null) {
-      return { saved: false, problems: [{ field: 'routine', problem: 'nothing to change: pass name, exercises, add_exercises, policy or weekdays' }] }
+    if (p.name == null && p.exercises == null && p.add_exercises == null && p.weekdays == null && p.policy == null && p.warmup == null) {
+      return { saved: false, problems: [{ field: 'routine', problem: 'nothing to change: pass name, exercises, add_exercises, policy, weekdays or warmup' }] }
     }
     return writePlan({
       env, fetchImpl, dryRun: p.dry_run === true, exact: p.expected_revision ?? null,
