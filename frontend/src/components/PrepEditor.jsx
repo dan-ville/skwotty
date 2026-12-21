@@ -78,11 +78,8 @@ export default function PrepEditor({ routineId }) {
           <span className="tt">{m.name}</span><span className="ss">{prepSummary(m)}</span>
           {m.note && <span className="small dim" style={{ marginTop: 2 }}>{m.note}</span>}
         </button>
-        <div className="re-rail">
-          <span className="re-link" aria-hidden="true" />
-          <button className="vh re-up" aria-label={t('Move {0} up', m.name)} disabled={j === 0} onClick={() => move(j, -1)}><Icon name="chevronUp" /></button>
-          <button className="vh re-down" aria-label={t('Move {0} down', m.name)} disabled={j === moves.length - 1} onClick={() => move(j, 1)}><Icon name="chevronDown" /></button>
-        </div>
+        <button type="button" className="iconbtn" aria-label={t('Move {0} up', m.name)} disabled={j === 0} onClick={() => move(j, -1)}><Icon name="chevronUp" /></button>
+        <button type="button" className="iconbtn" aria-label={t('Move {0} down', m.name)} disabled={j === moves.length - 1} onClick={() => move(j, 1)}><Icon name="chevronDown" /></button>
       </div>)}</div>}
     <p className="small dim" style={{ margin: '6px 4px 18px' }}>{moves.length
       ? t('Done before the first lift. Never counted as sets, volume or progression.')

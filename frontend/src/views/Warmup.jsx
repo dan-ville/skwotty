@@ -78,15 +78,15 @@ export default function Warmup({ moves }) {
 
     <section className="sbs-set" aria-label={m.name}>
       <div className="sbs-set-of">{m.sec ? t('Hold') : t('Reps')}{done[i] && <span className="sbs-side-tag">{t('Done')}</span>}</div>
-      <div className="sbs-num" role={hold ? "timer" : undefined}>
-        <span className="sbs-num-in">{hold ? prepClock(left) : m.sec ? prepClock(m.sec) : m.reps}</span>
+      <div className="sbs-num">
+        <span className="sbs-num-in">{m.sec ? prepClock(m.sec) : m.reps}</span>
         <span className="sbs-num-unit">{m.side ? (m.sec ? t('per side') : t('reps per side')) : m.sec ? t('seconds') : t('reps')}</span>
       </div>
     </section>
 
     <div className="sbs-foot">
       {hold ? <div className={'sbs-rest' + (over ? ' ready' : '')} style={{ '--p': String(hold.total ? left / hold.total : 0) }}>
-        <div className="sbs-rest-clock">
+        <div className="sbs-rest-clock" role="timer">
           <span className="sbs-rest-k">{t('Hold')}</span>
           <span className="sbs-rest-t">{over ? t('Done') : prepClock(left)}</span>
         </div>
